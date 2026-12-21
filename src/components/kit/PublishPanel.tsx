@@ -32,14 +32,16 @@ export function PublishPanel({ kit }: { kit: Kit }) {
   const wrongWallet = Boolean(claimed && wallet && kit.ownerWallet && wallet !== kit.ownerWallet)
   const stale = claimed && kit.updatedAt > (kit.syncedAt ?? 0)
   const pageUrl = kit.subdomain ? coinPageUrl(kit.subdomain) : null
+  const briefOk = /^[A-Z0-9]{2,10}$/.test(kit.brief.ticker) && kit.brief.name.trim().length > 0
 
   async function claim() {
     setBusy('claim')
     setError(null)
+    const sentAt = Date.now()
     const res = await claimKit(signer, kit, slug)
     setBusy(null)
     if (res.ok) {
-      setKitState(kit.id, { subdomain: slug, ownerWallet: wallet ?? undefined, syncedAt: Date.now() })
+      setKitState(kit.id, { subdomain: slug, ownerWallet: wallet ?? undefined, syncedAt: sentAt })
     } else if (res.error === 'mirror-write-failed') {
       setKitState(kit.id, { subdomain: slug, ownerWallet: wallet ?? undefined, syncedAt: 0 })
       setError('The address is yours, but the page did not save. Press Republish.')
@@ -51,9 +53,10 @@ export function PublishPanel({ kit }: { kit: Kit }) {
   async function republish() {
     setBusy('sync')
     setError(null)
+    const sentAt = Date.now()
     const res = await syncKit(signer, kit)
     setBusy(null)
-    if (res.ok) setKitState(kit.id, { syncedAt: Date.now() })
+    if (res.ok) setKitState(kit.id, { syncedAt: sentAt })
     else setError(kitErrorMessage(res.error))
   }
 
@@ -63,7 +66,7 @@ export function PublishPanel({ kit }: { kit: Kit }) {
         <h2 className={stepTitle}>(1) Wallet</h2>
         <ConnectWallet />
         {wrongWallet && (
-          <p className="text-sm font-bold text-[#B42318]">
+          <p role="alert" className="text-sm font-bold text-[#B42318]">
             This kit was claimed by another wallet. Connect that wallet to publish or deploy.
           </p>
         )}
@@ -104,10 +107,13 @@ export function PublishPanel({ kit }: { kit: Kit }) {
               Checked against coins already launched on SolBorn. Claiming asks your wallet to sign a
               message; it costs nothing.
             </p>
+            {!briefOk && (
+              <p className="text-[13px] leading-snug text-[#555555]">Add a name and a 2–10 character ticker first.</p>
+            )}
             <button
               type="button"
               className={outlineButton}
-              disabled={!wallet || busy !== null}
+              disabled={!wallet || busy !== null || !briefOk}
               onClick={() => void claim()}
             >
               {busy === 'claim' ? 'Waiting for the wallet…' : 'Claim this address'}
@@ -143,12 +149,16 @@ export function PublishPanel({ kit }: { kit: Kit }) {
             <button
               type="button"
               className="min-h-[52px] bg-[#0A0A0A] font-bold text-white disabled:opacity-60"
-              disabled={!claimed || !wallet || wrongWallet}
+              disabled={!claimed || !wallet || wrongWallet || !briefOk || stale}
               onClick={() => setDeployOpen(true)}
             >
               Deploy on pump.fun
             </button>
             {!claimed && <p className="text-[13px] text-[#EEF2FF]">Claim an address first.</p>}
+            {claimed && !briefOk && (
+              <p className="text-[13px] text-[#EEF2FF]">Add a name and a 2–10 character ticker first.</p>
+            )}
+            {claimed && stale && <p className="text-[13px] text-[#EEF2FF]">Republish your edits before deploying.</p>}
           </div>
         )}
       </div>
@@ -159,7 +169,7 @@ export function PublishPanel({ kit }: { kit: Kit }) {
         </p>
       )}
 
-      {deployOpen && kit.subdomain && (
+      {deployOpen && kit.subdomain && !wrongWallet && (
         <DeployTokenModal
           project={kitProject(kit)}
           subdomain={kit.subdomain}

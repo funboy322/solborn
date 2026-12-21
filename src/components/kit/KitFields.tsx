@@ -98,7 +98,7 @@ export function KitFields({ kit }: { kit: Kit }) {
               }
             />
             <TextArea
-              label="Answer"
+              label={`Answer ${i + 1}`}
               value={item.answer}
               maxLength={400}
               onChange={(v) =>
