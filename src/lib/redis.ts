@@ -207,11 +207,6 @@ const pendingMintKey = (slug: string) => `subdomain:pending-mint:${slug}`
  */
 export const PENDING_MINT_TTL_SECONDS = 7 * 24 * 60 * 60
 
-/** Remember the deploy transaction just handed to the client. */
-export async function setPendingDeploy(slug: string, pending: PendingDeploy): Promise<void> {
-  await getRedis().set(pendingMintKey(slug), pending, { ex: PENDING_MINT_TTL_SECONDS })
-}
-
 /** The last prepared deploy for this slug, if still within its TTL. */
 export async function getPendingDeploy(slug: string): Promise<PendingDeploy | null> {
   return parsePendingDeploy(await getRedis().get<unknown>(pendingMintKey(slug)))
@@ -231,9 +226,39 @@ export const DEPLOY_LOCK_TTL_SECONDS = 60
  * sync. Returns a token to pass to releaseDeployLock, or null when held.
  */
 export async function acquireDeployLock(slug: string): Promise<string | null> {
+  const redis = getRedis()
   const token = crypto.randomUUID()
-  const result = await getRedis().set(deployLockKey(slug), token, { nx: true, ex: DEPLOY_LOCK_TTL_SECONDS })
-  return result === 'OK' ? token : null
+  const result = await redis.set(deployLockKey(slug), token, { nx: true, ex: DEPLOY_LOCK_TTL_SECONDS })
+  if (result === 'OK') return token
+  // The first SET may have succeeded with its response lost, and the client's
+  // retry then failed on NX: the lock is ours if it holds our token.
+  return (await redis.get<string>(deployLockKey(slug))) === token ? token : null
+}
+
+// Write KEYS[2] only while KEYS[1] (the lock) still holds our token, in one
+// step, so a write delayed past the lock's expiry (slow call, client retry)
+// cannot land on top of another request's work. ARGV[3] is a TTL or "".
+const SET_IF_LOCKED_SCRIPT = `if redis.call("GET", KEYS[1]) ~= ARGV[1] then return 0 end
+if ARGV[3] ~= "" then redis.call("SET", KEYS[2], ARGV[2], "EX", ARGV[3]) else redis.call("SET", KEYS[2], ARGV[2]) end
+return 1`
+
+async function setIfLocked(slug: string, token: string, key: string, value: unknown, ttlSeconds?: number): Promise<boolean> {
+  const result = await getRedis().eval(
+    SET_IF_LOCKED_SCRIPT,
+    [deployLockKey(slug), key],
+    [token, JSON.stringify(value), ttlSeconds ? String(ttlSeconds) : ''],
+  )
+  return Number(result) === 1
+}
+
+/** setPendingDeploy, but only while we hold the deploy lock. False = lock lost, nothing written. */
+export function setPendingDeployLocked(slug: string, token: string, pending: PendingDeploy): Promise<boolean> {
+  return setIfLocked(slug, token, pendingMintKey(slug), pending, PENDING_MINT_TTL_SECONDS)
+}
+
+/** setProductMirror, but only while we hold the deploy lock. False = lock lost, nothing written. */
+export function setProductMirrorLocked(slug: string, token: string, mirror: ProductMirror): Promise<boolean> {
+  return setIfLocked(slug, token, mirrorKey(slug), mirror)
 }
 
 // Compare-and-delete in one step, so a lock that expired and was retaken

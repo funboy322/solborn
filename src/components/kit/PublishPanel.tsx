@@ -27,7 +27,7 @@ export function PublishPanel({ kit }: { kit: Kit }) {
   const [error, setError] = useState<string | null>(null)
   const [deployOpen, setDeployOpen] = useState(false)
   /** Set when Republish saved the page but the server kept a different address. */
-  const [mismatch, setMismatch] = useState<{ serverCa: string | null; sentAt: number } | null>(null)
+  const [mismatch, setMismatch] = useState<{ serverCa: string; sentAt: number } | null>(null)
 
   const wallet = signer.walletAddress
   const claimed = Boolean(kit.subdomain)
@@ -63,14 +63,20 @@ export function PublishPanel({ kit }: { kit: Kit }) {
     const res = await syncKit(signer, kit)
     setBusy(null)
     if (!res.ok) {
-      setError(kitErrorMessage(res.error))
+      setError(kitErrorMessage(res.error, res.retryInMs))
       return
     }
     const serverCa = res.value.contractAddress
     if (kit.contractAddress && serverCa !== kit.contractAddress) {
       // The server did not accept this kit's address: keep the kit stale.
-      setError(kitErrorMessage('address-mismatch'))
-      setMismatch({ serverCa: isMintAddress(serverCa) ? serverCa : null, sentAt })
+      if (isMintAddress(serverCa)) {
+        // The page shows another valid address: offer to take it.
+        setError(kitErrorMessage('address-mismatch'))
+        setMismatch({ serverCa, sentAt })
+      } else {
+        // The page has no address yet. Never clear the local one from here.
+        setError(kitErrorMessage('address-not-shown'))
+      }
       return
     }
     if (!kit.contractAddress && isMintAddress(serverCa)) {
@@ -81,16 +87,11 @@ export function PublishPanel({ kit }: { kit: Kit }) {
     setKitState(kit.id, { syncedAt: sentAt })
   }
 
-  /** Take the server's address (or none) as the truth; the page already shows it. */
+  /** Take the valid address the page shows; it replaces, never clears, the local one. */
   function adoptServerAddress() {
     if (!mismatch) return
     const { serverCa, sentAt } = mismatch
-    setKitState(
-      kit.id,
-      serverCa
-        ? { contractAddress: serverCa, pumpFunUrl: pumpFunCoinUrl(serverCa) ?? undefined, syncedAt: sentAt }
-        : { contractAddress: undefined, pumpFunUrl: undefined, deployedAt: undefined, syncedAt: sentAt },
-    )
+    setKitState(kit.id, { contractAddress: serverCa, pumpFunUrl: pumpFunCoinUrl(serverCa) ?? undefined, syncedAt: sentAt })
     setMismatch(null)
     setError(null)
   }

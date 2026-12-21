@@ -20,7 +20,7 @@ import {
   getSubdomainOwner,
   isRedisConfigured,
   releaseDeployLock,
-  setProductMirror,
+  setProductMirrorLocked,
   validateSubdomain,
   type ProductMirror,
 } from '@/lib/redis'
@@ -102,10 +102,11 @@ export async function POST(req: NextRequest) {
     return bad('redis-error', 502)
   }
   if (!lock) {
-    return NextResponse.json({ ok: false, error: 'deploy-pending', retryInMs: LOCK_RETRY_MS }, { status: 409 })
+    // 'busy', not prepare's 'deploy-pending': the client shows a different message.
+    return NextResponse.json({ ok: false, error: 'busy', retryInMs: LOCK_RETRY_MS }, { status: 409 })
   }
   try {
-    return await writeLocked(slug, owner, mirror, ownerIsHolder)
+    return await writeLocked(slug, owner, mirror, ownerIsHolder, lock)
   } finally {
     await releaseDeployLock(slug, lock).catch((e) =>
       console.warn('[subdomain/sync] lock release failed', e instanceof Error ? e.message : e),
@@ -118,6 +119,7 @@ async function writeLocked(
   owner: string,
   mirror: ProductMirror,
   ownerIsHolder: boolean,
+  lock: string,
 ): Promise<NextResponse> {
   // A stale device must not erase what is already on-chain, and no device
   // may invent a contract address: only the mint prepare-create recorded for
@@ -151,8 +153,11 @@ async function writeLocked(
     return bad('rpc-error', 502)
   }
 
+  // Written only while the lock is still ours, so a slow sync cannot land
+  // on top of an address prepare-create recorded after the lock expired.
+  let written: boolean
   try {
-    await setProductMirror(slug, {
+    written = await setProductMirrorLocked(slug, lock, {
       ...merged,
       syncedAt: Date.now(),
       ownerIsHolder,
@@ -161,6 +166,7 @@ async function writeLocked(
     console.error('[subdomain/sync] mirror write failed', e instanceof Error ? e.message : e)
     return bad('mirror-write-failed', 502)
   }
+  if (!written) return bad('lock-lost', 502)
 
   return NextResponse.json({
     ok: true,

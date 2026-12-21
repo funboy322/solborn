@@ -42,3 +42,13 @@ test('deploy preparation errors have plain sentences; stale-page ones say Republ
     assert.match(kitErrorMessage(code), /Republish first/, code)
   }
 })
+
+test('busy names the wait; lock-lost and address-not-shown have their own sentences', () => {
+  assert.equal(kitErrorMessage('busy', 4_200), 'Another update is running. Try again in 5 s.')
+  assert.equal(kitErrorMessage('busy'), 'Another update is running. Try again in a few seconds.')
+  assert.equal(kitErrorMessage('lock-lost'), 'That took too long. Try again.')
+  assert.equal(
+    kitErrorMessage('address-not-shown'),
+    "The page doesn't show this coin's address yet. Wait a minute and press Republish.",
+  )
+})

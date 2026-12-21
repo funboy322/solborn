@@ -35,8 +35,8 @@ import {
   getSubdomainOwner,
   isRedisConfigured,
   releaseDeployLock,
-  setPendingDeploy,
-  setProductMirror,
+  setPendingDeployLocked,
+  setProductMirrorLocked,
   validateSubdomain,
   type ProductMirror,
 } from '@/lib/redis'
@@ -109,7 +109,7 @@ export async function POST(req: NextRequest) {
   const lockedAt = Date.now()
 
   try {
-    return await prepareLocked(subdomain, user, devBuySol, treasury, lockedAt)
+    return await prepareLocked(subdomain, user, devBuySol, treasury, lock, lockedAt)
   } finally {
     await releaseDeployLock(subdomain, lock).catch((e) =>
       console.warn('[pump] lock release failed', errMsg(e)),
@@ -122,6 +122,7 @@ async function prepareLocked(
   user: PublicKey,
   devBuySol: number,
   treasury: PublicKey,
+  lock: string,
   lockedAt: number,
 ): Promise<NextResponse> {
   let owner: string | null
@@ -164,7 +165,7 @@ async function prepareLocked(
     case 'landed':
       return bad('already-deployed', 409, {
         mint: decision.mint,
-        recorded: await recordLandedMint(subdomain, decision.mint),
+        recorded: await recordLandedMint(subdomain, decision.mint, lock),
       })
     case 'build':
       break
@@ -209,18 +210,21 @@ async function prepareLocked(
     return bad('sdk-failed', 502)
   }
 
-  // If this call ran so long that the lock may have expired, another prepare
-  // could be running too: hand out nothing rather than a second launch.
+  // Early exit: if this call ran so long that the lock may have expired,
+  // another prepare could be running too. Hand out nothing.
   if (Date.now() - lockedAt > DEPLOY_LOCK_TTL_SECONDS * 1000 - 5_000) {
     console.error('[pump] prepare ran past the lock window, dropping the transaction')
-    return bad('rpc-error', 502)
+    return bad('lock-lost', 502)
   }
 
   // Record the mint before the client can sign, so a landed deploy is
   // recognised by the next prepare-create and by the post-deploy sync, and a
   // deploy that may still land blocks a second one until its blockhash expires.
+  // The write only happens while the lock is still ours; if it was lost, the
+  // transaction is dropped (its mint key is gone, so it can never land).
+  let written: boolean
   try {
-    await setPendingDeploy(subdomain, {
+    written = await setPendingDeployLocked(subdomain, lock, {
       mint: mint.toBase58(),
       lastValidBlockHeight: built.lastValidBlockHeight,
       owner: user.toBase58(),
@@ -228,6 +232,10 @@ async function prepareLocked(
   } catch (e) {
     console.error('[pump] recording pending mint failed', errMsg(e))
     return bad('redis-error', 502)
+  }
+  if (!written) {
+    console.error('[pump] deploy lock lost before recording, dropping the transaction')
+    return bad('lock-lost', 502)
   }
 
   return NextResponse.json({
@@ -251,13 +259,13 @@ async function prepareLocked(
  * synced since the decision is kept, and never replaces an address that is
  * already there. Returns whether the mirror now shows this mint.
  */
-async function recordLandedMint(subdomain: string, mint: string): Promise<boolean> {
+async function recordLandedMint(subdomain: string, mint: string, lock: string): Promise<boolean> {
   try {
     const fresh = await getProductMirror(subdomain)
     if (!fresh?.project) return false
     const brief = fresh.project.memecoinBrief
     if (brief?.contractAddress) return brief.contractAddress === mint
-    await setProductMirror(subdomain, {
+    return await setProductMirrorLocked(subdomain, lock, {
       ...fresh,
       project: {
         ...fresh.project,
@@ -268,7 +276,6 @@ async function recordLandedMint(subdomain: string, mint: string): Promise<boolea
         },
       },
     })
-    return true
   } catch (e) {
     console.error('[pump] recording landed mint failed', errMsg(e))
     return false

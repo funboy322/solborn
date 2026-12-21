@@ -130,6 +130,9 @@ const MESSAGES: Record<string, string> = {
   'mirror-too-large': 'This kit is too large to publish. Shorten the text and try again.',
   'rpc-error': 'The Solana network did not answer. Try again.',
   'deploy-pending': 'Your last deploy may still land. Try again in a minute.',
+  busy: 'Another update is running. Try again in a few seconds.',
+  'lock-lost': 'That took too long. Try again.',
+  'address-not-shown': "The page doesn't show this coin's address yet. Wait a minute and press Republish.",
   'sdk-failed': 'The pump.fun transaction could not be built. Nothing was charged. Try again.',
   'ticker-missing': 'The published page has no ticker. Press Republish first, then deploy.',
   'name-missing': 'The published page has no name. Press Republish first, then deploy.',
@@ -144,6 +147,9 @@ export function kitErrorMessage(error: string, retryInMs?: number): string {
   if (error === 'rate-limited') {
     const minutes = Math.max(1, Math.ceil((retryInMs ?? 0) / 60_000))
     return `You have used this hour's 10 generations. Try again in ${minutes} min.`
+  }
+  if (error === 'busy' && retryInMs !== undefined) {
+    return `Another update is running. Try again in ${Math.max(1, Math.ceil(retryInMs / 1000))} s.`
   }
   if (error === 'deploy-pending' && retryInMs !== undefined) {
     const seconds = Math.max(1, Math.ceil(retryInMs / 1000))
