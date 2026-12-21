@@ -663,3 +663,21 @@ body::before {
     transition-duration: 0.1ms !important;
   }
 }
+
+/* ── Launch kit look (Plan 2) ─────────────────────────────
+   Scoped to .kit so the old dark pages keep their look until
+   Plan 3 deletes them. In the base layer so Tailwind utilities
+   (e.g. focus-visible:outline-white on the blue form) win. */
+@layer base {
+  .kit {
+    color-scheme: light;
+  }
+  .kit ::selection {
+    background: #1f4bff;
+    color: #ffffff;
+  }
+  .kit :focus-visible {
+    outline: 3px solid #1f4bff;
+    outline-offset: 4px;
+  }
+}
