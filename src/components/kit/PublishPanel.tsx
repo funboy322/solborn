@@ -1,0 +1,181 @@
+'use client'
+
+/**
+ * Wallet → page address → deploy → live. Every step that writes anything
+ * asks the wallet to sign first.
+ */
+
+import { useState } from 'react'
+import { useSolanaSigner } from '@/lib/hooks/useSolanaSigner'
+import { claimKit, kitErrorMessage, syncKit } from '@/lib/kit-api'
+import { useKitStore } from '@/lib/kit-store'
+import { coinPageUrl, kitMirror, kitProject, suggestSubdomain, threadAsText, type Kit } from '@/lib/kit'
+import { LAUNCH_FEE_SOL } from '@/lib/launch-fee'
+import { DeployTokenModal } from '@/components/agent/DeployTokenModal'
+import { ConnectWallet } from './ConnectWallet'
+import { CopyButton } from './CopyButton'
+import { outlineButton, solidButton } from './styles'
+
+const stepTitle = 'text-sm font-medium text-[#555555]'
+
+export function PublishPanel({ kit }: { kit: Kit }) {
+  const signer = useSolanaSigner({ chain: 'solana:mainnet' })
+  const setKitState = useKitStore((s) => s.setKitState)
+  const [slug, setSlug] = useState(() => kit.subdomain ?? suggestSubdomain(kit.brief.ticker))
+  const [busy, setBusy] = useState<'claim' | 'sync' | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [deployOpen, setDeployOpen] = useState(false)
+
+  const wallet = signer.walletAddress
+  const claimed = Boolean(kit.subdomain)
+  const live = Boolean(kit.contractAddress)
+  const wrongWallet = Boolean(claimed && wallet && kit.ownerWallet && wallet !== kit.ownerWallet)
+  const stale = claimed && kit.updatedAt > (kit.syncedAt ?? 0)
+  const pageUrl = kit.subdomain ? coinPageUrl(kit.subdomain) : null
+
+  async function claim() {
+    setBusy('claim')
+    setError(null)
+    const res = await claimKit(signer, kit, slug)
+    setBusy(null)
+    if (res.ok) {
+      setKitState(kit.id, { subdomain: slug, ownerWallet: wallet ?? undefined, syncedAt: Date.now() })
+    } else if (res.error === 'mirror-write-failed') {
+      setKitState(kit.id, { subdomain: slug, ownerWallet: wallet ?? undefined, syncedAt: 0 })
+      setError('The address is yours, but the page did not save. Press Republish.')
+    } else {
+      setError(kitErrorMessage(res.error))
+    }
+  }
+
+  async function republish() {
+    setBusy('sync')
+    setError(null)
+    const res = await syncKit(signer, kit)
+    setBusy(null)
+    if (res.ok) setKitState(kit.id, { syncedAt: Date.now() })
+    else setError(kitErrorMessage(res.error))
+  }
+
+  return (
+    <aside className="flex flex-col gap-8 border-t-[1.5px] border-[#0A0A0A] pt-10" aria-label="Publish">
+      <div className="flex flex-col gap-3">
+        <h2 className={stepTitle}>(1) Wallet</h2>
+        <ConnectWallet />
+        {wrongWallet && (
+          <p className="text-sm font-bold text-[#B42318]">
+            This kit was claimed by another wallet. Connect that wallet to publish or deploy.
+          </p>
+        )}
+      </div>
+
+      <div className="flex flex-col gap-3">
+        <h2 className={stepTitle}>(2) Page address</h2>
+        {claimed && pageUrl ? (
+          <>
+            <a href={pageUrl} className="break-all text-xl font-bold underline underline-offset-4" target="_blank" rel="noopener">
+              {kit.subdomain}.solborn.xyz
+            </a>
+            {stale && (
+              <button
+                type="button"
+                className={outlineButton}
+                disabled={!wallet || wrongWallet || busy !== null}
+                onClick={() => void republish()}
+              >
+                {busy === 'sync' ? 'Waiting for the wallet…' : 'Republish your edits'}
+              </button>
+            )}
+          </>
+        ) : (
+          <>
+            <div className="flex items-baseline border-b-[1.5px] border-[#0A0A0A]">
+              <label htmlFor="slug" className="sr-only">Page address</label>
+              <input
+                id="slug"
+                value={slug}
+                maxLength={32}
+                onChange={(e) => setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''))}
+                className="min-h-12 min-w-0 flex-1 border-0 bg-transparent text-lg"
+              />
+              <span className="text-lg text-[#555555]">.solborn.xyz</span>
+            </div>
+            <p className="text-[13px] leading-snug text-[#555555]">
+              Checked against coins already launched on SolBorn. Claiming asks your wallet to sign a
+              message; it costs nothing.
+            </p>
+            <button
+              type="button"
+              className={outlineButton}
+              disabled={!wallet || busy !== null}
+              onClick={() => void claim()}
+            >
+              {busy === 'claim' ? 'Waiting for the wallet…' : 'Claim this address'}
+            </button>
+          </>
+        )}
+      </div>
+
+      <div className="flex flex-col gap-3">
+        <h2 className={stepTitle}>(3) Deploy</h2>
+        {live ? (
+          <div className="flex flex-col gap-3">
+            <div className="flex min-h-[60px] items-center justify-between gap-4 bg-[#1F4BFF] pl-5 text-white">
+              <div className="min-w-0">
+                <div className="text-xs text-[#EEF2FF]">Contract address</div>
+                <div className="truncate font-bold">{kit.contractAddress}</div>
+              </div>
+              <CopyButton text={kit.contractAddress ?? ''} className="min-h-[60px] flex-none bg-[#0A0A0A] px-5 font-bold text-white" />
+            </div>
+            {kit.pumpFunUrl && (
+              <a href={kit.pumpFunUrl} className={solidButton} target="_blank" rel="noopener">
+                Open on pump.fun
+              </a>
+            )}
+            <CopyButton text={threadAsText(kit.thread)} label="Copy the thread for X" className={outlineButton} />
+          </div>
+        ) : (
+          <div className="flex flex-col gap-4 bg-[#1F4BFF] p-6 text-white">
+            <p className="text-[15px] leading-snug">
+              One mainnet transaction: the coin on pump.fun, your optional dev-buy and the {LAUNCH_FEE_SOL} SOL
+              SolBorn fee. Your wallet shows every amount before you sign.
+            </p>
+            <button
+              type="button"
+              className="min-h-[52px] bg-[#0A0A0A] font-bold text-white disabled:opacity-60"
+              disabled={!claimed || !wallet || wrongWallet}
+              onClick={() => setDeployOpen(true)}
+            >
+              Deploy on pump.fun
+            </button>
+            {!claimed && <p className="text-[13px] text-[#EEF2FF]">Claim an address first.</p>}
+          </div>
+        )}
+      </div>
+
+      {error && (
+        <p role="alert" className="text-sm font-bold text-[#B42318]">
+          {error}
+        </p>
+      )}
+
+      {deployOpen && kit.subdomain && (
+        <DeployTokenModal
+          project={kitProject(kit)}
+          subdomain={kit.subdomain}
+          accentColor="#1F4BFF"
+          mirrorFor={(p) => ({ ...kitMirror(kit, wallet ?? ''), project: p })}
+          onClose={() => setDeployOpen(false)}
+          onSuccess={(mintAddress, pumpFunUrl, synced) =>
+            setKitState(kit.id, {
+              contractAddress: mintAddress,
+              pumpFunUrl,
+              deployedAt: Date.now(),
+              syncedAt: synced ? Date.now() : 0,
+            })
+          }
+        />
+      )}
+    </aside>
+  )
+}
