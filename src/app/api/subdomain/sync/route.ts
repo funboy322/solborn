@@ -1,7 +1,7 @@
 /**
  * /api/subdomain/sync — owner pushes an updated public mirror.
  *
- *   POST { subdomain, ownerWallet, mirror } → { ok: true } |
+ *   POST { subdomain, ownerWallet, mirror } → { ok: true, contractAddress } |
  *                                              { ok: false, error: 'not-found' | 'not-owner' | ... }
  *
  * Called from the EditProductModal "Republish" button after the creator
@@ -14,6 +14,7 @@
 
 import { NextRequest, NextResponse } from 'next/server'
 import {
+  getPendingMint,
   getProductMirror,
   getSubdomainOwner,
   isRedisConfigured,
@@ -21,7 +22,8 @@ import {
   validateSubdomain,
   type ProductMirror,
 } from '@/lib/redis'
-import { keepDeployedFacts } from '@/lib/mirror-merge'
+import { isValidMirror, mergeIncomingMirror, mirrorTooLarge } from '@/lib/mirror-merge'
+import { accountExists, serverConnection } from '@/lib/pump/server-rpc'
 import { getSbornBalance } from '@/lib/sborn-balance'
 import { verifySubdomainAuth } from '@/lib/subdomain-auth-server'
 import type { SubdomainAuth } from '@/lib/subdomain-auth'
@@ -59,6 +61,9 @@ export async function POST(req: NextRequest) {
   const validationError = validateSubdomain(slug)
   if (validationError) return bad(validationError)
 
+  if (mirrorTooLarge(mirror)) return bad('mirror-too-large', 413)
+  if (!isValidMirror(mirror)) return bad('invalid-mirror')
+
   // Prove the caller controls ownerWallet before we compare it to the stored owner.
   const authError = verifySubdomainAuth('sync', slug, ownerWallet, body.auth)
   if (authError) return bad(authError, 401)
@@ -84,14 +89,33 @@ export async function POST(req: NextRequest) {
     // Non-fatal: default to non-holder.
   }
 
-  // A stale device must not erase what is already on-chain.
+  // A stale device must not erase what is already on-chain, and no device
+  // may invent a contract address: only the mint prepare-create recorded for
+  // this slug is accepted, once it exists on-chain.
   let current: ProductMirror | null = null
   try {
     current = await getProductMirror(slug)
   } catch {
     // Treat an unreadable mirror as absent.
   }
-  const merged = keepDeployedFacts(current, mirror)
+  let pendingMint: string | null = null
+  try {
+    pendingMint = await getPendingMint(slug)
+  } catch {
+    // No record means no client-sent address is accepted.
+  }
+  let merged: ProductMirror
+  try {
+    merged = await mergeIncomingMirror(current, mirror, {
+      pendingMint,
+      mintExists: (mint) => accountExists(serverConnection(), mint),
+    })
+  } catch (e) {
+    // RPC failure while checking the new mint: report it so the client keeps
+    // its Republish button instead of saving a page without the address.
+    console.error('[subdomain/sync] mint check failed', e instanceof Error ? e.message : e)
+    return bad('rpc-error', 502)
+  }
 
   try {
     await setProductMirror(slug, {
@@ -104,5 +128,8 @@ export async function POST(req: NextRequest) {
     return bad('mirror-write-failed', 502)
   }
 
-  return NextResponse.json({ ok: true })
+  return NextResponse.json({
+    ok: true,
+    contractAddress: merged.project.memecoinBrief?.contractAddress ?? null,
+  })
 }

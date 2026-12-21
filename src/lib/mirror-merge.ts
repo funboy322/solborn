@@ -1,22 +1,89 @@
 import type { ProductMirror } from '@/lib/redis'
+import { isMintAddress, pumpFunCoinUrl } from '@/lib/mint-address'
+
+/** Largest mirror the claim and sync routes accept, as UTF-8 JSON bytes. */
+export const MAX_MIRROR_BYTES = 64 * 1024
+
+export function mirrorTooLarge(mirror: unknown): boolean {
+  return new TextEncoder().encode(JSON.stringify(mirror) ?? '').length > MAX_MIRROR_BYTES
+}
+
+const isObject = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v)
+
+/**
+ * Shape check for a client-sent mirror: the ids the routes need, plus the
+ * types of the fields that the coin page, Discover and prepare-create read.
+ */
+export function isValidMirror(m: unknown): m is ProductMirror {
+  if (!isObject(m) || !isObject(m.agent) || !isObject(m.project)) return false
+  const { agent, project } = m
+  if (!agent.id || !project.id) return false
+  if (project.name !== undefined && typeof project.name !== 'string') return false
+  if (project.techStack !== undefined && !Array.isArray(project.techStack)) return false
+  const brief = project.memecoinBrief
+  if (brief !== undefined) {
+    if (!isObject(brief)) return false
+    if (brief.ticker !== undefined && typeof brief.ticker !== 'string') return false
+  }
+  return true
+}
+
+/** Drop the deploy facts from a client mirror: only the server may set them. */
+export function stripDeployFacts(incoming: ProductMirror): ProductMirror {
+  const brief = incoming.project?.memecoinBrief
+  if (!brief) return incoming
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { contractAddress, pumpFunUrl, ...rest } = brief
+  return { ...incoming, project: { ...incoming.project, memecoinBrief: rest } }
+}
 
 /** Keep on-chain facts from the stored mirror when a sync would drop or change them. */
 export function keepDeployedFacts(current: ProductMirror | null, incoming: ProductMirror): ProductMirror {
-  const deployed = current?.project.memecoinBrief
+  const deployed = current?.project?.memecoinBrief
   if (!current || !deployed?.contractAddress) return incoming
+  const project = incoming.project ?? current.project
   return {
     ...incoming,
     project: {
-      ...incoming.project,
+      ...project,
       name: current.project.name,
       memecoinBrief: {
         ...deployed,
         // Everything but the on-chain facts follows the incoming edit.
-        ...(incoming.project.memecoinBrief ?? {}),
+        ...(project.memecoinBrief ?? {}),
         contractAddress: deployed.contractAddress,
         pumpFunUrl: deployed.pumpFunUrl,
         ticker: deployed.ticker,
       },
+    },
+  }
+}
+
+/**
+ * Merge a client mirror into the stored one. The client never decides the
+ * contract address or pump.fun link, with one exception: right after a
+ * deploy it may report the mint that prepare-create recorded for this slug
+ * (`pendingMint`), and only if `mintExists` confirms it on-chain.
+ */
+export async function mergeIncomingMirror(
+  current: ProductMirror | null,
+  incoming: ProductMirror,
+  opts: { pendingMint: string | null; mintExists: (mint: string) => Promise<boolean> },
+): Promise<ProductMirror> {
+  const stripped = keepDeployedFacts(current, stripDeployFacts(incoming))
+  if (current?.project?.memecoinBrief?.contractAddress) return stripped
+
+  const claimed = incoming.project?.memecoinBrief?.contractAddress
+  const brief = stripped.project?.memecoinBrief
+  if (!brief || !isMintAddress(claimed) || claimed !== opts.pendingMint) return stripped
+  if (!(await opts.mintExists(claimed))) return stripped
+
+  return {
+    ...stripped,
+    project: {
+      ...stripped.project,
+      memecoinBrief: { ...brief, contractAddress: claimed, pumpFunUrl: pumpFunCoinUrl(claimed) ?? undefined },
     },
   }
 }

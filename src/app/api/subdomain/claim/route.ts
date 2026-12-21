@@ -2,7 +2,7 @@
  * /api/subdomain/claim — the creator picks a subdomain for their project.
  *
  *   POST { subdomain, ownerWallet, mirror } → { ok: true } |
- *                                              { ok: false, error: 'taken' | 'invalid-format' | 'too-short' | 'too-long' | 'reserved' | 'missing-fields' | 'redis-unavailable' }
+ *                                              { ok: false, error: 'taken' | 'invalid-format' | 'too-short' | 'too-long' | 'reserved' | 'missing-fields' | 'invalid-mirror' | 'mirror-too-large' | 'redis-unavailable' }
  *
  * Atomicity: the slug claim uses Redis SET NX. Two concurrent claimers for
  * the same slug serialise — one gets OK, the other gets null → 'taken'.
@@ -18,11 +18,13 @@ import { NextRequest, NextResponse } from 'next/server'
 import {
   addWalletSlug,
   claimSubdomain,
+  getProductMirror,
   isRedisConfigured,
   setProductMirror,
   validateSubdomain,
   type ProductMirror,
 } from '@/lib/redis'
+import { isValidMirror, keepDeployedFacts, mirrorTooLarge, stripDeployFacts } from '@/lib/mirror-merge'
 import { getSbornBalance } from '@/lib/sborn-balance'
 import { verifySubdomainAuth } from '@/lib/subdomain-auth-server'
 import type { SubdomainAuth } from '@/lib/subdomain-auth'
@@ -66,7 +68,8 @@ export async function POST(req: NextRequest) {
 
   if (!isPlausibleWallet(ownerWallet)) return bad('invalid-wallet')
 
-  if (!mirror.agent?.id || !mirror.project?.id) return bad('invalid-mirror')
+  if (mirrorTooLarge(mirror)) return bad('mirror-too-large', 413)
+  if (!isValidMirror(mirror)) return bad('invalid-mirror')
 
   // Prove the caller controls ownerWallet before anything is written.
   const authError = verifySubdomainAuth('claim', slug, ownerWallet, body.auth)
@@ -97,9 +100,19 @@ export async function POST(req: NextRequest) {
     // Non-fatal: default to non-holder, owner can Republish later to refresh.
   }
 
+  // The client never sets the contract address or pump.fun link. A stored
+  // mirror only survives here if the owner key was removed without it.
+  let current: ProductMirror | null = null
+  try {
+    current = await getProductMirror(slug)
+  } catch {
+    // Treat an unreadable mirror as absent.
+  }
+  const merged = keepDeployedFacts(current, stripDeployFacts(mirror))
+
   try {
     await setProductMirror(slug, {
-      ...mirror,
+      ...merged,
       syncedAt: Date.now(),
       ownerIsHolder,
     })

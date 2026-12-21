@@ -120,6 +120,9 @@ const MESSAGES: Record<string, string> = {
   'mirror-write-failed': 'The address is yours, but the page did not save. Press Republish.',
   'redis-error': 'The server could not save right now. Try again.',
   'invalid-wallet': 'That wallet address is not valid.',
+  'already-deployed': 'This coin is already live. It cannot be deployed twice.',
+  'mirror-too-large': 'This kit is too large to publish. Shorten the text and try again.',
+  'rpc-error': 'The Solana network did not answer. Try again.',
 }
 
 export function kitErrorMessage(error: string, retryInMs?: number): string {

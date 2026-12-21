@@ -12,9 +12,10 @@
  *                                (SETNX so concurrent claims serialise cleanly)
  *   subdomain:mirror:<slug>   → JSON ProductMirror, refreshed on Republish
  *   wallet:<address>:kits     → set of slugs that wallet claimed
+ *   subdomain:pending-mint:<slug> → mint of the last prepared deploy (10 min TTL)
  *
- * No TTL on either key — claims are durable until the owner releases the
- * slug or we delete it administratively.
+ * No TTL on the owner or mirror keys — claims are durable until the owner
+ * releases the slug or we delete it administratively.
  */
 
 import { Redis } from '@upstash/redis'
@@ -191,6 +192,25 @@ export async function claimSubdomain(slug: string, ownerWallet: string): Promise
 export async function getSubdomainOwner(slug: string): Promise<string | null> {
   const redis = getRedis()
   return redis.get<string>(ownerKey(slug))
+}
+
+const pendingMintKey = (slug: string) => `subdomain:pending-mint:${slug}`
+
+/**
+ * How long a prepared deploy stays on record. The transaction's blockhash
+ * expires after about 90 seconds, so 10 minutes covers every landing.
+ */
+export const PENDING_MINT_TTL_SECONDS = 600
+
+/** Remember the mint of the deploy transaction just handed to the client. */
+export async function setPendingMint(slug: string, mint: string): Promise<void> {
+  await getRedis().set(pendingMintKey(slug), mint, { ex: PENDING_MINT_TTL_SECONDS })
+}
+
+/** Mint of the last prepared deploy for this slug, if still within its TTL. */
+export async function getPendingMint(slug: string): Promise<string | null> {
+  const value = await getRedis().get<string>(pendingMintKey(slug))
+  return typeof value === 'string' && value ? value : null
 }
 
 const walletKitsKey = (wallet: string) => `wallet:${wallet}:kits`
