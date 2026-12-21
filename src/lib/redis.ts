@@ -12,7 +12,8 @@
  *                                (SETNX so concurrent claims serialise cleanly)
  *   subdomain:mirror:<slug>   → JSON ProductMirror, refreshed on Republish
  *   wallet:<address>:kits     → set of slugs that wallet claimed
- *   subdomain:pending-mint:<slug> → mint of the last prepared deploy (10 min TTL)
+ *   subdomain:pending-mint:<slug> → { mint, lastValidBlockHeight } of the last
+ *                                prepared deploy (7 day TTL)
  *
  * No TTL on the owner or mirror keys — claims are durable until the owner
  * releases the slug or we delete it administratively.
@@ -20,6 +21,7 @@
 
 import { Redis } from '@upstash/redis'
 import type { ForgeAgent, GeneratedProject } from './types'
+import { parsePendingDeploy, type PendingDeploy } from './pump/pending-deploy'
 
 const RESERVED_SUBDOMAINS = new Set([
   'www',
@@ -197,20 +199,21 @@ export async function getSubdomainOwner(slug: string): Promise<string | null> {
 const pendingMintKey = (slug: string) => `subdomain:pending-mint:${slug}`
 
 /**
- * How long a prepared deploy stays on record. The transaction's blockhash
- * expires after about 90 seconds, so 10 minutes covers every landing.
+ * How long a prepared deploy stays on record. Long, so a deploy that landed
+ * without its post-deploy sync can still be recorded days later by sync or
+ * prepare-create. A record whose blockhash expired unlanded blocks nothing:
+ * see decidePendingDeploy.
  */
-export const PENDING_MINT_TTL_SECONDS = 600
+export const PENDING_MINT_TTL_SECONDS = 7 * 24 * 60 * 60
 
-/** Remember the mint of the deploy transaction just handed to the client. */
-export async function setPendingMint(slug: string, mint: string): Promise<void> {
-  await getRedis().set(pendingMintKey(slug), mint, { ex: PENDING_MINT_TTL_SECONDS })
+/** Remember the deploy transaction just handed to the client. */
+export async function setPendingDeploy(slug: string, pending: PendingDeploy): Promise<void> {
+  await getRedis().set(pendingMintKey(slug), pending, { ex: PENDING_MINT_TTL_SECONDS })
 }
 
-/** Mint of the last prepared deploy for this slug, if still within its TTL. */
-export async function getPendingMint(slug: string): Promise<string | null> {
-  const value = await getRedis().get<string>(pendingMintKey(slug))
-  return typeof value === 'string' && value ? value : null
+/** The last prepared deploy for this slug, if still within its TTL. */
+export async function getPendingDeploy(slug: string): Promise<PendingDeploy | null> {
+  return parsePendingDeploy(await getRedis().get<unknown>(pendingMintKey(slug)))
 }
 
 const walletKitsKey = (wallet: string) => `wallet:${wallet}:kits`

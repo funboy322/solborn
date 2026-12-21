@@ -14,7 +14,7 @@
 
 import { NextRequest, NextResponse } from 'next/server'
 import {
-  getPendingMint,
+  getPendingDeploy,
   getProductMirror,
   getSubdomainOwner,
   isRedisConfigured,
@@ -100,7 +100,7 @@ export async function POST(req: NextRequest) {
   }
   let pendingMint: string | null = null
   try {
-    pendingMint = await getPendingMint(slug)
+    pendingMint = (await getPendingDeploy(slug))?.mint ?? null
   } catch {
     // No record means no client-sent address is accepted.
   }

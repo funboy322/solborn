@@ -123,12 +123,17 @@ const MESSAGES: Record<string, string> = {
   'already-deployed': 'This coin is already live. It cannot be deployed twice.',
   'mirror-too-large': 'This kit is too large to publish. Shorten the text and try again.',
   'rpc-error': 'The Solana network did not answer. Try again.',
+  'deploy-pending': 'Your last deploy may still land. Try again in a minute.',
 }
 
 export function kitErrorMessage(error: string, retryInMs?: number): string {
   if (error === 'rate-limited') {
     const minutes = Math.max(1, Math.ceil((retryInMs ?? 0) / 60_000))
     return `You have used this hour's 10 generations. Try again in ${minutes} min.`
+  }
+  if (error === 'deploy-pending' && retryInMs !== undefined) {
+    const seconds = Math.max(1, Math.ceil(retryInMs / 1000))
+    return `Your last deploy may still land. Try again in ${seconds} s.`
   }
   return MESSAGES[error] ?? `Something went wrong (${error}). Try again.`
 }

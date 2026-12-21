@@ -24,3 +24,8 @@ test('unknown codes still name the code', () => {
 test('a wallet that cannot sign gets its own sentence', () => {
   assert.equal(kitErrorMessage('wallet-cannot-sign'), 'Connect a wallet that can sign messages first.')
 })
+
+test('deploy-pending says how long to wait', () => {
+  assert.equal(kitErrorMessage('deploy-pending', 12_300), 'Your last deploy may still land. Try again in 13 s.')
+  assert.equal(kitErrorMessage('deploy-pending'), 'Your last deploy may still land. Try again in a minute.')
+})

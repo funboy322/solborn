@@ -170,7 +170,9 @@ export function DeployTokenModal({
         const reason =
           err.error === 'treasury-not-configured'
             ? 'Deploys are paused: the fee wallet is not configured on the server.'
-            : `Preparation failed: ${kitErrorMessage(typeof err.error === 'string' ? err.error : `http-${res.status}`)}`
+            : err.error === 'deploy-pending'
+              ? kitErrorMessage('deploy-pending', typeof err.retryInMs === 'number' ? err.retryInMs : undefined)
+              : `Preparation failed: ${kitErrorMessage(typeof err.error === 'string' ? err.error : `http-${res.status}`)}`
         setState({ kind: 'error', message: reason })
         return
       }
