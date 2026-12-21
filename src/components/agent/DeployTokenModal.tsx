@@ -32,6 +32,7 @@ import {
 import { useSolanaSigner } from '@/lib/hooks/useSolanaSigner'
 import { SUBDOMAIN_AUTH_TTL_MS, signSubdomainAuth, type SubdomainAuth } from '@/lib/subdomain-auth'
 import { useForgeStore } from '@/lib/store'
+import { LAUNCH_FEE_SOL, launchFeeSol } from '@/lib/launch-fee'
 import type { ForgeAgent, GeneratedProject } from '@/lib/types'
 
 interface DeployTokenModalProps {
@@ -83,9 +84,10 @@ export function DeployTokenModal({
   const [state, setState] = useState<FlowState>({ kind: 'confirm' })
   const [devBuySol, setDevBuySol] = useState<number>(0.05)
   const [receivedTokens, setReceivedTokens] = useState<string | null>(null)
-  const signer = useSolanaSigner()
+  const signer = useSolanaSigner({ chain: 'solana:mainnet' })
   const ticker = project.memecoinBrief?.ticker?.toUpperCase() ?? ''
-  const totalCostSol = CREATE_FEE_SOL + devBuySol
+  // Full fee shown up front; the server may apply the holder discount.
+  const totalCostSol = CREATE_FEE_SOL + LAUNCH_FEE_SOL + devBuySol
 
   const inFlight = ['preparing', 'signing', 'broadcasting', 'confirming'].includes(state.kind)
 
@@ -168,7 +170,11 @@ export function DeployTokenModal({
       })
       if (!res.ok) {
         const err = await res.json().catch(() => ({}))
-        setState({ kind: 'error', message: `Preparation failed: ${err.error ?? res.status}` })
+        const reason =
+          err.error === 'treasury-not-configured'
+            ? 'Deploys are paused: the fee wallet is not configured on the server.'
+            : `Preparation failed: ${err.error ?? res.status}`
+        setState({ kind: 'error', message: reason })
         return
       }
       prepared = await res.json()
@@ -403,6 +409,14 @@ export function DeployTokenModal({
                       </button>
                     )
                   })}
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] text-zinc-500">
+                    SolBorn fee ({launchFeeSol(true)} SOL for $SBORN holders)
+                  </span>
+                  <span className="text-sm text-zinc-300 tabular-nums">
+                    {LAUNCH_FEE_SOL} SOL
+                  </span>
                 </div>
                 <div className="flex items-center justify-between pt-1 border-t border-white/[0.05]">
                   <span className="text-[11px] text-zinc-500">Total cost</span>
