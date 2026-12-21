@@ -6,11 +6,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
   const now = new Date()
   const routes = [
     { path: '/', priority: 1.0, changeFrequency: 'weekly' as const },
-    { path: '/forge', priority: 0.9, changeFrequency: 'weekly' as const },
-    { path: '/products', priority: 0.8, changeFrequency: 'weekly' as const },
-    { path: '/demo', priority: 0.8, changeFrequency: 'monthly' as const },
-    { path: '/staking', priority: 0.6, changeFrequency: 'monthly' as const },
-    { path: '/rewards', priority: 0.6, changeFrequency: 'monthly' as const },
+    { path: '/discover', priority: 0.8, changeFrequency: 'daily' as const },
+    { path: '/privacy', priority: 0.3, changeFrequency: 'yearly' as const },
   ]
 
   return routes.map((r) => ({
