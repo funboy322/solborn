@@ -11,7 +11,7 @@ import { claimKit, kitErrorMessage, syncKit } from '@/lib/kit-api'
 import { useKitStore } from '@/lib/kit-store'
 import { coinPageUrl, kitMirror, kitProject, suggestSubdomain, threadAsText, type Kit } from '@/lib/kit'
 import { LAUNCH_FEE_SOL } from '@/lib/launch-fee'
-import { pumpFunCoinUrl } from '@/lib/mint-address'
+import { isMintAddress, pumpFunCoinUrl } from '@/lib/mint-address'
 import { DeployTokenModal } from '@/components/agent/DeployTokenModal'
 import { ConnectWallet } from './ConnectWallet'
 import { CopyButton } from './CopyButton'
@@ -59,8 +59,22 @@ export function PublishPanel({ kit }: { kit: Kit }) {
     const sentAt = Date.now()
     const res = await syncKit(signer, kit)
     setBusy(null)
-    if (res.ok) setKitState(kit.id, { syncedAt: sentAt })
-    else setError(kitErrorMessage(res.error))
+    if (!res.ok) {
+      setError(kitErrorMessage(res.error))
+      return
+    }
+    const serverCa = res.value.contractAddress
+    if (kit.contractAddress && serverCa !== kit.contractAddress) {
+      // The server did not accept this kit's address: keep the kit stale.
+      setError(kitErrorMessage('address-mismatch'))
+      return
+    }
+    if (!kit.contractAddress && isMintAddress(serverCa)) {
+      // The server recorded a deploy this device missed.
+      setKitState(kit.id, { syncedAt: sentAt, contractAddress: serverCa, pumpFunUrl: pumpFunCoinUrl(serverCa) ?? undefined })
+      return
+    }
+    setKitState(kit.id, { syncedAt: sentAt })
   }
 
   return (

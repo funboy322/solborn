@@ -23,7 +23,7 @@ import {
   type ProductMirror,
 } from '@/lib/redis'
 import { isValidMirror, mergeIncomingMirror, mirrorTooLarge } from '@/lib/mirror-merge'
-import { accountExists, serverConnection } from '@/lib/pump/server-rpc'
+import { isTokenMint, serverConnection } from '@/lib/pump/server-rpc'
 import { getSbornBalance } from '@/lib/sborn-balance'
 import { verifySubdomainAuth } from '@/lib/subdomain-auth-server'
 import type { SubdomainAuth } from '@/lib/subdomain-auth'
@@ -100,7 +100,9 @@ export async function POST(req: NextRequest) {
   }
   let pendingMint: string | null = null
   try {
-    pendingMint = (await getPendingDeploy(slug))?.mint ?? null
+    const pending = await getPendingDeploy(slug)
+    // A record left by a previous owner of the slug is ignored.
+    pendingMint = pending && pending.owner === owner ? pending.mint : null
   } catch {
     // No record means no client-sent address is accepted.
   }
@@ -108,7 +110,7 @@ export async function POST(req: NextRequest) {
   try {
     merged = await mergeIncomingMirror(current, mirror, {
       pendingMint,
-      mintExists: (mint) => accountExists(serverConnection(), mint),
+      mintExists: (mint) => isTokenMint(serverConnection(), mint),
     })
   } catch (e) {
     // RPC failure while checking the new mint: report it so the client keeps

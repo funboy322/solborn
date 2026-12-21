@@ -51,12 +51,18 @@ export const regenerateLanding = (brief: KitBrief) =>
 export const regenerateThread = (brief: KitBrief) =>
   postJson<{ thread: LaunchTweetThread }>('/api/kit/generate', { block: 'thread', brief })
 
+/** contractAddress is the address the server stored (sync only; null when none). */
+export interface MirrorWriteResult {
+  ok: true
+  contractAddress?: string | null
+}
+
 async function signedMirrorPost(
   signer: WalletSigner,
   action: 'claim' | 'sync',
   subdomain: string,
   kit: Kit,
-): Promise<ApiResult<{ ok: true }>> {
+): Promise<ApiResult<MirrorWriteResult>> {
   if (!signer.walletAddress || !signer.signMessage) return { ok: false, error: 'wallet-cannot-sign' }
   let auth
   try {
@@ -77,7 +83,7 @@ export const claimKit = (signer: WalletSigner, kit: Kit, subdomain: string) =>
   signedMirrorPost(signer, 'claim', subdomain, kit)
 
 /** Push the current kit to its public page. One wallet signature. */
-export function syncKit(signer: WalletSigner, kit: Kit): Promise<ApiResult<{ ok: true }>> {
+export function syncKit(signer: WalletSigner, kit: Kit): Promise<ApiResult<MirrorWriteResult>> {
   if (!kit.subdomain) return Promise.resolve({ ok: false, error: 'not-claimed' })
   return signedMirrorPost(signer, 'sync', kit.subdomain, kit)
 }
@@ -124,6 +130,8 @@ const MESSAGES: Record<string, string> = {
   'mirror-too-large': 'This kit is too large to publish. Shorten the text and try again.',
   'rpc-error': 'The Solana network did not answer. Try again.',
   'deploy-pending': 'Your last deploy may still land. Try again in a minute.',
+  'address-mismatch':
+    'The page was saved, but the server has a different contract address than this kit. Check the coin on pump.fun before doing anything else.',
 }
 
 export function kitErrorMessage(error: string, retryInMs?: number): string {

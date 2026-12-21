@@ -29,3 +29,7 @@ test('deploy-pending says how long to wait', () => {
   assert.equal(kitErrorMessage('deploy-pending', 12_300), 'Your last deploy may still land. Try again in 13 s.')
   assert.equal(kitErrorMessage('deploy-pending'), 'Your last deploy may still land. Try again in a minute.')
 })
+
+test('address-mismatch has its own sentence', () => {
+  assert.match(kitErrorMessage('address-mismatch'), /different contract address/)
+})

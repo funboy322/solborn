@@ -12,8 +12,9 @@
  *                                (SETNX so concurrent claims serialise cleanly)
  *   subdomain:mirror:<slug>   → JSON ProductMirror, refreshed on Republish
  *   wallet:<address>:kits     → set of slugs that wallet claimed
- *   subdomain:pending-mint:<slug> → { mint, lastValidBlockHeight } of the last
- *                                prepared deploy (7 day TTL)
+ *   subdomain:pending-mint:<slug> → { mint, lastValidBlockHeight, owner } of the
+ *                                last prepared deploy (7 day TTL)
+ *   subdomain:deploy-lock:<slug>  → held during one prepare-create (30 s TTL)
  *
  * No TTL on the owner or mirror keys — claims are durable until the owner
  * releases the slug or we delete it administratively.
@@ -216,6 +217,27 @@ export async function getPendingDeploy(slug: string): Promise<PendingDeploy | nu
   return parsePendingDeploy(await getRedis().get<unknown>(pendingMintKey(slug)))
 }
 
+const deployLockKey = (slug: string) => `subdomain:deploy-lock:${slug}`
+
+/** Upper bound on one prepare-create (its maxDuration is 20 s). */
+export const DEPLOY_LOCK_TTL_SECONDS = 30
+
+/**
+ * Take the per-slug prepare-create lock (SET NX EX). Returns a token to pass
+ * to releaseDeployLock, or null when another prepare holds it.
+ */
+export async function acquireDeployLock(slug: string): Promise<string | null> {
+  const token = crypto.randomUUID()
+  const result = await getRedis().set(deployLockKey(slug), token, { nx: true, ex: DEPLOY_LOCK_TTL_SECONDS })
+  return result === 'OK' ? token : null
+}
+
+/** Release the lock if it is still ours (it may have expired and been retaken). */
+export async function releaseDeployLock(slug: string, token: string): Promise<void> {
+  const redis = getRedis()
+  if ((await redis.get<string>(deployLockKey(slug))) === token) await redis.del(deployLockKey(slug))
+}
+
 const walletKitsKey = (wallet: string) => `wallet:${wallet}:kits`
 
 /** Remember that this wallet claimed this slug, so its kits can be listed on any device. */
@@ -243,7 +265,7 @@ export async function setProductMirror(slug: string, mirror: ProductMirror): Pro
  */
 export async function releaseSubdomain(slug: string): Promise<void> {
   const redis = getRedis()
-  await redis.del(ownerKey(slug), mirrorKey(slug))
+  await redis.del(ownerKey(slug), mirrorKey(slug), pendingMintKey(slug))
   try {
     await redis.zrem(SUBDOMAINS_INDEX_KEY, slug)
   } catch (e) {

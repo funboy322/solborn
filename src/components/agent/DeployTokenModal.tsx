@@ -5,18 +5,17 @@
  *
  * Flow:
  *   1. Confirmation card. Explains: real mainnet tx, ~0.02 SOL, no reversal.
- *   2. Prepare: POST /api/pump/prepare-create with an ephemeral mint pubkey.
- *      Server returns the createV2 tx serialized (no signatures yet).
- *   3. Sign:
- *        - client partial-signs with the ephemeral mint keypair
- *        - user wallet signs (fee payer) via useSolanaSigner
+ *   2. Prepare: POST /api/pump/prepare-create. The server picks the mint and
+ *      returns the tx already signed by the mint keypair.
+ *   3. Sign: the user wallet adds the fee payer signature via useSolanaSigner
  *   4. Broadcast + confirm on mainnet.
  *   5. On success:
  *        - report the mint to the caller (onSuccess), which saves it
  *        - sync to Redis mirror so <slug>.solborn.xyz updates
  *        - show link to pump.fun/coin/<mint>
  *
- * Mint keypair NEVER leaves the browser. Server only sees the pubkey.
+ * The server generates the mint keypair, signs for it and drops it; the
+ * browser never holds a mint key.
  * If the tx fails after signing, no state changes anywhere.
  */
 
@@ -25,7 +24,6 @@ import { motion } from 'framer-motion'
 import { AlertTriangle, Check, ExternalLink, Loader2, Rocket, X } from 'lucide-react'
 import {
   Connection,
-  Keypair,
   VersionedTransaction,
   clusterApiUrl,
 } from '@solana/web3.js'
@@ -138,9 +136,6 @@ export function DeployTokenModal({
       console.warn('[deploy] pre-deploy mirror sync failed, continuing', e)
     }
 
-    // Ephemeral mint keypair — used once, never persisted.
-    const mintKeypair = Keypair.generate()
-
     let prepared: {
       txBase64: string
       mintPubkey: string
@@ -154,7 +149,6 @@ export function DeployTokenModal({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           subdomain,
-          mintPubkey: mintKeypair.publicKey.toBase58(),
           userPubkey: signer.publicKey.toBase58(),
           devBuySol,
         }),
@@ -164,7 +158,8 @@ export function DeployTokenModal({
         if (err.error === 'already-deployed' && isMintAddress(err.mint)) {
           const existingUrl = `https://pump.fun/coin/${err.mint}`
           setState({ kind: 'already-live', mintAddress: err.mint, pumpFunUrl: existingUrl })
-          onSuccess(err.mint, existingUrl, false)
+          // recorded: the server wrote the address onto the public page.
+          onSuccess(err.mint, existingUrl, err.recorded === true)
           return
         }
         const reason =
@@ -177,6 +172,7 @@ export function DeployTokenModal({
         return
       }
       prepared = await res.json()
+      if (!isMintAddress(prepared.mintPubkey)) throw new Error('server returned no mint')
       setReceivedTokens(prepared.estimatedTokens)
     } catch (e) {
       setState({
@@ -191,12 +187,13 @@ export function DeployTokenModal({
     let signedTx: VersionedTransaction
     try {
       const raw = Uint8Array.from(atob(prepared.txBase64), (c) => c.charCodeAt(0))
+      // The server generated the mint and already signed for it; the wallet
+      // adds the fee payer's signature and must keep the mint's.
       const tx = VersionedTransaction.deserialize(raw)
-      // v0 tx.sign takes an array of signers; adds one signature per pubkey
-      // matching the message's staticAccountKeys. This lays down the mint
-      // signature; the wallet supplies the user signature next.
-      tx.sign([mintKeypair])
       signedTx = await signer.signTransaction(tx)
+      if (!hasSignature(signedTx, prepared.mintPubkey)) {
+        throw new Error('the wallet removed the coin signature; nothing was sent')
+      }
     } catch (e) {
       setState({
         kind: 'error',
@@ -442,8 +439,9 @@ export function DeployTokenModal({
               </div>
 
               <p className="text-[11px] text-zinc-500 leading-relaxed">
-                Your wallet signs once. We do not touch your keys. The mint keypair is generated
-                in your browser, used once, and discarded.
+                Your wallet signs once. We do not touch your keys. The coin&apos;s mint key is made
+                for this one transaction and thrown away, so the coin can only be created with
+                this exact transaction.
               </p>
 
               <div className="flex items-center justify-end gap-2 pt-2">
@@ -605,6 +603,16 @@ export function DeployTokenModal({
       </motion.div>
     </motion.div>
   )
+}
+
+/** True when `signer` is a required signer of the transaction and its signature slot is filled. */
+function hasSignature(tx: VersionedTransaction, signer: string): boolean {
+  const { numRequiredSignatures } = tx.message.header
+  const index = tx.message.staticAccountKeys
+    .slice(0, numRequiredSignatures)
+    .findIndex((k) => k.toBase58() === signer)
+  const sig = index >= 0 ? tx.signatures[index] : undefined
+  return Boolean(sig && sig.some((b) => b !== 0))
 }
 
 /**
