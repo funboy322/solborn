@@ -16,6 +16,7 @@
 
 import { NextRequest, NextResponse } from 'next/server'
 import {
+  addWalletSlug,
   claimSubdomain,
   isRedisConfigured,
   setProductMirror,
@@ -79,6 +80,13 @@ export async function POST(req: NextRequest) {
     return bad('redis-error', 502)
   }
   if (!claimed) return bad('taken', 409)
+
+  // Best-effort: lets the owner reopen this kit on another device.
+  try {
+    await addWalletSlug(ownerWallet, slug)
+  } catch (e) {
+    console.warn('[subdomain/claim] wallet index failed', e instanceof Error ? e.message : e)
+  }
 
   // Snapshot holder status at claim time — used by /discover featured row.
   let ownerIsHolder = false

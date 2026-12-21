@@ -11,6 +11,7 @@
  *   subdomain:owner:<slug>    → wallet address that claimed the slug
  *                                (SETNX so concurrent claims serialise cleanly)
  *   subdomain:mirror:<slug>   → JSON ProductMirror, refreshed on Republish
+ *   wallet:<address>:kits     → set of slugs that wallet claimed
  *
  * No TTL on either key — claims are durable until the owner releases the
  * slug or we delete it administratively.
@@ -46,6 +47,9 @@ const RESERVED_SUBDOMAINS = new Set([
   'me',
   'you',
   'solborn',
+  'kit',
+  'kits',
+  'discover',
 ])
 
 // Format mirrors the human-readable URL slug: lowercase alphanumerics + hyphens,
@@ -187,6 +191,19 @@ export async function claimSubdomain(slug: string, ownerWallet: string): Promise
 export async function getSubdomainOwner(slug: string): Promise<string | null> {
   const redis = getRedis()
   return redis.get<string>(ownerKey(slug))
+}
+
+const walletKitsKey = (wallet: string) => `wallet:${wallet}:kits`
+
+/** Remember that this wallet claimed this slug, so its kits can be listed on any device. */
+export async function addWalletSlug(wallet: string, slug: string): Promise<void> {
+  await getRedis().sadd(walletKitsKey(wallet), slug)
+}
+
+/** Every slug this wallet has claimed (unordered). */
+export async function getWalletSlugs(wallet: string): Promise<string[]> {
+  const items = await getRedis().smembers(walletKitsKey(wallet))
+  return Array.isArray(items) ? items : []
 }
 
 /**

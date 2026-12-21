@@ -50,6 +50,9 @@ const RESERVED_SLUGS = new Set([
   'me',
   'you',
   'solborn',
+  'kit',
+  'kits',
+  'discover',
 ])
 
 const SUBDOMAIN_RE = /^[a-z0-9](?:[a-z0-9-]{1,30}[a-z0-9])?$/
