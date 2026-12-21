@@ -8,7 +8,12 @@
 
 import { NextRequest, NextResponse } from 'next/server'
 import { PublicKey } from '@solana/web3.js'
-import { getProductMirrorsBatch, getWalletSlugs, isRedisConfigured } from '@/lib/redis'
+import {
+  getProductMirrorsBatch,
+  getSubdomainOwnersBatch,
+  getWalletSlugs,
+  isRedisConfigured,
+} from '@/lib/redis'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -32,10 +37,13 @@ export async function GET(req: NextRequest) {
 
   try {
     const slugs = (await getWalletSlugs(wallet)).slice(0, MAX_KITS)
-    const mirrors = await getProductMirrorsBatch(slugs)
+    const [mirrors, owners] = await Promise.all([
+      getProductMirrorsBatch(slugs),
+      getSubdomainOwnersBatch(slugs),
+    ])
     const kits = slugs
       .map((subdomain, i) => ({ subdomain, mirror: mirrors[i] }))
-      .filter((k) => k.mirror !== null)
+      .filter((_, i) => owners[i] === wallet && mirrors[i] !== null)
       .sort((a, b) => (b.mirror?.syncedAt ?? 0) - (a.mirror?.syncedAt ?? 0))
     return NextResponse.json({ kits })
   } catch (e) {

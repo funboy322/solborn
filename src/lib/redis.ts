@@ -259,6 +259,15 @@ export async function countSubdomains(): Promise<number> {
   return redis.zcard(SUBDOMAINS_INDEX_KEY)
 }
 
+/** Owners aligned to the input order; a released slug maps to null. */
+export async function getSubdomainOwnersBatch(slugs: string[]): Promise<(string | null)[]> {
+  if (slugs.length === 0) return []
+  const redis = getRedis()
+  const pipeline = redis.pipeline()
+  for (const slug of slugs) pipeline.get<string>(ownerKey(slug))
+  return pipeline.exec<(string | null)[]>()
+}
+
 /**
  * Batch-fetch mirrors for a list of slugs. Used after listRecentSubdomains
  * to populate the /discover grid in a single round-trip.
