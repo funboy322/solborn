@@ -1,13 +1,23 @@
 import { Connection, PublicKey } from '@solana/web3.js'
 import { isTokenMintOwner } from '@/lib/pump/pending-deploy'
 
-/** Server-side mainnet connection. The private RPC URL wins over the public one. */
+/** Every server RPC request gives up after this long. */
+export const RPC_TIMEOUT_MS = 5_000
+
+/**
+ * Server-side mainnet connection. The private RPC URL wins over the public
+ * one. Each request is aborted after RPC_TIMEOUT_MS: Workers does not enforce
+ * maxDuration, and a hung RPC must not outlive the per-slug deploy lock.
+ */
 export function serverConnection(): Connection {
   const rpcUrl =
     process.env.HELIUS_RPC_URL ??
     process.env.NEXT_PUBLIC_HELIUS_RPC_MAINNET ??
     'https://api.mainnet-beta.solana.com'
-  return new Connection(rpcUrl, 'confirmed')
+  return new Connection(rpcUrl, {
+    commitment: 'confirmed',
+    fetch: (input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(RPC_TIMEOUT_MS) }),
+  })
 }
 
 /** Program that owns the account, or null when it does not exist. Throws on RPC errors. */

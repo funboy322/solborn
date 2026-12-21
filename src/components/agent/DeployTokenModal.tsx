@@ -33,6 +33,7 @@ import { launchFeeSol } from '@/lib/launch-fee'
 import { useSbornHolder } from '@/lib/hooks/useSbornHolder'
 import { kitErrorMessage } from '@/lib/kit-api'
 import { isMintAddress } from '@/lib/mint-address'
+import { hasValidSignature } from '@/lib/pump/verify-signature'
 import type { ProductMirror } from '@/lib/redis'
 import type { GeneratedProject } from '@/lib/types'
 
@@ -191,14 +192,18 @@ export function DeployTokenModal({
       // adds the fee payer's signature and must keep the mint's.
       const tx = VersionedTransaction.deserialize(raw)
       signedTx = await signer.signTransaction(tx)
-      if (!hasSignature(signedTx, prepared.mintPubkey)) {
-        throw new Error('the wallet removed the coin signature; nothing was sent')
-      }
     } catch (e) {
       setState({
         kind: 'error',
         message: `Signing cancelled or failed: ${e instanceof Error ? e.message : 'unknown'}`,
       })
+      return
+    }
+
+    // The mint signature was made by the server over the exact message; if
+    // the wallet changed the message or dropped it, the deploy would fail.
+    if (!hasValidSignature(signedTx, prepared.mintPubkey)) {
+      setState({ kind: 'error', message: "Your wallet changed the transaction; it can't be sent." })
       return
     }
 
@@ -603,16 +608,6 @@ export function DeployTokenModal({
       </motion.div>
     </motion.div>
   )
-}
-
-/** True when `signer` is a required signer of the transaction and its signature slot is filled. */
-function hasSignature(tx: VersionedTransaction, signer: string): boolean {
-  const { numRequiredSignatures } = tx.message.header
-  const index = tx.message.staticAccountKeys
-    .slice(0, numRequiredSignatures)
-    .findIndex((k) => k.toBase58() === signer)
-  const sig = index >= 0 ? tx.signatures[index] : undefined
-  return Boolean(sig && sig.some((b) => b !== 0))
 }
 
 /**

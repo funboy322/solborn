@@ -130,6 +130,12 @@ const MESSAGES: Record<string, string> = {
   'mirror-too-large': 'This kit is too large to publish. Shorten the text and try again.',
   'rpc-error': 'The Solana network did not answer. Try again.',
   'deploy-pending': 'Your last deploy may still land. Try again in a minute.',
+  'sdk-failed': 'The pump.fun transaction could not be built. Nothing was charged. Try again.',
+  'ticker-missing': 'The published page has no ticker. Press Republish first, then deploy.',
+  'name-missing': 'The published page has no name. Press Republish first, then deploy.',
+  'mirror-not-found': 'The published page was not found. Press Republish first, then deploy.',
+  'dev-buy-too-large': 'The dev-buy can be at most 5 SOL.',
+  'invalid-pubkey': 'That wallet address is not valid. Reconnect the wallet and try again.',
   'address-mismatch':
     'The page was saved, but the server has a different contract address than this kit. Check the coin on pump.fun before doing anything else.',
 }

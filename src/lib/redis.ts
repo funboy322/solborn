@@ -14,7 +14,7 @@
  *   wallet:<address>:kits     → set of slugs that wallet claimed
  *   subdomain:pending-mint:<slug> → { mint, lastValidBlockHeight, owner } of the
  *                                last prepared deploy (7 day TTL)
- *   subdomain:deploy-lock:<slug>  → held during one prepare-create (30 s TTL)
+ *   subdomain:deploy-lock:<slug>  → held during one prepare-create or sync (60 s TTL)
  *
  * No TTL on the owner or mirror keys — claims are durable until the owner
  * releases the slug or we delete it administratively.
@@ -219,12 +219,16 @@ export async function getPendingDeploy(slug: string): Promise<PendingDeploy | nu
 
 const deployLockKey = (slug: string) => `subdomain:deploy-lock:${slug}`
 
-/** Upper bound on one prepare-create (its maxDuration is 20 s). */
-export const DEPLOY_LOCK_TTL_SECONDS = 30
+/**
+ * Lock lifetime. Workers does not enforce maxDuration, so prepare-create
+ * checks its own elapsed time against this before recording a deploy, and
+ * every server RPC call times out after 5 s (server-rpc.ts).
+ */
+export const DEPLOY_LOCK_TTL_SECONDS = 60
 
 /**
- * Take the per-slug prepare-create lock (SET NX EX). Returns a token to pass
- * to releaseDeployLock, or null when another prepare holds it.
+ * Take the per-slug deploy lock (SET NX EX), shared by prepare-create and
+ * sync. Returns a token to pass to releaseDeployLock, or null when held.
  */
 export async function acquireDeployLock(slug: string): Promise<string | null> {
   const token = crypto.randomUUID()
@@ -232,10 +236,13 @@ export async function acquireDeployLock(slug: string): Promise<string | null> {
   return result === 'OK' ? token : null
 }
 
+// Compare-and-delete in one step, so a lock that expired and was retaken
+// by another request is never released by us.
+const RELEASE_LOCK_SCRIPT = `if redis.call("GET", KEYS[1]) == ARGV[1] then return redis.call("DEL", KEYS[1]) else return 0 end`
+
 /** Release the lock if it is still ours (it may have expired and been retaken). */
 export async function releaseDeployLock(slug: string, token: string): Promise<void> {
-  const redis = getRedis()
-  if ((await redis.get<string>(deployLockKey(slug))) === token) await redis.del(deployLockKey(slug))
+  await getRedis().eval(RELEASE_LOCK_SCRIPT, [deployLockKey(slug)], [token])
 }
 
 const walletKitsKey = (wallet: string) => `wallet:${wallet}:kits`

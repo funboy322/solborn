@@ -14,16 +14,19 @@
 
 import { NextRequest, NextResponse } from 'next/server'
 import {
+  acquireDeployLock,
   getPendingDeploy,
   getProductMirror,
   getSubdomainOwner,
   isRedisConfigured,
+  releaseDeployLock,
   setProductMirror,
   validateSubdomain,
   type ProductMirror,
 } from '@/lib/redis'
 import { isValidMirror, mergeIncomingMirror, mirrorTooLarge } from '@/lib/mirror-merge'
 import { isTokenMint, serverConnection } from '@/lib/pump/server-rpc'
+import { LOCK_RETRY_MS } from '@/lib/pump/pending-deploy'
 import { getSbornBalance } from '@/lib/sborn-balance'
 import { verifySubdomainAuth } from '@/lib/subdomain-auth-server'
 import type { SubdomainAuth } from '@/lib/subdomain-auth'
@@ -89,14 +92,43 @@ export async function POST(req: NextRequest) {
     // Non-fatal: default to non-holder.
   }
 
+  // Same lock as prepare-create, so this write cannot overwrite an address
+  // prepare-create just recorded from a stale read.
+  let lock: string | null
+  try {
+    lock = await acquireDeployLock(slug)
+  } catch (e) {
+    console.error('[subdomain/sync] lock failed', e instanceof Error ? e.message : e)
+    return bad('redis-error', 502)
+  }
+  if (!lock) {
+    return NextResponse.json({ ok: false, error: 'deploy-pending', retryInMs: LOCK_RETRY_MS }, { status: 409 })
+  }
+  try {
+    return await writeLocked(slug, owner, mirror, ownerIsHolder)
+  } finally {
+    await releaseDeployLock(slug, lock).catch((e) =>
+      console.warn('[subdomain/sync] lock release failed', e instanceof Error ? e.message : e),
+    )
+  }
+}
+
+async function writeLocked(
+  slug: string,
+  owner: string,
+  mirror: ProductMirror,
+  ownerIsHolder: boolean,
+): Promise<NextResponse> {
   // A stale device must not erase what is already on-chain, and no device
   // may invent a contract address: only the mint prepare-create recorded for
   // this slug is accepted, once it exists on-chain.
-  let current: ProductMirror | null = null
+  let current: ProductMirror | null
   try {
     current = await getProductMirror(slug)
-  } catch {
-    // Treat an unreadable mirror as absent.
+  } catch (e) {
+    // Writing without the stored mirror could erase a recorded address.
+    console.error('[subdomain/sync] mirror read failed', e instanceof Error ? e.message : e)
+    return bad('redis-error', 502)
   }
   let pendingMint: string | null = null
   try {

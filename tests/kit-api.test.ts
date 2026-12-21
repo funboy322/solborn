@@ -33,3 +33,12 @@ test('deploy-pending says how long to wait', () => {
 test('address-mismatch has its own sentence', () => {
   assert.match(kitErrorMessage('address-mismatch'), /different contract address/)
 })
+
+test('deploy preparation errors have plain sentences; stale-page ones say Republish', () => {
+  for (const code of ['sdk-failed', 'ticker-missing', 'name-missing', 'mirror-not-found', 'dev-buy-too-large', 'invalid-pubkey']) {
+    assert.doesNotMatch(kitErrorMessage(code), /Something went wrong/, code)
+  }
+  for (const code of ['ticker-missing', 'name-missing', 'mirror-not-found']) {
+    assert.match(kitErrorMessage(code), /Republish first/, code)
+  }
+})

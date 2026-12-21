@@ -26,6 +26,8 @@ export function PublishPanel({ kit }: { kit: Kit }) {
   const [busy, setBusy] = useState<'claim' | 'sync' | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [deployOpen, setDeployOpen] = useState(false)
+  /** Set when Republish saved the page but the server kept a different address. */
+  const [mismatch, setMismatch] = useState<{ serverCa: string | null; sentAt: number } | null>(null)
 
   const wallet = signer.walletAddress
   const claimed = Boolean(kit.subdomain)
@@ -56,6 +58,7 @@ export function PublishPanel({ kit }: { kit: Kit }) {
   async function republish() {
     setBusy('sync')
     setError(null)
+    setMismatch(null)
     const sentAt = Date.now()
     const res = await syncKit(signer, kit)
     setBusy(null)
@@ -67,6 +70,7 @@ export function PublishPanel({ kit }: { kit: Kit }) {
     if (kit.contractAddress && serverCa !== kit.contractAddress) {
       // The server did not accept this kit's address: keep the kit stale.
       setError(kitErrorMessage('address-mismatch'))
+      setMismatch({ serverCa: isMintAddress(serverCa) ? serverCa : null, sentAt })
       return
     }
     if (!kit.contractAddress && isMintAddress(serverCa)) {
@@ -75,6 +79,20 @@ export function PublishPanel({ kit }: { kit: Kit }) {
       return
     }
     setKitState(kit.id, { syncedAt: sentAt })
+  }
+
+  /** Take the server's address (or none) as the truth; the page already shows it. */
+  function adoptServerAddress() {
+    if (!mismatch) return
+    const { serverCa, sentAt } = mismatch
+    setKitState(
+      kit.id,
+      serverCa
+        ? { contractAddress: serverCa, pumpFunUrl: pumpFunCoinUrl(serverCa) ?? undefined, syncedAt: sentAt }
+        : { contractAddress: undefined, pumpFunUrl: undefined, deployedAt: undefined, syncedAt: sentAt },
+    )
+    setMismatch(null)
+    setError(null)
   }
 
   return (
@@ -184,6 +202,11 @@ export function PublishPanel({ kit }: { kit: Kit }) {
         <p role="alert" className="text-sm font-bold text-[#B42318]">
           {error}
         </p>
+      )}
+      {mismatch && (
+        <button type="button" className={outlineButton} onClick={adoptServerAddress}>
+          Use the address on the page
+        </button>
       )}
 
       {deployOpen && kit.subdomain && !wrongWallet && (

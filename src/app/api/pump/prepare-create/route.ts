@@ -17,7 +17,8 @@
  * blockhash expires. The client adds the wallet signature and sends it.
  *
  * Only the slug's owner may call it, and one call per slug runs at a time
- * (subdomain:deploy-lock:<slug>). The mint, owner and lastValidBlockHeight
+ * (subdomain:deploy-lock:<slug>, shared with sync). A call that outlives the
+ * lock window returns no transaction. The mint, owner and lastValidBlockHeight
  * are recorded under subdomain:pending-mint:<slug> for 7 days. On the next
  * call: if that mint exists on-chain as a token mint the route records it on
  * the mirror and answers 409 { error: 'already-deployed', mint, recorded };
@@ -28,6 +29,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { Keypair, PublicKey } from '@solana/web3.js'
 import {
   acquireDeployLock,
+  DEPLOY_LOCK_TTL_SECONDS,
   getPendingDeploy,
   getProductMirror,
   getSubdomainOwner,
@@ -104,9 +106,10 @@ export async function POST(req: NextRequest) {
     return bad('redis-error', 502)
   }
   if (!lock) return bad('deploy-pending', 409, { retryInMs: LOCK_RETRY_MS })
+  const lockedAt = Date.now()
 
   try {
-    return await prepareLocked(subdomain, user, devBuySol, treasury)
+    return await prepareLocked(subdomain, user, devBuySol, treasury, lockedAt)
   } finally {
     await releaseDeployLock(subdomain, lock).catch((e) =>
       console.warn('[pump] lock release failed', errMsg(e)),
@@ -119,6 +122,7 @@ async function prepareLocked(
   user: PublicKey,
   devBuySol: number,
   treasury: PublicKey,
+  lockedAt: number,
 ): Promise<NextResponse> {
   let owner: string | null
   let mirror: ProductMirror | null
@@ -203,6 +207,13 @@ async function prepareLocked(
   } catch (e) {
     console.error('[pump] build failed', e)
     return bad('sdk-failed', 502)
+  }
+
+  // If this call ran so long that the lock may have expired, another prepare
+  // could be running too: hand out nothing rather than a second launch.
+  if (Date.now() - lockedAt > DEPLOY_LOCK_TTL_SECONDS * 1000 - 5_000) {
+    console.error('[pump] prepare ran past the lock window, dropping the transaction')
+    return bad('rpc-error', 502)
   }
 
   // Record the mint before the client can sign, so a landed deploy is
