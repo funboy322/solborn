@@ -1,0 +1,126 @@
+/**
+ * Browser-side calls for the launch kit, each returning a result instead of
+ * throwing, plus the sentences shown for each error code.
+ */
+
+import type { KitBrief } from '@/lib/ai/kit-prompt'
+import type { ProductMirror } from '@/lib/redis'
+import { signSubdomainAuth } from '@/lib/subdomain-auth'
+import type { LandingContent, LaunchTweetThread } from '@/lib/types'
+import { kitFromMirror, kitMirror, type Kit } from '@/lib/kit'
+
+export type ApiResult<T> =
+  | { ok: true; value: T }
+  | { ok: false; error: string; retryInMs?: number }
+
+type WalletSigner = Parameters<typeof signSubdomainAuth>[0]
+
+async function request<T>(url: string, init?: RequestInit): Promise<ApiResult<T>> {
+  try {
+    const res = await fetch(url, init)
+    const data = (await res.json().catch(() => ({}))) as Record<string, unknown>
+    if (!res.ok) {
+      return {
+        ok: false,
+        error: typeof data.error === 'string' ? data.error : `http-${res.status}`,
+        retryInMs: typeof data.retryInMs === 'number' ? data.retryInMs : undefined,
+      }
+    }
+    return { ok: true, value: data as T }
+  } catch {
+    return { ok: false, error: 'network' }
+  }
+}
+
+const postJson = <T>(url: string, body: unknown) =>
+  request<T>(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+
+export const generateKit = (idea: string) =>
+  postJson<{ brief: KitBrief; landing: LandingContent; thread: LaunchTweetThread }>(
+    '/api/kit/generate',
+    { idea },
+  )
+
+export const regenerateLanding = (brief: KitBrief) =>
+  postJson<{ landing: LandingContent }>('/api/kit/generate', { block: 'landing', brief })
+
+export const regenerateThread = (brief: KitBrief) =>
+  postJson<{ thread: LaunchTweetThread }>('/api/kit/generate', { block: 'thread', brief })
+
+async function signedMirrorPost(
+  signer: WalletSigner,
+  action: 'claim' | 'sync',
+  subdomain: string,
+  kit: Kit,
+): Promise<ApiResult<{ ok: true }>> {
+  let auth
+  try {
+    auth = await signSubdomainAuth(signer, action, subdomain)
+  } catch {
+    return { ok: false, error: 'signature-declined' }
+  }
+  return postJson(`/api/subdomain/${action}`, {
+    subdomain,
+    ownerWallet: signer.walletAddress,
+    mirror: kitMirror({ ...kit, subdomain }, signer.walletAddress ?? ''),
+    auth,
+  })
+}
+
+/** Claim the address and write the first public mirror. One wallet signature. */
+export const claimKit = (signer: WalletSigner, kit: Kit, subdomain: string) =>
+  signedMirrorPost(signer, 'claim', subdomain, kit)
+
+/** Push the current kit to its public page. One wallet signature. */
+export function syncKit(signer: WalletSigner, kit: Kit): Promise<ApiResult<{ ok: true }>> {
+  if (!kit.subdomain) return Promise.resolve({ ok: false, error: 'not-claimed' })
+  return signedMirrorPost(signer, 'sync', kit.subdomain, kit)
+}
+
+/** Kits this wallet claimed, rebuilt from their public mirrors. */
+export async function listWalletKits(wallet: string): Promise<ApiResult<Kit[]>> {
+  const res = await request<{ kits: { subdomain: string; mirror: ProductMirror }[] }>(
+    `/api/kits/by-wallet?wallet=${encodeURIComponent(wallet)}`,
+  )
+  if (!res.ok) return res
+  const kits = res.value.kits
+    .map((k) => kitFromMirror(k.subdomain, k.mirror))
+    .filter((k): k is Kit => k !== null)
+  return { ok: true, value: kits }
+}
+
+const MESSAGES: Record<string, string> = {
+  'idea-length': 'Write between 3 and 280 characters.',
+  'brief-invalid': 'Name, ticker or story is empty. Fill them in and try again.',
+  'missing-key': 'Generation is switched off on the server right now.',
+  'rate-limit-unavailable': 'Generation is paused on the server right now. Try again later.',
+  'llm-failed': 'The model did not answer. Try again.',
+  'llm-bad-json': 'The model returned something unreadable. Try again.',
+  'shape-invalid': 'The model returned an incomplete kit. Try again.',
+  network: 'Network error. Check your connection and try again.',
+  taken: 'That address is taken. Pick another one.',
+  'too-short': 'The address needs at least 3 characters.',
+  'too-long': 'The address can be at most 32 characters.',
+  'invalid-format': 'Use lowercase letters, digits and hyphens only.',
+  reserved: 'That address is reserved. Pick another one.',
+  'signature-declined': 'The wallet did not sign. Nothing was saved.',
+  'auth-missing': 'The wallet did not sign. Nothing was saved.',
+  'auth-expired': 'The signature expired. Try again.',
+  'auth-invalid': 'The signature did not match this wallet.',
+  'not-owner': 'This address belongs to another wallet.',
+  'not-found': 'This address is no longer claimed. Claim it again.',
+  'not-claimed': 'Claim an address first.',
+  'redis-unavailable': 'Saving is paused on the server right now.',
+}
+
+export function kitErrorMessage(error: string, retryInMs?: number): string {
+  if (error === 'rate-limited') {
+    const minutes = Math.max(1, Math.ceil((retryInMs ?? 0) / 60_000))
+    return `You have used this hour's 10 generations. Try again in ${minutes} min.`
+  }
+  return MESSAGES[error] ?? `Something went wrong (${error}). Try again.`
+}
