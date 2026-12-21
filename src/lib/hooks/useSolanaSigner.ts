@@ -45,6 +45,13 @@ export interface SolanaSigner {
 
 const PRIVY_ENABLED = Boolean(process.env.NEXT_PUBLIC_PRIVY_APP_ID)
 
+export type SolanaChain = 'solana:devnet' | 'solana:mainnet'
+
+export interface SignerOptions {
+  /** Chain Privy embedded wallets sign for. Phantom ignores it. Default devnet. */
+  chain?: SolanaChain
+}
+
 function usePhantomOnly(): SolanaSigner {
   const wa = useWallet()
   return useMemo<SolanaSigner>(() => {
@@ -71,7 +78,7 @@ function usePhantomOnly(): SolanaSigner {
   }, [wa.connected, wa.publicKey, wa.signTransaction, wa.signMessage, wa.connecting])
 }
 
-function usePhantomAndPrivy(): SolanaSigner {
+function usePhantomAndPrivy(chain: SolanaChain): SolanaSigner {
   const wa = useWallet()
   const privy = usePrivy()
   const { wallets: privyWallets, ready: privyReady } = usePrivySolanaWallets()
@@ -114,7 +121,7 @@ function usePhantomAndPrivy(): SolanaSigner {
         connecting: false,
         publicKey: pk,
         walletAddress: w.address,
-        signTransaction: makePrivySigner(w, privySignTx),
+        signTransaction: makePrivySigner(w, privySignTx, chain),
         signMessage: async (message) => (await privySignMsg({ message, wallet: w })).signature,
       }
     }
@@ -127,7 +134,7 @@ function usePhantomAndPrivy(): SolanaSigner {
       signTransaction: null,
       signMessage: null,
     }
-  }, [wa.connected, wa.publicKey, wa.signTransaction, wa.connecting, privy.authenticated, privy.ready, privyReady, privyWallets, privySignTx, privySignMsg, wa.signMessage])
+  }, [wa.connected, wa.publicKey, wa.signTransaction, wa.connecting, privy.authenticated, privy.ready, privyReady, privyWallets, privySignTx, privySignMsg, wa.signMessage, chain])
 }
 
 /**
@@ -153,12 +160,8 @@ type PrivyHookSign = (input: {
 function makePrivySigner(
   wallet: ConnectedStandardSolanaWallet,
   hookSign: PrivyHookSign,
+  chain: SolanaChain,
 ): SolanaSigner['signTransaction'] {
-  // Default to devnet — matches DEVNET_CONNECTION used elsewhere.
-  // If we ever ship to mainnet we'll thread cluster through; for now devnet is hardcoded
-  // because every other Solana-touching path in the codebase is also devnet-only.
-  const chain: `solana:${string}` = 'solana:devnet'
-
   return async <T extends Transaction | VersionedTransaction>(tx: T): Promise<T> => {
     const isVersioned = 'version' in tx && typeof tx.version !== 'undefined'
     const serialized = isVersioned
@@ -178,4 +181,11 @@ function makePrivySigner(
   }
 }
 
-export const useSolanaSigner = PRIVY_ENABLED ? usePhantomAndPrivy : usePhantomOnly
+// Chosen once at module load from build-time env, so the hook order is stable.
+const useSignerImpl: (chain: SolanaChain) => SolanaSigner = PRIVY_ENABLED
+  ? usePhantomAndPrivy
+  : usePhantomOnly
+
+export function useSolanaSigner(options: SignerOptions = {}): SolanaSigner {
+  return useSignerImpl(options.chain ?? 'solana:devnet')
+}
