@@ -324,7 +324,8 @@ export function DeployTokenModal({
     >
       <button
         type="button"
-        aria-label="Close"
+        aria-hidden="true"
+        tabIndex={-1}
         onClick={close}
         className="absolute inset-0 bg-[#0A0A0A]/60"
       />
@@ -403,11 +404,12 @@ export function DeployTokenModal({
                   value={`${feeSol} SOL`}
                 />
                 {devBuySol > 0 && <Row label="Dev-buy" value={`${devBuySol} SOL`} />}
-                <Row label="Total, about" value={`${totalCostSol.toFixed(2)} SOL`} strong />
+                <Row label="Total, about" value={`${Number(totalCostSol.toFixed(3))} SOL`} strong />
               </dl>
 
               <p className="m-0 text-xs leading-relaxed text-[#555555]">
-                Your wallet signs once. We never see your keys. The coin&apos;s mint key is made for
+                Your wallet asks twice: first a free message so your coin page can show the address,
+                then the transaction. We never see your keys. The coin&apos;s mint key is made for
                 this one transaction and thrown away, so the coin can only be created by this exact
                 transaction.
               </p>
