@@ -18,6 +18,10 @@ export const MAX_PAGE_SIZE = 48
 
 export interface DiscoverCard {
   subdomain: string
+  /** Upper-case ticker without $, when the project has a memecoin brief. */
+  ticker: string | null
+  /** True once the coin has a contract address (deployed). */
+  live: boolean
   projectName: string
   tagline: string | null
   description: string
@@ -80,6 +84,8 @@ export async function getDiscoverPage(
     const { agent, project } = mirror
     rawItems.push({
       subdomain: slug,
+      ticker: project.memecoinBrief?.ticker?.toUpperCase() ?? null,
+      live: Boolean(project.memecoinBrief?.contractAddress),
       projectName: project.name,
       tagline: project.tagline ?? null,
       description: project.description,
