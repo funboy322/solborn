@@ -47,11 +47,11 @@ export const useKitStore = create<KitStore>()(
   ),
 )
 
+const subscribeHydration = (onChange: () => void) => useKitStore.persist.onFinishHydration(onChange)
+const hydratedSnapshot = () => useKitStore.persist.hasHydrated()
+const serverSnapshot = () => false
+
 /** False during server render and until localStorage has been read. */
 export function useKitsHydrated(): boolean {
-  return useSyncExternalStore(
-    (onChange) => useKitStore.persist.onFinishHydration(onChange),
-    () => useKitStore.persist.hasHydrated(),
-    () => false,
-  )
+  return useSyncExternalStore(subscribeHydration, hydratedSnapshot, serverSnapshot)
 }
