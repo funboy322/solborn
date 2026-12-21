@@ -76,7 +76,7 @@ export function projectFromBrief(brief: KitBrief): GeneratedProject {
   return {
     id: 'kit',
     name: brief.name,
-    tagline: brief.tagline,
+    tagline: brief.tagline || undefined,
     description: brief.lore,
     techStack: [],
     codeSnippet: '',

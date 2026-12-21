@@ -34,6 +34,7 @@ test('prompt carries the idea; project is shaped for the landing and thread prom
   assert.equal(project.name, 'Top Frog')
   assert.equal(project.memecoinBrief?.ticker, 'TOPFROG')
   assert.equal(project.memecoinBrief?.lore, brief.lore)
+  assert.equal(projectFromBrief({ ...brief, tagline: '' }).tagline, undefined)
 })
 
 test('the idea is fenced: quotes, angle brackets and newlines cannot break out', () => {
