@@ -59,8 +59,10 @@ test('kitProject carries the contract address after deploy', () => {
   assert.equal(p.memecoinBrief?.pumpFunUrl, 'https://pump.fun/coin/Mint111')
 })
 
+const MINT = 'So11111111111111111111111111111111111111112'
+
 test('kitFromMirror restores a kit claimed on another device', () => {
-  const claimed: Kit = { ...kit, subdomain: 'topfrog', ownerWallet: 'Wallet111', contractAddress: 'Mint111' }
+  const claimed: Kit = { ...kit, subdomain: 'topfrog', ownerWallet: 'Wallet111', contractAddress: MINT }
   const back = kitFromMirror('topfrog', kitMirror(claimed, 'Wallet111'))
   assert.ok(back)
   assert.equal(back.id, 'k1')
@@ -69,7 +71,19 @@ test('kitFromMirror restores a kit claimed on another device', () => {
   assert.deepEqual(back.thread, kit.thread)
   assert.equal(back.subdomain, 'topfrog')
   assert.equal(back.ownerWallet, 'Wallet111')
-  assert.equal(back.contractAddress, 'Mint111')
+  assert.equal(back.contractAddress, MINT)
+  assert.equal(back.pumpFunUrl, `https://pump.fun/coin/${MINT}`)
+})
+
+test('kitFromMirror drops an invalid address and never reuses the stored link', () => {
+  const m = kitMirror({ ...kit, contractAddress: 'not-a-mint', pumpFunUrl: 'https://evil.example/coin' }, 'Wallet111')
+  const back = kitFromMirror('topfrog', m)
+  assert.ok(back)
+  assert.equal(back.contractAddress, undefined)
+  assert.equal(back.pumpFunUrl, undefined)
+
+  const withBadLink = kitMirror({ ...kit, contractAddress: MINT, pumpFunUrl: 'https://evil.example/coin' }, 'W')
+  assert.equal(kitFromMirror('topfrog', withBadLink)?.pumpFunUrl, `https://pump.fun/coin/${MINT}`)
 })
 
 test('kitFromMirror skips mirrors without a landing or thread', () => {

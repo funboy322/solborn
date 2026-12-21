@@ -9,6 +9,7 @@
  */
 
 import { KIT_VOICE, projectFromBrief, type KitBrief } from '@/lib/ai/kit-prompt'
+import { isMintAddress, pumpFunCoinUrl } from '@/lib/mint-address'
 import type { ProductMirror } from '@/lib/redis'
 import type { GeneratedProject, LandingContent, LaunchTweetThread } from '@/lib/types'
 
@@ -113,8 +114,9 @@ export function kitFromMirror(subdomain: string, mirror: ProductMirror): Kit | n
     subdomain,
     ownerWallet: mirror.agent.walletAddress,
     syncedAt: mirror.syncedAt,
-    contractAddress: mb.contractAddress,
-    pumpFunUrl: mb.pumpFunUrl,
+    // Only a valid address counts, and the link is rebuilt from it, never read from the mirror.
+    contractAddress: isMintAddress(mb.contractAddress) ? mb.contractAddress : undefined,
+    pumpFunUrl: pumpFunCoinUrl(mb.contractAddress) ?? undefined,
   }
 }
 

@@ -33,6 +33,8 @@ import { useSolanaSigner } from '@/lib/hooks/useSolanaSigner'
 import { SUBDOMAIN_AUTH_TTL_MS, signSubdomainAuth, type SubdomainAuth } from '@/lib/subdomain-auth'
 import { launchFeeSol } from '@/lib/launch-fee'
 import { useSbornHolder } from '@/lib/hooks/useSbornHolder'
+import { kitErrorMessage } from '@/lib/kit-api'
+import { isMintAddress } from '@/lib/mint-address'
 import type { ProductMirror } from '@/lib/redis'
 import type { GeneratedProject } from '@/lib/types'
 
@@ -54,6 +56,8 @@ type FlowState =
   | { kind: 'broadcasting' }
   | { kind: 'confirming'; signature: string }
   | { kind: 'done'; mintAddress: string; signature: string; pumpFunUrl: string }
+  /** The server says this slug's coin already exists; no second deploy is offered. */
+  | { kind: 'already-live'; mintAddress: string; pumpFunUrl: string }
   | { kind: 'error'; message: string }
 
 // pump.fun coins have 6 decimals. Raw token amount from the SDK includes
@@ -157,10 +161,16 @@ export function DeployTokenModal({
       })
       if (!res.ok) {
         const err = await res.json().catch(() => ({}))
+        if (err.error === 'already-deployed' && isMintAddress(err.mint)) {
+          const existingUrl = `https://pump.fun/coin/${err.mint}`
+          setState({ kind: 'already-live', mintAddress: err.mint, pumpFunUrl: existingUrl })
+          onSuccess(err.mint, existingUrl, false)
+          return
+        }
         const reason =
           err.error === 'treasury-not-configured'
             ? 'Deploys are paused: the fee wallet is not configured on the server.'
-            : `Preparation failed: ${err.error ?? res.status}`
+            : `Preparation failed: ${kitErrorMessage(typeof err.error === 'string' ? err.error : `http-${res.status}`)}`
         setState({ kind: 'error', message: reason })
         return
       }
@@ -229,11 +239,32 @@ export function DeployTokenModal({
         return
       }
     } catch (e) {
-      setState({
-        kind: 'error',
-        message: `Confirmation timed out: ${e instanceof Error ? e.message : 'unknown'}`,
-      })
-      return
+      // The wait failed (timeout, RPC hiccup), not necessarily the transaction.
+      // Ask the chain directly before telling the user anything went wrong.
+      let landed = false
+      try {
+        const { value } = await connection.getSignatureStatus(signature, {
+          searchTransactionHistory: true,
+        })
+        if (value?.err) {
+          setState({
+            kind: 'error',
+            message: `Transaction failed on-chain: ${JSON.stringify(value.err)}`,
+          })
+          return
+        }
+        landed =
+          value?.confirmationStatus === 'confirmed' || value?.confirmationStatus === 'finalized'
+      } catch (statusErr) {
+        console.warn('[deploy] signature status check failed', statusErr)
+      }
+      if (!landed) {
+        setState({
+          kind: 'error',
+          message: `Confirmation timed out: ${e instanceof Error ? e.message : 'unknown'}. Check tx ${signature} on Solscan before trying again.`,
+        })
+        return
+      }
     }
 
     const mintAddress = prepared.mintPubkey
@@ -270,7 +301,9 @@ export function DeployTokenModal({
           auth: syncAuth,
         }),
       })
-      synced = syncRes.ok
+      // The server only accepts the address it recorded for this deploy; check it did.
+      const syncBody = (await syncRes.json().catch(() => ({}))) as { contractAddress?: unknown }
+      synced = syncRes.ok && syncBody.contractAddress === mintAddress
     } catch (e) {
       console.warn('[deploy] mirror sync failed', e)
     }
@@ -458,6 +491,48 @@ export function DeployTokenModal({
                   className="px-4 py-2 rounded-lg text-sm font-medium text-zinc-100 border border-white/10 bg-white/[0.05] hover:bg-white/[0.08] transition-colors"
                 >
                   Try again
+                </button>
+              </div>
+            </>
+          )}
+
+          {state.kind === 'already-live' && (
+            <>
+              <div
+                className="rounded-xl p-4 flex items-start gap-3"
+                style={{
+                  background: `${accentColor}10`,
+                  border: `1px solid ${accentColor}55`,
+                }}
+              >
+                <Check size={20} style={{ color: accentColor }} className="flex-shrink-0 mt-0.5" />
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-zinc-100 mb-1">This coin is already live</p>
+                  <p className="text-[11px] font-mono text-zinc-400 break-all">{state.mintAddress}</p>
+                  <p className="text-[11px] text-zinc-400 mt-2">
+                    An earlier deploy went through. Nothing new was sent or charged.
+                  </p>
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-2 pt-1">
+                <a
+                  href={state.pumpFunUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold text-white"
+                  style={{
+                    background: `linear-gradient(135deg, ${accentColor}, ${accentColor}cc)`,
+                  }}
+                >
+                  Open on pump.fun
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="px-3.5 py-2 rounded-lg text-sm text-zinc-400 hover:text-zinc-200 hover:bg-white/5 transition-colors"
+                >
+                  Close
                 </button>
               </div>
             </>

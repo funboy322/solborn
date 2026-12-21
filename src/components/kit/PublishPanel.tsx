@@ -11,6 +11,7 @@ import { claimKit, kitErrorMessage, syncKit } from '@/lib/kit-api'
 import { useKitStore } from '@/lib/kit-store'
 import { coinPageUrl, kitMirror, kitProject, suggestSubdomain, threadAsText, type Kit } from '@/lib/kit'
 import { LAUNCH_FEE_SOL } from '@/lib/launch-fee'
+import { pumpFunCoinUrl } from '@/lib/mint-address'
 import { DeployTokenModal } from '@/components/agent/DeployTokenModal'
 import { ConnectWallet } from './ConnectWallet'
 import { CopyButton } from './CopyButton'
@@ -29,6 +30,8 @@ export function PublishPanel({ kit }: { kit: Kit }) {
   const wallet = signer.walletAddress
   const claimed = Boolean(kit.subdomain)
   const live = Boolean(kit.contractAddress)
+  // Built from the address only; a stored pumpFunUrl is never used as a link.
+  const pumpHref = pumpFunCoinUrl(kit.contractAddress)
   const wrongWallet = Boolean(claimed && wallet && kit.ownerWallet && wallet !== kit.ownerWallet)
   const stale = claimed && kit.updatedAt > (kit.syncedAt ?? 0)
   const pageUrl = kit.subdomain ? coinPageUrl(kit.subdomain) : null
@@ -133,8 +136,8 @@ export function PublishPanel({ kit }: { kit: Kit }) {
               </div>
               <CopyButton text={kit.contractAddress ?? ''} className="min-h-[60px] flex-none bg-[#0A0A0A] px-5 font-bold text-white" />
             </div>
-            {kit.pumpFunUrl && (
-              <a href={kit.pumpFunUrl} className={solidButton} target="_blank" rel="noopener">
+            {pumpHref && (
+              <a href={pumpHref} className={solidButton} target="_blank" rel="noopener">
                 Open on pump.fun
               </a>
             )}
