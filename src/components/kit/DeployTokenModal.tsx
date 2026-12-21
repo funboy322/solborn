@@ -20,8 +20,7 @@
  */
 
 import { useState } from 'react'
-import { motion } from 'framer-motion'
-import { AlertTriangle, Check, ExternalLink, Loader2, Rocket, X } from 'lucide-react'
+import { accentButton, outlineButton } from './styles'
 import {
   Connection,
   VersionedTransaction,
@@ -45,7 +44,6 @@ interface DeployTokenModalProps {
   onClose: () => void
   /** synced is false when the coin is live but its page still shows the pre-deploy state. */
   onSuccess: (mintAddress: string, pumpFunUrl: string, synced: boolean) => void
-  accentColor?: string
 }
 
 type FlowState =
@@ -85,7 +83,6 @@ export function DeployTokenModal({
   subdomain,
   onClose,
   onSuccess,
-  accentColor = '#8b5cf6',
 }: DeployTokenModalProps) {
   const [state, setState] = useState<FlowState>({ kind: 'confirm' })
   const [devBuySol, setDevBuySol] = useState<number>(0.05)
@@ -316,184 +313,139 @@ export function DeployTokenModal({
     onSuccess(mintAddress, pumpFunUrl, synced)
   }
 
+  const close = () => (inFlight ? null : onClose())
+
   return (
-    <motion.div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center px-3 sm:px-6 py-4"
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      transition={{ duration: 0.15 }}
-      aria-modal="true"
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center px-3 py-4 sm:items-center sm:px-6"
       role="dialog"
+      aria-modal="true"
+      aria-labelledby="deploy-title"
     >
       <button
         type="button"
         aria-label="Close"
-        onClick={() => (inFlight ? null : onClose())}
-        className="absolute inset-0 bg-black/70 backdrop-blur-sm"
+        onClick={close}
+        className="absolute inset-0 bg-[#0A0A0A]/60"
       />
 
-      <motion.div
-        initial={{ y: 20, opacity: 0, scale: 0.97 }}
-        animate={{ y: 0, opacity: 1, scale: 1 }}
-        transition={{ duration: 0.18, ease: 'easeOut' }}
-        className="relative w-full max-w-lg rounded-2xl"
-        style={{
-          background: 'rgba(15,15,20,0.96)',
-          backdropFilter: 'blur(16px)',
-          border: `1px solid ${accentColor}40`,
-        }}
-      >
-        <div
-          className="flex items-center justify-between px-5 py-3.5"
-          style={{ borderBottom: '1px solid rgba(255,255,255,0.06)' }}
-        >
-          <div className="flex items-center gap-2">
-            <Rocket size={16} style={{ color: accentColor }} />
-            <h2 className="text-base font-semibold text-zinc-100">
-              Deploy ${ticker} on pump.fun
-            </h2>
-          </div>
+      <div className="relative max-h-[calc(100vh-2rem)] w-full max-w-lg overflow-y-auto border-[1.5px] border-[#0A0A0A] bg-white text-[#0A0A0A]">
+        <div className="flex items-center justify-between gap-4 border-b border-[#DADADA] px-5 py-4">
+          <h2 id="deploy-title" className="m-0 text-lg font-extrabold leading-tight">
+            Deploy ${ticker} on pump.fun
+          </h2>
           <button
-            onClick={() => (inFlight ? null : onClose())}
+            type="button"
+            onClick={close}
             disabled={inFlight}
-            className="p-1 rounded-md text-zinc-500 hover:text-zinc-200 hover:bg-white/5 transition-colors disabled:opacity-30"
             aria-label="Close"
+            className="px-2 text-2xl leading-none text-[#555555] hover:text-[#0A0A0A] disabled:opacity-30"
           >
-            <X className="w-4 h-4" />
+            ×
           </button>
         </div>
 
-        <div className="p-6 space-y-4">
+        <div className="space-y-5 p-5 sm:p-6">
           {state.kind === 'confirm' && (
             <>
-              <div
-                className="flex gap-3 p-4 rounded-xl"
-                style={{
-                  background: 'rgba(245,158,11,0.06)',
-                  border: '1px solid rgba(245,158,11,0.25)',
-                }}
-              >
-                <AlertTriangle size={18} className="text-amber-300 flex-shrink-0 mt-0.5" />
-                <div className="text-[13px] text-amber-100 leading-relaxed">
-                  Real Solana mainnet transaction. Fee is roughly 0.02 SOL. Once confirmed the
-                  mint is permanent, cannot be renamed, and you become the coin creator.
-                </div>
-              </div>
+              <p className="m-0 border-l-[3px] border-[#0A0A0A] pl-3 text-sm leading-relaxed">
+                Real Solana mainnet transaction. Once confirmed the coin is permanent: it cannot be
+                renamed or undone, and your wallet becomes the coin creator.
+              </p>
 
-              <div className="rounded-xl border border-white/[0.08] bg-white/[0.02] p-4 space-y-2">
+              <dl className="m-0 space-y-2 border-y border-[#DADADA] py-4">
                 <Row label="Name" value={project.name} />
-                <Row label="Ticker" value={`$${ticker}`} accent={accentColor} />
+                <Row label="Ticker" value={`$${ticker}`} />
                 <Row label="Metadata" value={`solborn.xyz/api/pump/metadata/${subdomain}`} mono />
                 <Row label="Wallet" value={signer.walletAddress ?? '(not connected)'} mono />
-              </div>
+              </dl>
 
-              <div className="rounded-xl border border-white/[0.08] bg-white/[0.02] p-4 space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] uppercase tracking-wider text-zinc-500">
-                    Dev-buy
-                  </span>
-                  <span className="text-[10px] text-zinc-600">
-                    buy your own coin in the same tx
-                  </span>
-                </div>
-                <div className="grid grid-cols-4 gap-1.5">
+              <fieldset className="m-0 border-0 p-0">
+                <legend className="text-sm font-bold">Dev-buy</legend>
+                <p className="m-0 mt-1 text-xs text-[#555555]">
+                  Buy your own coin in the same transaction.
+                </p>
+                <div className="mt-3 grid grid-cols-4 gap-2">
                   {DEV_BUY_PRESETS.map((p) => {
                     const active = devBuySol === p.sol
                     return (
                       <button
                         key={p.sol}
                         type="button"
+                        aria-pressed={active}
                         onClick={() => setDevBuySol(p.sol)}
-                        className="rounded-lg px-2 py-2 text-xs font-semibold transition-colors"
-                        style={{
-                          background: active
-                            ? `${accentColor}22`
-                            : 'rgba(255,255,255,0.03)',
-                          border: active
-                            ? `1px solid ${accentColor}77`
-                            : '1px solid rgba(255,255,255,0.06)',
-                          color: active ? accentColor : 'rgb(212,212,216)',
-                        }}
+                        className={`min-h-11 border-[1.5px] px-2 text-xs font-bold ${
+                          active
+                            ? 'border-[#0A0A0A] bg-[#0A0A0A] text-white'
+                            : 'border-[#DADADA] bg-white text-[#0A0A0A] hover:border-[#0A0A0A]'
+                        }`}
                       >
                         {p.label}
                       </button>
                     )
                   })}
                 </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] text-zinc-500">
-                    {isHolder
-                      ? 'SolBorn fee ($SBORN holder price)'
-                      : `SolBorn fee (${launchFeeSol(true)} SOL for $SBORN holders)`}
-                  </span>
-                  <span className="text-sm text-zinc-300 tabular-nums">
-                    {feeSol} SOL
-                  </span>
-                </div>
-                <div className="flex items-center justify-between pt-1 border-t border-white/[0.05]">
-                  <span className="text-[11px] text-zinc-500">Total cost</span>
-                  <span className="text-sm font-bold text-zinc-100 tabular-nums">
-                    ~{totalCostSol.toFixed(2)} SOL
-                  </span>
-                </div>
-                <p className="text-[10px] text-zinc-600 leading-relaxed">
-                  Fair = 0 dev-buy (zero devbag, all supply on the curve). Any other option
-                  spends that SOL to buy $${ticker} in the same tx, so the coin starts with
+                <p className="m-0 mt-3 text-xs leading-relaxed text-[#555555]">
+                  Fair means no dev-buy: no dev bag, all supply on the curve. Any other option
+                  spends that SOL to buy ${ticker} in the same transaction, so the coin starts with
                   liquidity and you hold the first bag.
                 </p>
-              </div>
+              </fieldset>
 
-              <p className="text-[11px] text-zinc-500 leading-relaxed">
-                Your wallet signs once. We do not touch your keys. The coin&apos;s mint key is made
-                for this one transaction and thrown away, so the coin can only be created with
-                this exact transaction.
+              <dl className="m-0 space-y-2 border-t border-[#DADADA] pt-4">
+                <Row label="pump.fun create, about" value={`${CREATE_FEE_SOL} SOL`} />
+                <Row
+                  label={
+                    isHolder
+                      ? 'SolBorn fee ($SBORN holder price)'
+                      : `SolBorn fee (${launchFeeSol(true)} SOL for $SBORN holders)`
+                  }
+                  value={`${feeSol} SOL`}
+                />
+                {devBuySol > 0 && <Row label="Dev-buy" value={`${devBuySol} SOL`} />}
+                <Row label="Total, about" value={`${totalCostSol.toFixed(2)} SOL`} strong />
+              </dl>
+
+              <p className="m-0 text-xs leading-relaxed text-[#555555]">
+                Your wallet signs once. We never see your keys. The coin&apos;s mint key is made for
+                this one transaction and thrown away, so the coin can only be created by this exact
+                transaction.
               </p>
 
-              <div className="flex items-center justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="px-3.5 py-2 rounded-lg text-sm text-zinc-400 hover:text-zinc-200 hover:bg-white/5 transition-colors"
-                >
+              <div className="flex flex-wrap justify-end gap-2">
+                <button type="button" onClick={onClose} className={outlineButton}>
                   Cancel
                 </button>
                 <button
                   type="button"
                   onClick={handleDeploy}
                   disabled={!signer.connected}
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold text-white transition-transform disabled:opacity-50 disabled:cursor-not-allowed hover:scale-[1.02]"
-                  style={{
-                    background: `linear-gradient(135deg, ${accentColor}, ${accentColor}cc)`,
-                  }}
+                  className={accentButton}
                 >
-                  <Rocket className="w-4 h-4" />
-                  {signer.connected ? `Deploy $${ticker}` : 'Connect wallet first'}
+                  {signer.connected ? `Deploy $${ticker}` : 'Connect a wallet first'}
                 </button>
               </div>
             </>
           )}
 
-          {inFlight && (
-            <ProgressBlock state={state} accentColor={accentColor} />
-          )}
+          {inFlight && <ProgressBlock state={state} />}
 
           {state.kind === 'error' && (
             <>
-              <div className="rounded-xl bg-rose-500/10 border border-rose-500/30 p-4 text-sm text-rose-200 leading-relaxed">
+              <p
+                role="alert"
+                className="m-0 border-l-[3px] border-[#B42318] pl-3 text-sm font-bold leading-relaxed text-[#B42318]"
+              >
                 {state.message}
-              </div>
-              <div className="flex items-center justify-end gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="px-3.5 py-2 rounded-lg text-sm text-zinc-400 hover:text-zinc-200 hover:bg-white/5 transition-colors"
-                >
+              </p>
+              <div className="flex flex-wrap justify-end gap-2">
+                <button type="button" onClick={onClose} className={outlineButton}>
                   Close
                 </button>
                 <button
                   type="button"
                   onClick={() => setState({ kind: 'confirm' })}
-                  className="px-4 py-2 rounded-lg text-sm font-medium text-zinc-100 border border-white/10 bg-white/[0.05] hover:bg-white/[0.08] transition-colors"
+                  className={outlineButton}
                 >
                   Try again
                 </button>
@@ -503,40 +455,25 @@ export function DeployTokenModal({
 
           {state.kind === 'already-live' && (
             <>
-              <div
-                className="rounded-xl p-4 flex items-start gap-3"
-                style={{
-                  background: `${accentColor}10`,
-                  border: `1px solid ${accentColor}55`,
-                }}
-              >
-                <Check size={20} style={{ color: accentColor }} className="flex-shrink-0 mt-0.5" />
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-zinc-100 mb-1">This coin is already live</p>
-                  <p className="text-[11px] font-mono text-zinc-400 break-all">{state.mintAddress}</p>
-                  <p className="text-[11px] text-zinc-400 mt-2">
-                    An earlier deploy went through. Nothing new was sent or charged.
-                  </p>
-                </div>
+              <div className="border-l-[3px] border-[#1F4BFF] pl-3">
+                <p className="m-0 text-base font-extrabold">This coin is already live</p>
+                <p className="m-0 mt-1 break-all font-mono text-xs text-[#555555]">
+                  {state.mintAddress}
+                </p>
+                <p className="m-0 mt-2 text-sm text-[#555555]">
+                  An earlier deploy went through. Nothing new was sent or charged.
+                </p>
               </div>
-              <div className="flex flex-wrap gap-2 pt-1">
+              <div className="flex flex-wrap gap-2">
                 <a
                   href={state.pumpFunUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold text-white"
-                  style={{
-                    background: `linear-gradient(135deg, ${accentColor}, ${accentColor}cc)`,
-                  }}
+                  className={accentButton}
                 >
-                  Open on pump.fun
-                  <ExternalLink className="w-3.5 h-3.5" />
+                  Open on pump.fun ↗
                 </a>
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="px-3.5 py-2 rounded-lg text-sm text-zinc-400 hover:text-zinc-200 hover:bg-white/5 transition-colors"
-                >
+                <button type="button" onClick={onClose} className={outlineButton}>
                   Close
                 </button>
               </div>
@@ -545,68 +482,44 @@ export function DeployTokenModal({
 
           {state.kind === 'done' && (
             <>
-              <div
-                className="rounded-xl p-4 flex items-start gap-3"
-                style={{
-                  background: `${accentColor}10`,
-                  border: `1px solid ${accentColor}55`,
-                }}
-              >
-                <Check size={20} style={{ color: accentColor }} className="flex-shrink-0 mt-0.5" />
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-zinc-100 mb-1">
-                    ${ticker} is live on pump.fun
+              <div className="border-l-[3px] border-[#1F4BFF] pl-3">
+                <p className="m-0 text-base font-extrabold">${ticker} is live on pump.fun</p>
+                <p className="m-0 mt-1 break-all font-mono text-xs text-[#555555]">
+                  {state.mintAddress}
+                </p>
+                {receivedTokens && (
+                  <p className="m-0 mt-2 text-sm">
+                    You bought about <strong>{formatTokenAmount(receivedTokens)}</strong> ${ticker}{' '}
+                    in the launch transaction.
                   </p>
-                  <p className="text-[11px] font-mono text-zinc-400 truncate">
-                    {state.mintAddress}
-                  </p>
-                  {receivedTokens && (
-                    <p className="text-[11px] text-zinc-300 mt-2">
-                      you bought ~
-                      <span className="font-bold" style={{ color: accentColor }}>
-                        {formatTokenAmount(receivedTokens)}
-                      </span>{' '}
-                      ${ticker} in the launch tx
-                    </p>
-                  )}
-                </div>
+                )}
               </div>
-
-              <div className="flex flex-wrap gap-2 pt-1">
+              <div className="flex flex-wrap gap-2">
                 <a
                   href={state.pumpFunUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold text-white"
-                  style={{
-                    background: `linear-gradient(135deg, ${accentColor}, ${accentColor}cc)`,
-                  }}
+                  className={accentButton}
                 >
-                  Open on pump.fun
-                  <ExternalLink className="w-3.5 h-3.5" />
+                  Open on pump.fun ↗
                 </a>
                 <a
                   href={`https://solscan.io/tx/${state.signature}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium text-zinc-200 border border-white/10 bg-white/[0.03] hover:bg-white/[0.06] transition-colors"
+                  className={outlineButton}
                 >
-                  View tx
-                  <ExternalLink className="w-3.5 h-3.5" />
+                  View transaction ↗
                 </a>
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="px-3.5 py-2 rounded-lg text-sm text-zinc-400 hover:text-zinc-200 hover:bg-white/5 transition-colors"
-                >
+                <button type="button" onClick={onClose} className={outlineButton}>
                   Done
                 </button>
               </div>
             </>
           )}
         </div>
-      </motion.div>
-    </motion.div>
+      </div>
+    </div>
   )
 }
 
@@ -632,48 +545,52 @@ function formatTokenAmount(raw: string): string {
 function Row({
   label,
   value,
-  accent,
   mono,
+  strong,
 }: {
   label: string
   value: string
-  accent?: string
   mono?: boolean
+  strong?: boolean
 }) {
   return (
-    <div className="flex items-center justify-between gap-3">
-      <span className="text-[11px] uppercase tracking-wider text-zinc-500">{label}</span>
-      <span
-        className={`text-sm font-semibold truncate ${mono ? 'font-mono text-[12px]' : ''}`}
-        style={{ color: accent ?? '#fafafa', maxWidth: '65%' }}
+    <div className="flex items-baseline justify-between gap-3">
+      <dt className={`text-xs ${strong ? 'font-bold text-[#0A0A0A]' : 'text-[#555555]'}`}>{label}</dt>
+      <dd
+        className={`m-0 max-w-[65%] truncate text-right tabular-nums ${
+          mono ? 'font-mono text-xs' : 'text-sm'
+        } ${strong ? 'font-extrabold' : 'font-bold'}`}
         title={value}
       >
         {value}
-      </span>
+      </dd>
     </div>
   )
 }
 
 const STEP_LABELS: Record<string, string> = {
-  preparing: 'Preparing transaction',
-  signing: 'Waiting for wallet signature',
-  broadcasting: 'Broadcasting to mainnet',
+  preparing: 'Preparing the transaction',
+  signing: 'Waiting for your wallet',
+  broadcasting: 'Sending to mainnet',
   confirming: 'Waiting for confirmation',
 }
 
-function ProgressBlock({ state, accentColor }: { state: FlowState; accentColor: string }) {
+function ProgressBlock({ state }: { state: FlowState }) {
   const label = STEP_LABELS[state.kind] ?? 'Working'
   return (
-    <div className="space-y-3 py-2">
+    <div className="space-y-3 py-2" role="status" aria-live="polite">
       <div className="flex items-center gap-3">
-        <Loader2 className="w-5 h-5 animate-spin" style={{ color: accentColor }} />
-        <p className="text-sm text-zinc-100">{label}...</p>
+        <span
+          aria-hidden="true"
+          className="h-4 w-4 animate-spin rounded-full border-2 border-[#1F4BFF] border-t-transparent"
+        />
+        <p className="m-0 text-sm font-bold">{label}…</p>
       </div>
       {state.kind === 'confirming' && (
-        <p className="text-[11px] font-mono text-zinc-500 truncate">tx: {state.signature}</p>
+        <p className="m-0 truncate font-mono text-xs text-[#555555]">tx: {state.signature}</p>
       )}
-      <p className="text-[11px] text-zinc-600 leading-relaxed">
-        Do not close this window. Confirmation usually takes 10-20 seconds on mainnet.
+      <p className="m-0 text-xs leading-relaxed text-[#555555]">
+        Don&apos;t close this window. Confirmation usually takes 10–20 seconds on mainnet.
       </p>
     </div>
   )

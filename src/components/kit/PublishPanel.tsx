@@ -12,7 +12,7 @@ import { useKitStore } from '@/lib/kit-store'
 import { coinPageUrl, kitMirror, kitProject, suggestSubdomain, threadAsText, type Kit } from '@/lib/kit'
 import { LAUNCH_FEE_SOL } from '@/lib/launch-fee'
 import { isMintAddress, pumpFunCoinUrl } from '@/lib/mint-address'
-import { DeployTokenModal } from '@/components/agent/DeployTokenModal'
+import { DeployTokenModal } from '@/components/kit/DeployTokenModal'
 import { ConnectWallet } from './ConnectWallet'
 import { CopyButton } from './CopyButton'
 import { outlineButton, solidButton } from './styles'
@@ -214,7 +214,6 @@ export function PublishPanel({ kit }: { kit: Kit }) {
         <DeployTokenModal
           project={kitProject(kit)}
           subdomain={kit.subdomain}
-          accentColor="#1F4BFF"
           mirrorFor={(p) => ({ ...kitMirror(kit, wallet ?? ''), project: p })}
           onClose={() => setDeployOpen(false)}
           onSuccess={(mintAddress, pumpFunUrl, synced) =>
