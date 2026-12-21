@@ -75,7 +75,14 @@ export async function POST(req: NextRequest) {
   if (!process.env.GROQ_API_KEY) return bad('missing-key', 503)
 
   if (isRedisConfigured()) {
-    const limit = await hitRateLimit(getRedis(), `kit:${clientIp(req)}`, LIMIT_PER_HOUR, HOUR_MS)
+    let limit
+    try {
+      limit = await hitRateLimit(getRedis(), `kit:${clientIp(req)}`, LIMIT_PER_HOUR, HOUR_MS)
+    } catch (e) {
+      // Redis is down: refuse rather than serve unlimited calls, with a code the UI can show.
+      console.error('[kit/generate] rate limit failed:', e)
+      return bad('rate-limit-unavailable', 503)
+    }
     if (!limit.ok) return bad('rate-limited', 429, { retryInMs: limit.retryInMs })
   } else if (process.env.NODE_ENV === 'production') {
     // Never serve unlimited free LLM calls in production.
