@@ -20,3 +20,7 @@ test('known codes get a plain sentence', () => {
 test('unknown codes still name the code', () => {
   assert.equal(kitErrorMessage('weird'), 'Something went wrong (weird). Try again.')
 })
+
+test('a wallet that cannot sign gets its own sentence', () => {
+  assert.equal(kitErrorMessage('wallet-cannot-sign'), 'Connect a wallet that can sign messages first.')
+})

@@ -57,6 +57,7 @@ async function signedMirrorPost(
   subdomain: string,
   kit: Kit,
 ): Promise<ApiResult<{ ok: true }>> {
+  if (!signer.walletAddress || !signer.signMessage) return { ok: false, error: 'wallet-cannot-sign' }
   let auth
   try {
     auth = await signSubdomainAuth(signer, action, subdomain)
@@ -66,7 +67,7 @@ async function signedMirrorPost(
   return postJson(`/api/subdomain/${action}`, {
     subdomain,
     ownerWallet: signer.walletAddress,
-    mirror: kitMirror({ ...kit, subdomain }, signer.walletAddress ?? ''),
+    mirror: kitMirror({ ...kit, subdomain }, signer.walletAddress),
     auth,
   })
 }
@@ -115,6 +116,10 @@ const MESSAGES: Record<string, string> = {
   'not-found': 'This address is no longer claimed. Claim it again.',
   'not-claimed': 'Claim an address first.',
   'redis-unavailable': 'Saving is paused on the server right now.',
+  'wallet-cannot-sign': 'Connect a wallet that can sign messages first.',
+  'mirror-write-failed': 'The address is yours, but the page did not save. Press Republish.',
+  'redis-error': 'The server could not save right now. Try again.',
+  'invalid-wallet': 'That wallet address is not valid.',
 }
 
 export function kitErrorMessage(error: string, retryInMs?: number): string {
