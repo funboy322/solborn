@@ -31,8 +31,27 @@ test('create-only deploy ends with the fee transfer and fits one transaction', a
   const last = msg.compiledInstructions[msg.compiledInstructions.length - 1]
   assert.ok(keys[last.programIdIndex].equals(SystemProgram.programId))
   assert.ok(keys[last.accountKeyIndexes[1]].equals(treasury))
+  assert.ok(keys[last.accountKeyIndexes[0]].equals(user), 'fee is paid by the user')
+  assert.equal(Buffer.from(last.data).readBigUInt64LE(4), BigInt(50_000_000))
   assert.ok(keys[0].equals(user), 'user pays the network fee')
 
   const size = built.tx.serialize().length
   assert.ok(size <= MAX_TX_BYTES, `tx is ${size} bytes`)
+})
+
+test('refuses a zero fee', async () => {
+  await assert.rejects(
+    buildLaunchTransaction({
+      connection: fakeConnection,
+      mint: Keypair.generate().publicKey,
+      user: Keypair.generate().publicKey,
+      name: 'Top Frog',
+      symbol: 'TOPFROG',
+      uri: 'https://solborn.xyz/api/pump/metadata/topfrog',
+      devBuySol: 0,
+      treasury: Keypair.generate().publicKey,
+      feeLamports: 0,
+    }),
+    /invalid-fee/,
+  )
 })

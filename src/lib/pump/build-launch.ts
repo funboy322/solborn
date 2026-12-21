@@ -44,6 +44,8 @@ export interface BuiltLaunch {
 
 export async function buildLaunchTransaction(input: BuildLaunchInput): Promise<BuiltLaunch> {
   const { connection, mint, user, name, symbol, uri, devBuySol, treasury, feeLamports } = input
+  // A zero or malformed fee would silently make deploys free.
+  if (!Number.isSafeInteger(feeLamports) || feeLamports <= 0) throw new Error('invalid-fee')
   const instructions: TransactionInstruction[] = []
   let estimatedTokens: string | null = null
 
