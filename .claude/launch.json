@@ -3,7 +3,7 @@
   "configurations": [
     {
       "name": "solborn-dev",
-      "cwd": "/Users/ilyas/founder-forge",
+      "cwd": "/Volumes/KINGSTON/dev/founder-forge",
       "runtimeExecutable": "npm",
       "runtimeArgs": ["run", "dev"],
       "port": 3000,
