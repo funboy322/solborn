@@ -32,11 +32,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { subdomain } = await params
   if (!isRedisConfigured()) return { title: subdomain }
   const mirror = await getProductMirror(subdomain).catch(() => null)
-  if (!mirror) return { title: `${subdomain} · SolBorn` }
-  const name = mirror.project.name
+  if (!mirror?.project) return { title: 'Coin not found', robots: { index: false } }
+  const name = mirror.project.name || subdomain
   const desc = mirror.project.tagline ?? mirror.project.description
   const ticker = mirror.project.memecoinBrief?.ticker
-  const titleWithTicker = ticker ? `$${ticker.toUpperCase()} · ${name}` : `${name} · SolBorn`
+  const titleWithTicker = typeof ticker === 'string' && ticker ? `$${ticker.toUpperCase()} · ${name}` : name
   const ogImage = `https://solborn.xyz/api/og/product/${subdomain}?v=${mirror.syncedAt}`
   return {
     title: titleWithTicker,
@@ -80,6 +80,13 @@ function defaultSteps(ticker: string) {
   ]
 }
 
+const BASE58 = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/
+
+/** Mirror data is unchecked client JSON: keep only non-empty strings. */
+function str(v: unknown): string | null {
+  return typeof v === 'string' && v.trim() ? v : null
+}
+
 const rowClass = 'flex flex-wrap items-baseline justify-between gap-x-8 gap-y-2 border-b border-[#DADADA] py-[22px]'
 const sectionLabel = 'text-sm font-medium text-[#555555]'
 
@@ -98,20 +105,36 @@ export default async function PublicSubdomainPage({ params }: Props) {
   if (!mirror) return notFound()
 
   const { project } = mirror
+  if (!project) return notFound()
   const brief = project.memecoinBrief
   const landing = project.landingContent
-  const ticker = brief?.ticker?.toUpperCase() ?? project.name.toUpperCase()
-  const contract = brief?.contractAddress
-  const pumpUrl = brief?.pumpFunUrl ?? (contract ? `https://pump.fun/coin/${contract}` : null)
-  const subhead = landing?.hero.subhead || project.tagline || project.description
-  const lore = landing?.lore?.length ? landing.lore : [brief?.lore || project.description].filter(Boolean)
-  const steps = landing?.howToBuy?.length
-    ? landing.howToBuy.map((s) => ({ title: s.title, body: s.body }))
-    : defaultSteps(ticker)
-  const faq = [...(landing?.faq ?? []), WHO_MADE_IT]
+  const projectName = str(project.name) ?? subdomain
+  const ticker = (str(brief?.ticker) ?? projectName).toUpperCase()
+  // Never use the stored brief.pumpFunUrl: build the link from a validated address only.
+  const contract = typeof brief?.contractAddress === 'string' ? brief.contractAddress.trim() : ''
+  const ca = contract && BASE58.test(contract) ? contract : null
+  const pumpUrl = ca ? `https://pump.fun/coin/${ca}` : null
+  const subhead = str(landing?.hero?.subhead) || str(project.tagline) || str(project.description)
+  const landingLore = Array.isArray(landing?.lore)
+    ? landing.lore.filter((p): p is string => typeof p === 'string' && p.trim().length > 0)
+    : []
+  const lore = landingLore.length
+    ? landingLore
+    : [str(brief?.lore) || str(project.description)].filter((p): p is string => !!p)
+  const landingSteps = Array.isArray(landing?.howToBuy)
+    ? landing.howToBuy
+        .filter((s) => str(s?.title) && str(s?.body))
+        .map((s) => ({ title: s.title, body: s.body }))
+    : []
+  const steps = landingSteps.length ? landingSteps : defaultSteps(ticker)
+  const landingFaq = Array.isArray(landing?.faq)
+    ? landing.faq.filter((i) => str(i?.question) && str(i?.answer))
+    : []
+  const faq = [...landingFaq, WHO_MADE_IT]
+  const extraRisk = str(landing?.riskDisclosure)
   const pageUrl = `https://${subdomain}.solborn.xyz`
   const shareHref = `https://x.com/intent/tweet?text=${encodeURIComponent(
-    `$${ticker} — ${project.tagline ?? project.name}`,
+    `$${ticker} — ${str(project.tagline) ?? projectName}`,
   )}&url=${encodeURIComponent(pageUrl)}`
 
   return (
@@ -125,7 +148,7 @@ export default async function PublicSubdomainPage({ params }: Props) {
       </header>
 
       <section className="pb-[clamp(56px,7vw,96px)] pt-[clamp(56px,8vw,112px)]">
-        <p className="mb-3 text-sm text-[#555555]">({project.name})</p>
+        <p className="mb-3 text-sm text-[#555555]">({projectName})</p>
         <h1 className="text-[clamp(64px,15vw,232px)] font-black uppercase leading-[0.85] tracking-[-0.055em] [overflow-wrap:anywhere]">
           {`$${ticker}`}
         </h1>
@@ -135,14 +158,14 @@ export default async function PublicSubdomainPage({ params }: Props) {
           </p>
         )}
         <div className="mt-12 flex flex-wrap items-stretch gap-3">
-          {contract ? (
+          {ca ? (
             <div className="flex min-h-[60px] min-w-0 max-w-[620px] flex-[1_1_420px] items-center justify-between gap-4 bg-[#1F4BFF] pl-5 text-white">
               <div className="min-w-0">
                 <div className="text-xs text-[#EEF2FF]">Contract address</div>
-                <div className="truncate text-base font-bold">{contract}</div>
+                <div className="truncate text-base font-bold">{ca}</div>
               </div>
               <CopyButton
-                text={contract}
+                text={ca}
                 className="min-h-[60px] flex-none bg-[#0A0A0A] px-[22px] text-[15px] font-bold text-white"
               />
             </div>
@@ -156,7 +179,8 @@ export default async function PublicSubdomainPage({ params }: Props) {
             <a
               href={pumpUrl}
               className="inline-flex min-h-[60px] items-center bg-[#0A0A0A] px-7 text-base font-bold text-white no-underline hover:text-white"
-              rel="noopener"
+              target="_blank"
+              rel="noopener noreferrer"
             >
               Buy on pump.fun
             </a>
@@ -164,7 +188,8 @@ export default async function PublicSubdomainPage({ params }: Props) {
           <a
             href={shareHref}
             className="inline-flex min-h-[60px] items-center border-[1.5px] border-[#0A0A0A] px-7 text-base font-bold no-underline"
-            rel="noopener"
+            target="_blank"
+            rel="noopener noreferrer"
           >
             Share on X
           </a>
@@ -188,8 +213,8 @@ export default async function PublicSubdomainPage({ params }: Props) {
           <p className="m-0 max-w-[360px] text-sm leading-snug">Always check the contract address above before you buy.</p>
         </div>
         <ol className="flex flex-col">
-          {steps.map((s) => (
-            <li key={s.title} className={rowClass}>
+          {steps.map((s, i) => (
+            <li key={`${i}-${s.title}`} className={rowClass}>
               <h3 className="text-[clamp(26px,3.2vw,44px)] font-extrabold tracking-[-0.03em]">{s.title}</h3>
               <p className="m-0 flex-[0_1_380px] text-base leading-normal text-[#3A3A3A]">{s.body}</p>
             </li>
@@ -200,8 +225,8 @@ export default async function PublicSubdomainPage({ params }: Props) {
       <section className="flex flex-wrap gap-x-16 gap-y-6 border-t-[1.5px] border-[#0A0A0A] pb-20 pt-10">
         <h2 className={`flex-[1_1_200px] ${sectionLabel}`}>(FAQ)</h2>
         <dl className="flex min-w-0 max-w-[820px] flex-[999_1_560px] flex-col gap-7">
-          {faq.map((item) => (
-            <div key={item.question}>
+          {faq.map((item, i) => (
+            <div key={`${i}-${item.question}`}>
               <dt className="text-xl font-bold tracking-[-0.01em]">{item.question}</dt>
               <dd className="ml-0 mt-1.5 text-base leading-normal text-[#3A3A3A]">{item.answer}</dd>
             </div>
@@ -211,8 +236,8 @@ export default async function PublicSubdomainPage({ params }: Props) {
 
       <footer className="flex flex-wrap justify-between gap-x-8 gap-y-3 border-t-[1.5px] border-[#0A0A0A] pb-10 pt-6 text-[13px] leading-normal text-[#555555]">
         <p className="m-0 max-w-[560px]">
-          {landing?.riskDisclosure ||
-            'Memecoin. Extremely high risk, most go to zero. Not financial advice. Only buy what you can afford to lose.'}
+          Memecoin. Extremely high risk, most go to zero. Not financial advice. Only buy what you can afford to lose.
+          {extraRisk && <> {extraRisk}</>}
         </p>
         <a href="https://solborn.xyz" className="text-[#555555]">Launch your own coin with SolBorn</a>
       </footer>
