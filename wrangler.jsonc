@@ -1,0 +1,29 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "solborn",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "services": [
+    {
+      // Must match "name" above.
+      "binding": "WORKER_SELF_REFERENCE",
+      "service": "solborn"
+    }
+  ],
+  "observability": { "enabled": true },
+  "upload_source_maps": true
+
+  // Turn these on once solborn.xyz is a zone on this Cloudflare account and
+  // it has proxied DNS records for the apex, www and the wildcard
+  // (for example AAAA 100:: with the orange cloud on, for "@", "www" and "*").
+  // The wildcard route serves every <slug>.solborn.xyz coin page.
+  // ,"routes": [
+  //   { "pattern": "solborn.xyz/*", "zone_name": "solborn.xyz" },
+  //   { "pattern": "*.solborn.xyz/*", "zone_name": "solborn.xyz" }
+  // ]
+}

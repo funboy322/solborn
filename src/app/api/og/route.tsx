@@ -10,7 +10,7 @@
 import { ImageResponse } from 'next/og'
 import { NextRequest } from 'next/server'
 
-export const runtime = 'edge'
+export const runtime = 'nodejs'
 export const dynamic = 'force-static'
 
 const STAGE_DOTS: { emoji: string; color: string }[] = [

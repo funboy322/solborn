@@ -18,7 +18,7 @@
  */
 import { NextResponse } from 'next/server'
 
-export const runtime = 'edge'
+export const runtime = 'nodejs'
 
 interface FeedbackBody {
   agentId?: string

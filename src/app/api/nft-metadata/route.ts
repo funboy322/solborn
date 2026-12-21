@@ -11,7 +11,7 @@ import { NextRequest } from 'next/server'
 import { STAGE_CONFIG } from '@/lib/constants'
 import type { AgentStage } from '@/lib/types'
 
-export const runtime = 'edge'
+export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
 function num(v: string | null, d = 0): number {

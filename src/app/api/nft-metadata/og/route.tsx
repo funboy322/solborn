@@ -12,7 +12,7 @@
 import { ImageResponse } from 'next/og'
 import { NextRequest } from 'next/server'
 
-export const runtime = 'edge'
+export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
 type StageKey = 'baby' | 'toddler' | 'teen' | 'adult'
