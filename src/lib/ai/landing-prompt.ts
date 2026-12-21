@@ -14,7 +14,10 @@
 
 import type { ForgeAgent, GeneratedProject } from '../types'
 
-export function buildLandingPrompt(project: GeneratedProject, agent: ForgeAgent): string {
+export function buildLandingPrompt(
+  project: GeneratedProject,
+  agent: Pick<ForgeAgent, 'name' | 'personality'>,
+): string {
   const memecoin = project.memecoinBrief
   const legacyBrief = project.brief
 

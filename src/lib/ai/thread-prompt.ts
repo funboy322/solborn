@@ -8,7 +8,10 @@
 
 import type { ForgeAgent, GeneratedProject } from '../types'
 
-export function buildThreadPrompt(project: GeneratedProject, agent: ForgeAgent): string {
+export function buildThreadPrompt(
+  project: GeneratedProject,
+  agent: Pick<ForgeAgent, 'name' | 'personality'>,
+): string {
   const memecoin = project.memecoinBrief
   const ticker = memecoin?.ticker?.toUpperCase() ?? project.name.toUpperCase().slice(0, 6)
   const pumpFunUrl =
