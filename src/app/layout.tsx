@@ -6,11 +6,11 @@ import { GitHubStarChip } from '@/components/GitHubStarChip'
 import { PWARegister } from '@/components/PWARegister'
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://solborn.xyz'
-const TITLE = 'SolBorn — AI memecoin launchpad on Solana'
+const TITLE = 'SolBorn — memecoin launch kit on Solana'
 const DESCRIPTION =
-  'Tell SolBorn’s AI agent what your meme is. It writes the lore, the landing page, and a 7-tweet launch thread for X. Claim yourticker.solborn.xyz, share, ship.'
+  'Describe your meme in one line. SolBorn writes the name, ticker, lore, a landing page and a 7-post launch thread, then deploys the coin on pump.fun from the same screen. 0.05 SOL per launch.'
 const SHORT_DESCRIPTION =
-  'AI memecoin launchpad on Solana — lore, landing page, and launch thread in one chat.'
+  'One line in: name, ticker, lore, landing page, launch thread and a pump.fun deploy.'
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -28,7 +28,7 @@ export const metadata: Metadata = {
     'memecoin lore',
     'memecoin landing page',
     'launch thread generator',
-    'AI agent',
+    'memecoin launch kit',
     'Phantom',
     'Privy',
     'SolBorn',
@@ -50,7 +50,7 @@ export const metadata: Metadata = {
         url: '/api/og',
         width: 1200,
         height: 630,
-        alt: 'SolBorn — AI memecoin launchpad on Solana',
+        alt: 'SolBorn — memecoin launch kit on Solana',
       },
     ],
     type: 'website',
