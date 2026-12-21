@@ -19,15 +19,15 @@ import type { MetadataRoute } from 'next'
  */
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'SolBorn — AI memecoin launchpad on Solana',
+    name: 'SolBorn — memecoin launch kit on Solana',
     short_name: 'SolBorn',
     description:
-      'AI memecoin launchpad — lore, landing page, and launch thread in one chat.',
+      'One line in: name, ticker, lore, landing page, launch thread and a pump.fun deploy.',
     start_url: '/',
     scope: '/',
     display: 'standalone',
-    background_color: '#0a0a0f',
-    theme_color: '#0a0a0f',
+    background_color: '#ffffff',
+    theme_color: '#ffffff',
     orientation: 'portrait',
     lang: 'en',
     dir: 'ltr',
