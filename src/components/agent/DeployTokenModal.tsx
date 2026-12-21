@@ -12,7 +12,7 @@
  *        - user wallet signs (fee payer) via useSolanaSigner
  *   4. Broadcast + confirm on mainnet.
  *   5. On success:
- *        - patch the local zustand project with contractAddress + pumpFunUrl
+ *        - report the mint to the caller (onSuccess), which saves it
  *        - sync to Redis mirror so <slug>.solborn.xyz updates
  *        - show link to pump.fun/coin/<mint>
  *
@@ -31,16 +31,19 @@ import {
 } from '@solana/web3.js'
 import { useSolanaSigner } from '@/lib/hooks/useSolanaSigner'
 import { SUBDOMAIN_AUTH_TTL_MS, signSubdomainAuth, type SubdomainAuth } from '@/lib/subdomain-auth'
-import { useForgeStore } from '@/lib/store'
-import { LAUNCH_FEE_SOL, launchFeeSol } from '@/lib/launch-fee'
-import type { ForgeAgent, GeneratedProject } from '@/lib/types'
+import { launchFeeSol } from '@/lib/launch-fee'
+import { useSbornHolder } from '@/lib/hooks/useSbornHolder'
+import type { ProductMirror } from '@/lib/redis'
+import type { GeneratedProject } from '@/lib/types'
 
 interface DeployTokenModalProps {
-  agent: ForgeAgent
   project: GeneratedProject
   subdomain: string
+  /** Public mirror to write for a given project state, before and after the deploy. */
+  mirrorFor: (project: GeneratedProject) => ProductMirror
   onClose: () => void
-  onSuccess: (mintAddress: string, pumpFunUrl: string) => void
+  /** synced is false when the coin is live but its page still shows the pre-deploy state. */
+  onSuccess: (mintAddress: string, pumpFunUrl: string, synced: boolean) => void
   accentColor?: string
 }
 
@@ -74,7 +77,7 @@ const CLIENT_RPC =
   clusterApiUrl('mainnet-beta')
 
 export function DeployTokenModal({
-  agent,
+  mirrorFor,
   project,
   subdomain,
   onClose,
@@ -86,28 +89,12 @@ export function DeployTokenModal({
   const [receivedTokens, setReceivedTokens] = useState<string | null>(null)
   const signer = useSolanaSigner({ chain: 'solana:mainnet' })
   const ticker = project.memecoinBrief?.ticker?.toUpperCase() ?? ''
-  // Full fee shown up front; the server may apply the holder discount.
-  const totalCostSol = CREATE_FEE_SOL + LAUNCH_FEE_SOL + devBuySol
+  // Shown before signing; the server makes the final call when it builds the tx.
+  const { isHolder } = useSbornHolder()
+  const feeSol = launchFeeSol(isHolder)
+  const totalCostSol = CREATE_FEE_SOL + feeSol + devBuySol
 
   const inFlight = ['preparing', 'signing', 'broadcasting', 'confirming'].includes(state.kind)
-
-  // Same shape EditProductModal sends to /api/subdomain/sync.
-  const buildMirror = (p: GeneratedProject) => ({
-    syncedAt: Date.now(),
-    agent: {
-      id: agent.id,
-      name: agent.name,
-      emoji: agent.emoji,
-      stage: agent.stage,
-      xp: agent.xp,
-      personality: agent.personality,
-      traits: agent.traits,
-      totalInteractions: agent.totalInteractions,
-      createdAt: agent.createdAt,
-      walletAddress: agent.walletAddress,
-    },
-    project: p,
-  })
 
   async function handleDeploy() {
     if (!signer.connected || !signer.publicKey || !signer.signTransaction) {
@@ -139,7 +126,7 @@ export function DeployTokenModal({
         body: JSON.stringify({
           subdomain,
           ownerWallet: signer.walletAddress,
-          mirror: buildMirror(project),
+          mirror: mirrorFor(project),
           auth: syncAuth,
         }),
       })
@@ -252,23 +239,8 @@ export function DeployTokenModal({
     const mintAddress = prepared.mintPubkey
     const pumpFunUrl = `https://pump.fun/coin/${mintAddress}`
 
-    // Patch local store first so UI updates immediately, then sync to mirror.
-    useForgeStore.getState().updateGeneratedProject(agent.id, {
-      memecoinBrief: {
-        ...(project.memecoinBrief ?? {
-          ticker: ticker || project.name.slice(0, 6),
-          vibe: '',
-          targetCommunity: '',
-          lore: '',
-          edge: '',
-        }),
-        contractAddress: mintAddress,
-        pumpFunUrl,
-      },
-    })
-
-    // Best-effort mirror sync. If it fails, local state is still correct;
-    // the owner can Republish from the Edit modal later.
+    // Best-effort mirror sync. If it fails the coin is still live; the caller shows a Republish button.
+    let synced = false
     try {
       const updatedProject = {
         ...project,
@@ -288,22 +260,23 @@ export function DeployTokenModal({
       if (!syncAuth || Date.now() - syncAuth.issuedAt > SUBDOMAIN_AUTH_TTL_MS - 60_000) {
         syncAuth = await signSubdomainAuth(signer, 'sync', subdomain)
       }
-      await fetch('/api/subdomain/sync', {
+      const syncRes = await fetch('/api/subdomain/sync', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           subdomain,
           ownerWallet: signer.walletAddress,
-          mirror: buildMirror(updatedProject),
+          mirror: mirrorFor(updatedProject),
           auth: syncAuth,
         }),
       })
+      synced = syncRes.ok
     } catch (e) {
       console.warn('[deploy] mirror sync failed', e)
     }
 
     setState({ kind: 'done', mintAddress, signature, pumpFunUrl })
-    onSuccess(mintAddress, pumpFunUrl)
+    onSuccess(mintAddress, pumpFunUrl, synced)
   }
 
   return (
@@ -412,10 +385,12 @@ export function DeployTokenModal({
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] text-zinc-500">
-                    SolBorn fee ({launchFeeSol(true)} SOL for $SBORN holders)
+                    {isHolder
+                      ? 'SolBorn fee ($SBORN holder price)'
+                      : `SolBorn fee (${launchFeeSol(true)} SOL for $SBORN holders)`}
                   </span>
                   <span className="text-sm text-zinc-300 tabular-nums">
-                    {LAUNCH_FEE_SOL} SOL
+                    {feeSol} SOL
                   </span>
                 </div>
                 <div className="flex items-center justify-between pt-1 border-t border-white/[0.05]">

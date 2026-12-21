@@ -620,14 +620,40 @@ function ProductContent({
 
       {deployOpen && project.subdomain && (
         <DeployTokenModal
-          agent={agent}
           project={project}
           subdomain={project.subdomain}
           accentColor={accentColor}
+          mirrorFor={(p) => ({
+            syncedAt: Date.now(),
+            agent: {
+              id: agent.id,
+              name: agent.name,
+              emoji: agent.emoji,
+              stage: agent.stage,
+              xp: agent.xp,
+              personality: agent.personality,
+              traits: agent.traits,
+              totalInteractions: agent.totalInteractions,
+              createdAt: agent.createdAt,
+              walletAddress: agent.walletAddress,
+            },
+            project: p,
+          })}
           onClose={() => setDeployOpen(false)}
-          onSuccess={() => {
-            // Local store already patched inside the modal; keep modal open
-            // on the success screen until the user closes it explicitly.
+          onSuccess={(mintAddress, pumpFunUrl) => {
+            useForgeStore.getState().updateGeneratedProject(agent.id, {
+              memecoinBrief: {
+                ...(project.memecoinBrief ?? {
+                  ticker: project.name.slice(0, 6).toUpperCase(),
+                  vibe: '',
+                  targetCommunity: '',
+                  lore: '',
+                  edge: '',
+                }),
+                contractAddress: mintAddress,
+                pumpFunUrl,
+              },
+            })
           }}
         />
       )}
