@@ -14,12 +14,14 @@
 
 import { NextRequest, NextResponse } from 'next/server'
 import {
+  getProductMirror,
   getSubdomainOwner,
   isRedisConfigured,
   setProductMirror,
   validateSubdomain,
   type ProductMirror,
 } from '@/lib/redis'
+import { keepDeployedFacts } from '@/lib/mirror-merge'
 import { getSbornBalance } from '@/lib/sborn-balance'
 import { verifySubdomainAuth } from '@/lib/subdomain-auth-server'
 import type { SubdomainAuth } from '@/lib/subdomain-auth'
@@ -82,9 +84,18 @@ export async function POST(req: NextRequest) {
     // Non-fatal: default to non-holder.
   }
 
+  // A stale device must not erase what is already on-chain.
+  let current: ProductMirror | null = null
+  try {
+    current = await getProductMirror(slug)
+  } catch {
+    // Treat an unreadable mirror as absent.
+  }
+  const merged = keepDeployedFacts(current, mirror)
+
   try {
     await setProductMirror(slug, {
-      ...mirror,
+      ...merged,
       syncedAt: Date.now(),
       ownerIsHolder,
     })
