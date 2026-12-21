@@ -25,7 +25,7 @@ export async function hitRateLimit(
   const windowStart = Math.floor(now / windowMs) * windowMs
   const key = `ratelimit:${id}:${windowStart}`
   const count = await store.incr(key)
-  if (count === 1) await store.expire(key, Math.ceil(windowMs / 1000))
+  await store.expire(key, Math.ceil(windowMs / 1000))
   if (count <= limit) return { ok: true, retryInMs: 0 }
   return { ok: false, retryInMs: windowStart + windowMs - now }
 }

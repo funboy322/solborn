@@ -2,21 +2,24 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { clientIp, hitRateLimit, type CounterStore } from '@/lib/rate-limit'
 
-function memoryStore(): CounterStore & { ttl: Map<string, number> } {
+function memoryStore(): CounterStore & { ttl: Map<string, number>; expireCalls: number } {
   const counts = new Map<string, number>()
   const ttl = new Map<string, number>()
-  return {
+  const store = {
     ttl,
-    async incr(key) {
+    expireCalls: 0,
+    async incr(key: string) {
       const n = (counts.get(key) ?? 0) + 1
       counts.set(key, n)
       return n
     },
-    async expire(key, seconds) {
+    async expire(key: string, seconds: number) {
+      store.expireCalls++
       ttl.set(key, seconds)
       return 1
     },
   }
+  return store
 }
 
 const HOUR = 60 * 60 * 1000
@@ -33,12 +36,13 @@ test('allows up to the limit inside one window, then refuses', async () => {
   assert.equal(blocked.retryInMs, 45 * 60 * 1000)
 })
 
-test('sets the expiry once, on the first hit', async () => {
+test('every hit sets the expiry to the window length', async () => {
   const store = memoryStore()
   await hitRateLimit(store, 'a', 10, HOUR, 0)
   await hitRateLimit(store, 'a', 10, HOUR, 0)
   assert.equal(store.ttl.size, 1)
   assert.equal([...store.ttl.values()][0], 3600)
+  assert.equal(store.expireCalls, 2)
 })
 
 test('a new window starts a new count', async () => {
