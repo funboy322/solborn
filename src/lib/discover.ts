@@ -6,6 +6,7 @@
  * for client-side pagination / external consumers.
  */
 
+import { isMintAddress } from './mint-address'
 import {
   countSubdomains,
   getProductMirrorsBatch,
@@ -67,37 +68,50 @@ export async function getDiscoverPage(
   const safeLimit = Math.max(1, Math.min(MAX_PAGE_SIZE, Math.floor(limit)))
   const safeCursor = Math.max(0, Math.floor(cursor))
 
-  // Fetch one extra slug so we can compute nextCursor without a second count call.
-  const slugs = await listRecentSubdomains(safeLimit + 1, safeCursor)
-  const hasMore = slugs.length > safeLimit
-  const visibleSlugs = hasMore ? slugs.slice(0, safeLimit) : slugs
-
-  const total = await countSubdomains()
-
-  const mirrors = await getProductMirrorsBatch(visibleSlugs)
+  let total: number
+  let mirrors: Awaited<ReturnType<typeof getProductMirrorsBatch>>
+  let visibleSlugs: string[]
+  let hasMore: boolean
+  try {
+    // Fetch one extra slug so we can compute nextCursor without a second count call.
+    const slugs = await listRecentSubdomains(safeLimit + 1, safeCursor)
+    hasMore = slugs.length > safeLimit
+    visibleSlugs = hasMore ? slugs.slice(0, safeLimit) : slugs
+    total = await countSubdomains()
+    mirrors = await getProductMirrorsBatch(visibleSlugs)
+  } catch (e) {
+    console.error('[discover] redis read failed', e instanceof Error ? e.message : e)
+    return { items: [], featured: [], regular: [], nextCursor: null, total: 0, unavailable: true }
+  }
 
   const rawItems: DiscoverCard[] = []
   for (let i = 0; i < visibleSlugs.length; i++) {
     const slug = visibleSlugs[i]
     const mirror = mirrors[i]
     if (!mirror) continue
-    const { agent, project } = mirror
-    rawItems.push({
-      subdomain: slug,
-      ticker: project.memecoinBrief?.ticker?.toUpperCase() ?? null,
-      live: Boolean(project.memecoinBrief?.contractAddress),
-      projectName: project.name,
-      tagline: project.tagline ?? null,
-      description: project.description,
-      agentName: agent.name,
-      agentEmoji: agent.emoji,
-      agentStage: agent.stage,
-      productUrl: project.productUrl,
-      productUrlVerified: project.productUrlVerified,
-      hasLanding: Boolean(project.landingContent),
-      techStack: project.techStack.slice(0, 3),
-      ownerIsHolder: Boolean(mirror.ownerIsHolder),
-    })
+    // Mirrors are client JSON: one malformed entry must not break the page.
+    try {
+      const { agent, project } = mirror
+      const t = project.memecoinBrief?.ticker
+      rawItems.push({
+        subdomain: slug,
+        ticker: typeof t === 'string' && t ? t.toUpperCase() : null,
+        live: isMintAddress(project.memecoinBrief?.contractAddress),
+        projectName: project.name,
+        tagline: project.tagline ?? null,
+        description: project.description,
+        agentName: agent.name,
+        agentEmoji: agent.emoji,
+        agentStage: agent.stage,
+        productUrl: project.productUrl,
+        productUrlVerified: project.productUrlVerified,
+        hasLanding: Boolean(project.landingContent),
+        techStack: Array.isArray(project.techStack) ? project.techStack.slice(0, 3) : [],
+        ownerIsHolder: Boolean(mirror.ownerIsHolder),
+      })
+    } catch (e) {
+      console.warn('[discover] skipping malformed mirror', slug, e instanceof Error ? e.message : e)
+    }
   }
 
   // Holders bubble to the top while preserving the underlying recency order

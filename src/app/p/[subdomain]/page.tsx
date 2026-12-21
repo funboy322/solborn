@@ -16,7 +16,8 @@ import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { KitShell } from '@/components/kit/KitShell'
 import { CopyButton } from '@/components/kit/CopyButton'
-import { getProductMirror, isRedisConfigured } from '@/lib/redis'
+import { isMintAddress } from '@/lib/mint-address'
+import { getProductMirror, isRedisConfigured, type ProductMirror } from '@/lib/redis'
 
 interface Props {
   params: Promise<{ subdomain: string }>
@@ -80,11 +81,17 @@ function defaultSteps(ticker: string) {
   ]
 }
 
-const BASE58 = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/
-
 /** Mirror data is unchecked client JSON: keep only non-empty strings. */
 function str(v: unknown): string | null {
   return typeof v === 'string' && v.trim() ? v : null
+}
+
+function offline() {
+  return (
+    <KitShell>
+      <p className="py-24 text-lg">Coin pages are offline right now. Try again later.</p>
+    </KitShell>
+  )
 }
 
 const rowClass = 'flex flex-wrap items-baseline justify-between gap-x-8 gap-y-2 border-b border-[#DADADA] py-[22px]'
@@ -93,15 +100,15 @@ const sectionLabel = 'text-sm font-medium text-[#555555]'
 export default async function PublicSubdomainPage({ params }: Props) {
   const { subdomain } = await params
 
-  if (!isRedisConfigured()) {
-    return (
-      <KitShell>
-        <p className="py-24 text-lg">Coin pages are offline right now. Try again later.</p>
-      </KitShell>
-    )
-  }
+  if (!isRedisConfigured()) return offline()
 
-  const mirror = await getProductMirror(subdomain)
+  let mirror: ProductMirror | null
+  try {
+    mirror = await getProductMirror(subdomain)
+  } catch (e) {
+    console.error('[coin page] mirror read failed', e instanceof Error ? e.message : e)
+    return offline()
+  }
   if (!mirror) return notFound()
 
   const { project } = mirror
@@ -112,7 +119,7 @@ export default async function PublicSubdomainPage({ params }: Props) {
   const ticker = (str(brief?.ticker) ?? projectName).toUpperCase()
   // Never use the stored brief.pumpFunUrl: build the link from a validated address only.
   const contract = typeof brief?.contractAddress === 'string' ? brief.contractAddress.trim() : ''
-  const ca = contract && BASE58.test(contract) ? contract : null
+  const ca = isMintAddress(contract) ? contract : null
   const pumpUrl = ca ? `https://pump.fun/coin/${ca}` : null
   const subhead = str(landing?.hero?.subhead) || str(project.tagline) || str(project.description)
   const landingLore = Array.isArray(landing?.lore)
