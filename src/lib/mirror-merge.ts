@@ -10,7 +10,6 @@ export function keepDeployedFacts(current: ProductMirror | null, incoming: Produ
       ...incoming.project,
       name: current.project.name,
       memecoinBrief: {
-        ...incoming.project.memecoinBrief,
         ...deployed,
         // Everything but the on-chain facts follows the incoming edit.
         ...(incoming.project.memecoinBrief ?? {}),

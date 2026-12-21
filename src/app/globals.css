@@ -672,12 +672,14 @@ body::before {
   .kit {
     color-scheme: light;
   }
-  .kit ::selection {
-    background: #1f4bff;
-    color: #ffffff;
-  }
   .kit :focus-visible {
     outline: 3px solid #1f4bff;
     outline-offset: 4px;
   }
+}
+/* Unlayered on purpose: the dark theme's unlayered ::selection rule would
+   beat a layered one (white text on white). */
+.kit ::selection {
+  background: #1f4bff;
+  color: #ffffff;
 }

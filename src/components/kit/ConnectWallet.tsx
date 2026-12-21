@@ -68,13 +68,21 @@ function PhantomOnly() {
 function WithPrivy() {
   const signer = useSolanaSigner()
   const { disconnect } = useWallet()
-  const { login, logout, ready } = usePrivy()
+  const { login, logout, ready, authenticated } = usePrivy()
   const connectPhantom = usePhantomConnect()
   if (signer.connected && signer.walletAddress) {
     return (
       <Connected
         address={signer.walletAddress}
-        onDisconnect={() => void (signer.source === 'privy' ? logout() : disconnect())}
+        onDisconnect={() => {
+          if (signer.source === 'privy') {
+            void logout()
+            return
+          }
+          // Phantom active: disconnect it, and sign out of Privy too if a session exists.
+          void disconnect()
+          if (authenticated) void logout()
+        }}
       />
     )
   }
