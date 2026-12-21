@@ -6,6 +6,7 @@ import { usePrivy } from '@privy-io/react-auth'
 import {
   useWallets as usePrivySolanaWallets,
   useSignTransaction as usePrivySignTransaction,
+  useSignMessage as usePrivySignMessage,
   type ConnectedStandardSolanaWallet,
 } from '@privy-io/react-auth/solana'
 
@@ -38,6 +39,8 @@ export interface SolanaSigner {
   publicKey: PublicKey | null
   walletAddress: string | null
   signTransaction: (<T extends Transaction | VersionedTransaction>(tx: T) => Promise<T>) | null
+  /** Signs arbitrary bytes (ed25519). Used to prove wallet ownership to the server. */
+  signMessage: ((message: Uint8Array) => Promise<Uint8Array>) | null
 }
 
 const PRIVY_ENABLED = Boolean(process.env.NEXT_PUBLIC_PRIVY_APP_ID)
@@ -53,6 +56,7 @@ function usePhantomOnly(): SolanaSigner {
         publicKey: wa.publicKey,
         walletAddress: wa.publicKey.toBase58(),
         signTransaction: wa.signTransaction as SolanaSigner['signTransaction'],
+        signMessage: wa.signMessage ?? null,
       }
     }
     return {
@@ -62,8 +66,9 @@ function usePhantomOnly(): SolanaSigner {
       publicKey: null,
       walletAddress: null,
       signTransaction: null,
+      signMessage: null,
     }
-  }, [wa.connected, wa.publicKey, wa.signTransaction, wa.connecting])
+  }, [wa.connected, wa.publicKey, wa.signTransaction, wa.signMessage, wa.connecting])
 }
 
 function usePhantomAndPrivy(): SolanaSigner {
@@ -71,6 +76,7 @@ function usePhantomAndPrivy(): SolanaSigner {
   const privy = usePrivy()
   const { wallets: privyWallets, ready: privyReady } = usePrivySolanaWallets()
   const { signTransaction: privySignTx } = usePrivySignTransaction()
+  const { signMessage: privySignMsg } = usePrivySignMessage()
 
   return useMemo<SolanaSigner>(() => {
     // Phantom first
@@ -82,6 +88,7 @@ function usePhantomAndPrivy(): SolanaSigner {
         publicKey: wa.publicKey,
         walletAddress: wa.publicKey.toBase58(),
         signTransaction: wa.signTransaction as SolanaSigner['signTransaction'],
+        signMessage: wa.signMessage ?? null,
       }
     }
     // Privy embedded fallback
@@ -98,6 +105,7 @@ function usePhantomAndPrivy(): SolanaSigner {
           publicKey: null,
           walletAddress: null,
           signTransaction: null,
+          signMessage: null,
         }
       }
       return {
@@ -107,6 +115,7 @@ function usePhantomAndPrivy(): SolanaSigner {
         publicKey: pk,
         walletAddress: w.address,
         signTransaction: makePrivySigner(w, privySignTx),
+        signMessage: async (message) => (await privySignMsg({ message, wallet: w })).signature,
       }
     }
     return {
@@ -116,8 +125,9 @@ function usePhantomAndPrivy(): SolanaSigner {
       publicKey: null,
       walletAddress: null,
       signTransaction: null,
+      signMessage: null,
     }
-  }, [wa.connected, wa.publicKey, wa.signTransaction, wa.connecting, privy.authenticated, privy.ready, privyReady, privyWallets, privySignTx])
+  }, [wa.connected, wa.publicKey, wa.signTransaction, wa.connecting, privy.authenticated, privy.ready, privyReady, privyWallets, privySignTx, privySignMsg, wa.signMessage])
 }
 
 /**

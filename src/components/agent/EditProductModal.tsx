@@ -19,6 +19,7 @@ import { motion } from 'framer-motion'
 import { Check, ExternalLink, Globe, Loader2, ShieldCheck, X } from 'lucide-react'
 import { useForgeStore } from '@/lib/store'
 import { useSolanaSigner } from '@/lib/hooks/useSolanaSigner'
+import { signSubdomainAuth } from '@/lib/subdomain-auth'
 import type { ForgeAgent, GeneratedProject, ProductBrief } from '@/lib/types'
 
 interface EditProductModalProps {
@@ -47,6 +48,9 @@ const SUBDOMAIN_ERROR_MESSAGES: Record<string, string> = {
   'redis-error': 'Storage error. Try again in a moment.',
   'not-found': 'Subdomain not found on the server. Re-claim it.',
   'not-owner': 'You are not the owner of this subdomain.',
+  'auth-missing': 'Wallet signature required. Approve the signature request and retry.',
+  'auth-expired': 'Signature expired. Try again.',
+  'auth-invalid': 'Wallet signature did not match. Reconnect your wallet and retry.',
 }
 
 interface FormState {
@@ -152,6 +156,7 @@ export function EditProductModal({
     }
     setPublishing(true)
     try {
+      const auth = await signSubdomainAuth(signer, 'claim', slug)
       const res = await fetch('/api/subdomain/claim', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -159,6 +164,7 @@ export function EditProductModal({
           subdomain: slug,
           ownerWallet: signer.walletAddress,
           mirror: buildMirror(),
+          auth,
         }),
       })
       const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string }
@@ -196,6 +202,7 @@ export function EditProductModal({
     }
     setPublishing(true)
     try {
+      const auth = await signSubdomainAuth(signer, 'sync', slug)
       const res = await fetch('/api/subdomain/sync', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -203,6 +210,7 @@ export function EditProductModal({
           subdomain: slug,
           ownerWallet: signer.walletAddress,
           mirror: buildMirror(),
+          auth,
         }),
       })
       const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string }

@@ -5,8 +5,9 @@
  *                                              { ok: false, error: 'not-found' | 'not-owner' | ... }
  *
  * Called from the EditProductModal "Republish" button after the creator
- * tweaks anything that should be visible at <slug>.solborn.xyz. We verify
- * the caller still owns the slug (Redis owner record === ownerWallet)
+ * tweaks anything that should be visible at <slug>.solborn.xyz. The caller
+ * must send a wallet signature (`auth`), and we verify they still own the
+ * slug (Redis owner record === ownerWallet)
  * before overwriting the mirror, so a stolen slug never gets repointed
  * by a different wallet.
  */
@@ -20,6 +21,8 @@ import {
   type ProductMirror,
 } from '@/lib/redis'
 import { getSbornBalance } from '@/lib/sborn-balance'
+import { verifySubdomainAuth } from '@/lib/subdomain-auth-server'
+import type { SubdomainAuth } from '@/lib/subdomain-auth'
 import { isSbornHolder } from '@/lib/staking'
 
 export const runtime = 'nodejs'
@@ -29,6 +32,7 @@ interface Body {
   subdomain: string
   ownerWallet: string
   mirror: ProductMirror
+  auth?: SubdomainAuth
 }
 
 function bad(error: string, status = 400) {
@@ -52,6 +56,10 @@ export async function POST(req: NextRequest) {
 
   const validationError = validateSubdomain(slug)
   if (validationError) return bad(validationError)
+
+  // Prove the caller controls ownerWallet before we compare it to the stored owner.
+  const authError = verifySubdomainAuth('sync', slug, ownerWallet, body.auth)
+  if (authError) return bad(authError, 401)
 
   let owner: string | null
   try {

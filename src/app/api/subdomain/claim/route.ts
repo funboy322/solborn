@@ -9,11 +9,9 @@
  * Only after the claim succeeds do we write the mirror, so a failed claim
  * never leaves stale public data.
  *
- * Wallet check (light): we accept any non-empty base58-ish string as the
- * owner. We do not verify a signature on this route — anyone who can read
- * the local zustand store already has full edit rights, so adding a
- * signature gate would be friction without security gain. When subdomains
- * become valuable (paid mode), we'll add a signed challenge here.
+ * Wallet check: the caller must send `auth` — a wallet signature over
+ * (action, slug, wallet, issuedAt) — verified by verifySubdomainAuth. The
+ * owner wallet is public on-chain, so a bare address proves nothing.
  */
 
 import { NextRequest, NextResponse } from 'next/server'
@@ -25,6 +23,8 @@ import {
   type ProductMirror,
 } from '@/lib/redis'
 import { getSbornBalance } from '@/lib/sborn-balance'
+import { verifySubdomainAuth } from '@/lib/subdomain-auth-server'
+import type { SubdomainAuth } from '@/lib/subdomain-auth'
 import { isSbornHolder } from '@/lib/staking'
 
 export const runtime = 'nodejs'
@@ -34,6 +34,7 @@ interface Body {
   subdomain: string
   ownerWallet: string
   mirror: ProductMirror
+  auth?: SubdomainAuth
 }
 
 function bad(error: string, status = 400) {
@@ -65,6 +66,10 @@ export async function POST(req: NextRequest) {
   if (!isPlausibleWallet(ownerWallet)) return bad('invalid-wallet')
 
   if (!mirror.agent?.id || !mirror.project?.id) return bad('invalid-mirror')
+
+  // Prove the caller controls ownerWallet before anything is written.
+  const authError = verifySubdomainAuth('claim', slug, ownerWallet, body.auth)
+  if (authError) return bad(authError, 401)
 
   let claimed: boolean
   try {

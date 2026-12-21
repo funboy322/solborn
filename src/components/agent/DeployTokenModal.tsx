@@ -30,6 +30,7 @@ import {
   clusterApiUrl,
 } from '@solana/web3.js'
 import { useSolanaSigner } from '@/lib/hooks/useSolanaSigner'
+import { SUBDOMAIN_AUTH_TTL_MS, signSubdomainAuth, type SubdomainAuth } from '@/lib/subdomain-auth'
 import { useForgeStore } from '@/lib/store'
 import type { ForgeAgent, GeneratedProject } from '@/lib/types'
 
@@ -88,6 +89,24 @@ export function DeployTokenModal({
 
   const inFlight = ['preparing', 'signing', 'broadcasting', 'confirming'].includes(state.kind)
 
+  // Same shape EditProductModal sends to /api/subdomain/sync.
+  const buildMirror = (p: GeneratedProject) => ({
+    syncedAt: Date.now(),
+    agent: {
+      id: agent.id,
+      name: agent.name,
+      emoji: agent.emoji,
+      stage: agent.stage,
+      xp: agent.xp,
+      personality: agent.personality,
+      traits: agent.traits,
+      totalInteractions: agent.totalInteractions,
+      createdAt: agent.createdAt,
+      walletAddress: agent.walletAddress,
+    },
+    project: p,
+  })
+
   async function handleDeploy() {
     if (!signer.connected || !signer.publicKey || !signer.signTransaction) {
       setState({ kind: 'error', message: 'Connect a wallet first (Phantom or Privy).' })
@@ -102,15 +121,24 @@ export function DeployTokenModal({
     // metadata into the mint. Sync first, ignore errors (best-effort — if the
     // caller isn't the owner, sync 403s but prepare-create still works when
     // the mirror already has a ticker).
+    // One wallet signature authorises the sync; it is reused after the deploy
+    // (valid for 5 min). If the user declines, skip the syncs and carry on.
+    let syncAuth: SubdomainAuth | null = null
     try {
-      await fetch('/api/subdomain/sync', {
+      syncAuth = await signSubdomainAuth(signer, 'sync', subdomain)
+    } catch (e) {
+      console.warn('[deploy] sync signature declined, skipping mirror sync', e)
+    }
+
+    try {
+      if (syncAuth) await fetch('/api/subdomain/sync', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           subdomain,
-          walletAddress: signer.walletAddress,
-          agent,
-          project,
+          ownerWallet: signer.walletAddress,
+          mirror: buildMirror(project),
+          auth: syncAuth,
         }),
       })
     } catch (e) {
@@ -250,14 +278,18 @@ export function DeployTokenModal({
           pumpFunUrl,
         },
       }
+      // Re-sign if the earlier signature is about to expire (slow confirmation).
+      if (!syncAuth || Date.now() - syncAuth.issuedAt > SUBDOMAIN_AUTH_TTL_MS - 60_000) {
+        syncAuth = await signSubdomainAuth(signer, 'sync', subdomain)
+      }
       await fetch('/api/subdomain/sync', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           subdomain,
-          walletAddress: signer.walletAddress,
-          agent,
-          project: updatedProject,
+          ownerWallet: signer.walletAddress,
+          mirror: buildMirror(updatedProject),
+          auth: syncAuth,
         }),
       })
     } catch (e) {
