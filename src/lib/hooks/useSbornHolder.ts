@@ -12,7 +12,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { useSolanaSigner } from './useSolanaSigner'
-import { SBORN_HOLDER_MIN_TOKENS } from '../staking'
+import { SBORN_HOLDER_MIN_TOKENS } from '../sborn'
 
 export interface SbornHolderState {
   balance: number

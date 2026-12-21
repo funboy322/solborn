@@ -13,7 +13,7 @@
 
 import { NextRequest, NextResponse } from 'next/server'
 import { getSbornBalance } from '@/lib/sborn-balance'
-import { isSbornHolder } from '@/lib/staking'
+import { isSbornHolder } from '@/lib/sborn'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'

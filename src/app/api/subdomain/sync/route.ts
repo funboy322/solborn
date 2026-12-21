@@ -30,7 +30,7 @@ import { LOCK_RETRY_MS } from '@/lib/pump/pending-deploy'
 import { getSbornBalance } from '@/lib/sborn-balance'
 import { verifySubdomainAuth } from '@/lib/subdomain-auth-server'
 import type { SubdomainAuth } from '@/lib/subdomain-auth'
-import { isSbornHolder } from '@/lib/staking'
+import { isSbornHolder } from '@/lib/sborn'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'

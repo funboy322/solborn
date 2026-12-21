@@ -46,7 +46,7 @@ import { decidePrepare, LOCK_RETRY_MS, type PrepareDecision } from '@/lib/pump/p
 import { pumpFunCoinUrl } from '@/lib/mint-address'
 import { getTreasury, launchFeeLamports, launchFeeSol } from '@/lib/launch-fee'
 import { getSbornBalance } from '@/lib/sborn-balance'
-import { isSbornHolder } from '@/lib/staking'
+import { isSbornHolder } from '@/lib/sborn'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'

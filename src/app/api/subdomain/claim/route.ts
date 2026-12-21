@@ -28,7 +28,7 @@ import { isValidMirror, keepDeployedFacts, mirrorTooLarge, stripDeployFacts } fr
 import { getSbornBalance } from '@/lib/sborn-balance'
 import { verifySubdomainAuth } from '@/lib/subdomain-auth-server'
 import type { SubdomainAuth } from '@/lib/subdomain-auth'
-import { isSbornHolder } from '@/lib/staking'
+import { isSbornHolder } from '@/lib/sborn'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'

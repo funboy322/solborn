@@ -2,7 +2,6 @@ import type { Metadata, Viewport } from 'next'
 import './globals.css'
 import { WalletProviderClient } from '@/components/wallet/WalletProviderClient'
 import { PrivyClientProvider } from '@/components/wallet/PrivyClientProvider'
-import { GitHubStarChip } from '@/components/GitHubStarChip'
 import { PWARegister } from '@/components/PWARegister'
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://solborn.xyz'
@@ -150,10 +149,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="antialiased min-h-screen" style={{ background: '#0a0a0f' }}>
         <PWARegister />
         <PrivyClientProvider>
-          <WalletProviderClient>
-            {children}
-            <GitHubStarChip />
-          </WalletProviderClient>
+          <WalletProviderClient>{children}</WalletProviderClient>
         </PrivyClientProvider>
       </body>
     </html>

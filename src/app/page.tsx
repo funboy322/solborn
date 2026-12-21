@@ -6,7 +6,7 @@ import { IdeaForm } from '@/components/kit/IdeaForm'
 import { WordCycle } from '@/components/kit/WordCycle'
 import { MyKits } from '@/components/kit/MyKits'
 import { LAUNCH_FEE_SOL, launchFeeSol } from '@/lib/launch-fee'
-import { SBORN_HOLDER_MIN_TOKENS } from '@/lib/staking'
+import { SBORN_HOLDER_MIN_TOKENS } from '@/lib/sborn'
 
 const WHAT_YOU_GET = [
   {
