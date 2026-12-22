@@ -6,6 +6,7 @@
 import { ImageResponse } from 'next/og'
 import { getProductMirror, isRedisConfigured } from '@/lib/redis'
 import { isMintAddress } from '@/lib/mint-address'
+import { OG_FONT_FAMILY, ogFonts } from '@/lib/og-font'
 
 export const runtime = 'nodejs'
 export const revalidate = 3600
@@ -41,7 +42,7 @@ function fallback() {
           color: '#0a0a0a',
           fontSize: 64,
           fontWeight: 900,
-          fontFamily: 'sans-serif',
+          fontFamily: OG_FONT_FAMILY,
         }}
       >
         SOLBORN
@@ -63,6 +64,9 @@ export async function GET(_req: Request, { params }: RouteProps) {
   const ticker = `$${(str(brief?.ticker) ?? name).toUpperCase().slice(0, 10)}`
   const tagline = (str(project.tagline) ?? str(project.description) ?? '').slice(0, 120)
   const live = isMintAddress(brief?.contractAddress)
+  const fonts = await ogFonts(
+    `${subdomain}.solborn.xyz (${name}) ${ticker} ${tagline} Live on pump.fun Not launched yet`,
+  )
 
   return new ImageResponse(
     (
@@ -76,7 +80,7 @@ export async function GET(_req: Request, { params }: RouteProps) {
           padding: '56px 72px',
           background: '#ffffff',
           color: '#0a0a0a',
-          fontFamily: 'sans-serif',
+          fontFamily: OG_FONT_FAMILY,
         }}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 28 }}>
@@ -107,6 +111,6 @@ export async function GET(_req: Request, { params }: RouteProps) {
         </div>
       </div>
     ),
-    SIZE,
+    { ...SIZE, fonts },
   )
 }

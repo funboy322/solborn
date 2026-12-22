@@ -5,6 +5,7 @@
  */
 import { ImageResponse } from 'next/og'
 import { getProductMirror, isRedisConfigured } from '@/lib/redis'
+import { OG_FONT_FAMILY, ogFonts } from '@/lib/og-font'
 
 export const runtime = 'nodejs'
 export const revalidate = 86400
@@ -22,7 +23,8 @@ function tickerSize(text: string): number {
   return 68
 }
 
-function card(label: string) {
+async function card(label: string) {
+  const fonts = await ogFonts(label)
   return new ImageResponse(
     (
       <div
@@ -35,7 +37,7 @@ function card(label: string) {
           justifyContent: 'center',
           background: '#ffffff',
           color: '#0a0a0a',
-          fontFamily: 'sans-serif',
+          fontFamily: OG_FONT_FAMILY,
         }}
       >
         <div
@@ -52,7 +54,7 @@ function card(label: string) {
         <div style={{ display: 'flex', width: 120, height: 14, marginTop: 36, background: '#1f4bff' }} />
       </div>
     ),
-    SIZE,
+    { ...SIZE, fonts },
   )
 }
 

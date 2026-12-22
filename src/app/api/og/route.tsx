@@ -1,11 +1,14 @@
 /** Default 1200x630 share card for solborn.xyz. */
 import { ImageResponse } from 'next/og'
 import { LAUNCH_FEE_SOL } from '@/lib/launch-fee'
+import { OG_FONT_FAMILY, ogFonts } from '@/lib/og-font'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-static'
 
-export function GET() {
+export async function GET() {
+  const tagline = `Name, ticker, lore, landing page, thread · ${LAUNCH_FEE_SOL} SOL per launch`
+  const fonts = await ogFonts(`SOLBORN Solana · pump.fun One line in. A coin on pump.fun. ${tagline}`)
   return new ImageResponse(
     (
       <div
@@ -18,7 +21,7 @@ export function GET() {
           padding: '64px 72px',
           background: '#ffffff',
           color: '#0a0a0a',
-          fontFamily: 'sans-serif',
+          fontFamily: OG_FONT_FAMILY,
         }}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 28, fontWeight: 800 }}>
@@ -35,10 +38,10 @@ export function GET() {
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 24, fontSize: 28 }}>
           <div style={{ display: 'flex', width: 96, height: 12, background: '#1f4bff' }} />
-          <span>Name, ticker, lore, landing page, thread · {LAUNCH_FEE_SOL} SOL per launch</span>
+          <span>{tagline}</span>
         </div>
       </div>
     ),
-    { width: 1200, height: 630 },
+    { width: 1200, height: 630, fonts },
   )
 }
