@@ -30,7 +30,10 @@ export async function hitRateLimit(
   return { ok: false, retryInMs: windowStart + windowMs - now }
 }
 
-/** Cloudflare sets cf-connecting-ip to the visitor's address; other hosts use x-forwarded-for. */
+/**
+ * Cloudflare sets cf-connecting-ip to the visitor's address; other hosts use x-forwarded-for.
+ * Off Cloudflare a client can set either header itself, so the limit is only firm there.
+ */
 export function clientIp(req: Request): string {
   const cloudflare = req.headers.get('cf-connecting-ip')?.trim()
   const forwarded = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim()

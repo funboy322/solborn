@@ -46,7 +46,7 @@ The CLI reads everything from `dapp-store/`. Before submitting, generate the mis
 
 ### Banner
 
-`dapp-store/assets/banner.png` — already committed, 1200x600. The `/api/og/banner` route that produced it was removed with the old app; keep this file.
+`dapp-store/assets/banner.png` — 1200x600, kept on this disk only (gitignored). The `/api/og/banner` route that produced it was removed with the old app, so it cannot be regenerated; back it up.
 
 ### Screenshots
 

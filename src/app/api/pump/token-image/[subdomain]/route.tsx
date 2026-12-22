@@ -24,7 +24,7 @@ function tickerSize(text: string): number {
 }
 
 async function card(label: string) {
-  const fonts = await ogFonts(label)
+  const fonts = await ogFonts()
   return new ImageResponse(
     (
       <div

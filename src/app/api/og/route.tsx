@@ -8,7 +8,7 @@ export const dynamic = 'force-static'
 
 export async function GET() {
   const tagline = `Name, ticker, lore, landing page, thread · ${LAUNCH_FEE_SOL} SOL per launch`
-  const fonts = await ogFonts(`SOLBORN Solana · pump.fun One line in. A coin on pump.fun. ${tagline}`)
+  const fonts = await ogFonts()
   return new ImageResponse(
     (
       <div

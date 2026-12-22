@@ -16,3 +16,14 @@ test('ignores woff2-only responses and garbage', () => {
   assert.equal(fontUrlFromCss("src: url(https://x/y.woff2) format('woff2');"), null)
   assert.equal(fontUrlFromCss(''), null)
 })
+
+test('ogFonts gives undefined, not [], when Google Fonts is unreachable', async () => {
+  const realFetch = globalThis.fetch
+  globalThis.fetch = (() => Promise.reject(new Error('offline'))) as typeof fetch
+  try {
+    const { ogFonts } = await import('@/lib/og-font')
+    assert.equal(await ogFonts(200), undefined)
+  } finally {
+    globalThis.fetch = realFetch
+  }
+})

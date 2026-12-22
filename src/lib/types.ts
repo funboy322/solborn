@@ -107,8 +107,8 @@ export interface GeneratedProject {
   /** Absolute Blink URL from the old app (the Blinks route is gone). */
   blinkUrl?: string
   /**
-   * Public-facing product link the creator added (waitlist, repo, app URL).
-   * Always validated via /api/scam-check before being saved.
+   * Public-facing product link from the old app's edit modal (checked with
+   * Safe Browsing then). The launch kit neither sets nor shows it.
    */
   productUrl?: string
   /** True only after Safe Browsing returned clean for productUrl. */

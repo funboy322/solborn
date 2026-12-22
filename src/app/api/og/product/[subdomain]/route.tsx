@@ -64,9 +64,7 @@ export async function GET(_req: Request, { params }: RouteProps) {
   const ticker = `$${(str(brief?.ticker) ?? name).toUpperCase().slice(0, 10)}`
   const tagline = (str(project.tagline) ?? str(project.description) ?? '').slice(0, 120)
   const live = isMintAddress(brief?.contractAddress)
-  const fonts = await ogFonts(
-    `${subdomain}.solborn.xyz (${name}) ${ticker} ${tagline} Live on pump.fun Not launched yet`,
-  )
+  const fonts = await ogFonts()
 
   return new ImageResponse(
     (

@@ -408,7 +408,7 @@ export function DeployTokenModal({
               </dl>
 
               <p className="m-0 text-xs leading-relaxed text-[#555555]">
-                Your wallet asks twice: first a free message so your coin page can show the address,
+                Your wallet usually asks twice: first a free message so your coin page can show the address,
                 then the transaction. We never see your keys. The coin&apos;s mint key is made for
                 this one transaction and thrown away, so the coin can only be created by this exact
                 transaction.
