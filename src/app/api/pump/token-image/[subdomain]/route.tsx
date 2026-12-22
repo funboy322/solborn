@@ -1,11 +1,15 @@
 /**
- * 500x500 PNG that pump.fun shows as the coin's picture. White card, the
- * ticker in heavy black type, a blue bar. pump.fun fetches it once at launch
- * and keeps its own copy, so a cache of a day is safe.
+ * The picture pump.fun shows for the coin. The one the creator drew with
+ * Workers AI when there is one (JPEG), otherwise a 500x500 PNG: white card,
+ * the ticker in heavy black type, a blue bar. pump.fun fetches it at launch
+ * and keeps its own copy, and the drawn picture is frozen once the coin is
+ * live, so a cache of a day is safe.
  */
 import { ImageResponse } from 'next/og'
 import { getProductMirror, isRedisConfigured } from '@/lib/redis'
 import { OG_FONT_FAMILY, ogFonts } from '@/lib/og-font'
+import { isImageId } from '@/lib/coin-image'
+import { imageBackend, loadCoinImage } from '@/lib/coin-image-store'
 
 export const runtime = 'nodejs'
 export const revalidate = 86400
@@ -62,6 +66,19 @@ export async function GET(_req: Request, { params }: RouteProps) {
   const { subdomain } = await params
   if (!isRedisConfigured()) return card('SOLBORN')
   const mirror = await getProductMirror(subdomain).catch(() => null)
+  const imageId = mirror?.project?.memecoinBrief?.imageId
+  if (isImageId(imageId)) {
+    const backend = await imageBackend()
+    const bytes = backend ? await loadCoinImage(backend, imageId).catch(() => null) : null
+    if (bytes) {
+      return new Response(bytes, {
+        headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'public, max-age=86400' },
+      })
+    }
+    // The coin has a drawn picture we can't read right now. Never hand out the
+    // ticker card instead: pump.fun would keep that copy for good.
+    return new Response('Picture unavailable, try again', { status: 503, headers: { 'Cache-Control': 'no-store' } })
+  }
   const raw = mirror?.project?.memecoinBrief?.ticker
   const ticker = typeof raw === 'string' && raw.trim() ? raw.trim().toUpperCase().slice(0, 10) : null
   return card(ticker ? `$${ticker}` : 'SOLBORN')

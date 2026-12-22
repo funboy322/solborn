@@ -39,3 +39,18 @@ export function clientIp(req: Request): string {
   const forwarded = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim()
   return cloudflare || forwarded || req.headers.get('x-real-ip') || 'unknown'
 }
+
+/** The rate-limit key for a visitor: IPv4 as is, IPv6 cut to its /64. */
+export function visitorKey(ip: string): string {
+  if (!ip.includes(':')) return ip
+  const [head] = ip.split('%')
+  const parts = head.includes('::')
+    ? (() => {
+        const [l, r] = head.split('::')
+        const left = l ? l.split(':') : []
+        const right = r ? r.split(':') : []
+        return [...left, ...Array(Math.max(0, 8 - left.length - right.length)).fill('0'), ...right]
+      })()
+    : head.split(':')
+  return `${parts.slice(0, 4).map((p) => p.toLowerCase().replace(/^0+(?=.)/, '')).join(':')}::/64`
+}

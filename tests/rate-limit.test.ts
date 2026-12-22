@@ -64,3 +64,12 @@ test('clientIp prefers the address Cloudflare reports', () => {
   })
   assert.equal(clientIp(req), '1.2.3.4')
 })
+
+test('visitorKey keeps IPv4 and cuts IPv6 to its /64', async () => {
+  const { visitorKey } = await import('@/lib/rate-limit')
+  assert.equal(visitorKey('203.0.113.7'), '203.0.113.7')
+  assert.equal(visitorKey('2001:db8:abcd:12:1:2:3:4'), '2001:db8:abcd:12::/64')
+  assert.equal(visitorKey('2001:db8:abcd:12::99'), '2001:db8:abcd:12::/64')
+  assert.equal(visitorKey('2001:0DB8::1'), '2001:db8:0:0::/64')
+  assert.equal(visitorKey('2001:db8:abcd:12:ffff::1'), visitorKey('2001:db8:abcd:12::2'))
+})

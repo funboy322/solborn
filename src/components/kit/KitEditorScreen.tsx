@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import { useKitStore, useKitsHydrated } from '@/lib/kit-store'
+import { CoinPicture } from './CoinPicture'
 import { KitFields } from './KitFields'
 import { PublishPanel } from './PublishPanel'
 import { ThreadEditor } from './ThreadEditor'
@@ -37,6 +38,7 @@ export function KitEditorScreen({ id }: { id: string }) {
       )}
       <div className="mt-14 flex flex-wrap items-start gap-x-16 gap-y-12">
         <div className="min-w-0 flex-[999_1_560px]">
+          <CoinPicture kit={kit} />
           <KitFields kit={kit} />
           <ThreadEditor kit={kit} />
         </div>

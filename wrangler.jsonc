@@ -15,6 +15,9 @@
       "service": "solborn"
     }
   ],
+  // Workers AI draws the coin pictures; the JPEGs live in this KV namespace.
+  "ai": { "binding": "AI", "remote": true },
+  "kv_namespaces": [{ "binding": "COIN_IMAGES", "id": "e2ffbc13a33d4e31a72cc21033b40597" }],
   "observability": { "enabled": true },
   "upload_source_maps": true
 

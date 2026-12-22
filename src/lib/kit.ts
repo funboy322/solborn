@@ -9,6 +9,7 @@
  */
 
 import { KIT_VOICE, projectFromBrief, type KitBrief } from '@/lib/ai/kit-prompt'
+import { isImageId } from '@/lib/coin-image'
 import { isMintAddress, pumpFunCoinUrl } from '@/lib/mint-address'
 import type { ProductMirror } from '@/lib/redis'
 import type { GeneratedProject, LandingContent, LaunchTweetThread } from '@/lib/types'
@@ -18,6 +19,8 @@ export interface Kit {
   /** The creator's original sentence. */
   idea: string
   brief: KitBrief
+  /** Picture drawn for the coin; pump.fun shows it once the coin is live. */
+  imageId?: string
   landing: LandingContent
   thread: LaunchTweetThread
   createdAt: number
@@ -67,6 +70,7 @@ export function kitProject(kit: Kit): GeneratedProject {
       edge: kit.brief.edge,
       contractAddress: kit.contractAddress,
       pumpFunUrl: kit.pumpFunUrl,
+      imageId: kit.imageId,
     },
   }
 }
@@ -107,6 +111,7 @@ export function kitFromMirror(subdomain: string, mirror: ProductMirror): Kit | n
       lore: mb.lore,
       edge: mb.edge,
     },
+    imageId: isImageId(mb.imageId) ? mb.imageId : undefined,
     landing: p.landingContent,
     thread: p.launchThread,
     createdAt: mirror.agent.createdAt,

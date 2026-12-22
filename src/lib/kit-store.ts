@@ -11,7 +11,7 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import type { Kit } from './kit'
 
-type ContentPatch = Partial<Pick<Kit, 'brief' | 'landing' | 'thread'>>
+type ContentPatch = Partial<Pick<Kit, 'brief' | 'landing' | 'thread' | 'imageId'>>
 type StatePatch = Partial<
   Pick<Kit, 'subdomain' | 'ownerWallet' | 'syncedAt' | 'contractAddress' | 'pumpFunUrl' | 'deployedAt'>
 >

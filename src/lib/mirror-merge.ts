@@ -1,4 +1,5 @@
 import type { ProductMirror } from '@/lib/redis'
+import { isImageId } from '@/lib/coin-image'
 import { isMintAddress, pumpFunCoinUrl } from '@/lib/mint-address'
 
 /** Largest mirror the claim and sync routes accept, as UTF-8 JSON bytes. */
@@ -25,6 +26,7 @@ export function isValidMirror(m: unknown): m is ProductMirror {
   if (brief !== undefined) {
     if (!isObject(brief)) return false
     if (brief.ticker !== undefined && typeof brief.ticker !== 'string') return false
+    if (brief.imageId !== undefined && !isImageId(brief.imageId)) return false
   }
   return true
 }
@@ -43,21 +45,18 @@ export function keepDeployedFacts(current: ProductMirror | null, incoming: Produ
   const deployed = current?.project?.memecoinBrief
   if (!current || !deployed?.contractAddress) return incoming
   const project = incoming.project ?? current.project
-  return {
-    ...incoming,
-    project: {
-      ...project,
-      name: current.project.name,
-      memecoinBrief: {
-        ...deployed,
-        // Everything but the on-chain facts follows the incoming edit.
-        ...(project.memecoinBrief ?? {}),
-        contractAddress: deployed.contractAddress,
-        pumpFunUrl: deployed.pumpFunUrl,
-        ticker: deployed.ticker,
-      },
-    },
+  const memecoinBrief = {
+    ...deployed,
+    // Everything but the on-chain facts follows the incoming edit.
+    ...(project.memecoinBrief ?? {}),
+    contractAddress: deployed.contractAddress,
+    pumpFunUrl: deployed.pumpFunUrl,
+    ticker: deployed.ticker,
   }
+  // pump.fun copied the picture at launch: the page keeps showing that one, or none.
+  if (deployed.imageId) memecoinBrief.imageId = deployed.imageId
+  else delete memecoinBrief.imageId
+  return { ...incoming, project: { ...project, name: current.project.name, memecoinBrief } }
 }
 
 /**
@@ -79,11 +78,11 @@ export async function mergeIncomingMirror(
   if (!brief || !isMintAddress(claimed) || claimed !== opts.pendingMint) return stripped
   if (!(await opts.mintExists(claimed))) return stripped
 
-  return {
-    ...stripped,
-    project: {
-      ...stripped.project,
-      memecoinBrief: { ...brief, contractAddress: claimed, pumpFunUrl: pumpFunCoinUrl(claimed) ?? undefined },
-    },
-  }
+  // The picture pump.fun copied is the one stored when the deploy was prepared,
+  // not whatever this sync brings.
+  const launched: typeof brief = { ...brief, contractAddress: claimed, pumpFunUrl: pumpFunCoinUrl(claimed) ?? undefined }
+  const storedImage = current?.project?.memecoinBrief?.imageId
+  if (storedImage) launched.imageId = storedImage
+  else delete launched.imageId
+  return { ...stripped, project: { ...stripped.project, memecoinBrief: launched } }
 }

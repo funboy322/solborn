@@ -70,6 +70,8 @@ export interface MemecoinBrief {
   edge: string
   /** Optional pump.fun bonding-curve URL (https://pump.fun/coin/...). */
   pumpFunUrl?: string
+  /** Coin picture drawn by Workers AI, served at /api/coin-image/<imageId>. */
+  imageId?: string
 }
 
 /** AI-generated launch thread for X/Twitter, drives the "Share thread" flow. */

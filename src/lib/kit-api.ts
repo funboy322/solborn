@@ -48,6 +48,9 @@ export const generateKit = (idea: string) =>
 export const regenerateLanding = (brief: KitBrief) =>
   postJson<{ landing: LandingContent }>('/api/kit/generate', { block: 'landing', brief })
 
+export const drawCoinPicture = (brief: KitBrief, idea: string) =>
+  postJson<{ imageId: string }>('/api/kit/image', { brief, idea })
+
 export const regenerateThread = (brief: KitBrief) =>
   postJson<{ thread: LaunchTweetThread }>('/api/kit/generate', { block: 'thread', brief })
 
@@ -140,6 +143,10 @@ const MESSAGES: Record<string, string> = {
   'mirror-not-found': 'The published page was not found. Press Republish first, then deploy.',
   'dev-buy-too-large': 'The dev-buy can be at most 5 SOL.',
   'invalid-pubkey': 'That wallet address is not valid. Reconnect the wallet and try again.',
+  'image-unavailable': 'Drawing is switched off on the server right now.',
+  'image-failed': 'The picture did not come out. Try again.',
+  'image-refused': 'This picture would break the content rules. Change the name or the story and try again.',
+  'image-daily-cap': 'SolBorn has drawn its pictures for today. Try again tomorrow.',
   'address-mismatch':
     'The page was saved, but the server has a different contract address than this kit. Check the coin on pump.fun before doing anything else.',
 }

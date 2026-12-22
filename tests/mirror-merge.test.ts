@@ -178,3 +178,29 @@ test('merge: on-chain check errors propagate so the route can fail', async () =>
     }),
   )
 })
+
+test('a deployed coin keeps the picture it launched with', () => {
+  const withPicture = mirror({ name: 'Onchain Name' }, { ticker: 'CHAIN', contractAddress: 'CA123', imageId: 'a'.repeat(24) })
+  const swapped = keepDeployedFacts(withPicture, mirror({}, { imageId: 'b'.repeat(24) }))
+  assert.equal(swapped.project.memecoinBrief?.imageId, 'a'.repeat(24))
+  const added = keepDeployedFacts(deployed, mirror({}, { imageId: 'b'.repeat(24) }))
+  assert.equal(added.project.memecoinBrief?.imageId, undefined)
+})
+
+test('a malformed picture id fails the shape check', () => {
+  assert.equal(isValidMirror(mirror({ id: 'p' }, { imageId: '../x' })), false)
+  const ok = mirror({ id: 'p' }, { imageId: 'c'.repeat(24) })
+  ok.agent = { id: 'a' } as ProductMirror['agent']
+  assert.equal(isValidMirror(ok), true)
+})
+
+test('recording the launch keeps the picture stored before deploy', async () => {
+  const current = mirror({ name: 'N' }, { ticker: 'TKR', imageId: 'a'.repeat(24) })
+  const incoming = mirror({ name: 'N' }, { ticker: 'TKR', imageId: 'b'.repeat(24), contractAddress: 'So11111111111111111111111111111111111111112' })
+  const out = await mergeIncomingMirror(current, incoming, {
+    pendingMint: 'So11111111111111111111111111111111111111112',
+    mintExists: async () => true,
+  })
+  assert.equal(out.project.memecoinBrief?.contractAddress, 'So11111111111111111111111111111111111111112')
+  assert.equal(out.project.memecoinBrief?.imageId, 'a'.repeat(24))
+})
