@@ -1,6 +1,7 @@
 /**
  * /discover — every claimed coin page, newest first; $SBORN holders first.
- * Server-rendered from Redis (30 s ISR). Pagination is ?cursor=<n>.
+ * Server-rendered from Redis; live coins show market numbers read from their
+ * pump.fun bonding curves (cached 30 s). Pagination is ?cursor=<n>.
  */
 
 import Link from 'next/link'
@@ -9,11 +10,22 @@ import { SiteHeader } from '@/components/kit/SiteHeader'
 import { SiteFooter } from '@/components/kit/SiteFooter'
 import { DEFAULT_PAGE_SIZE, getDiscoverPage } from '@/lib/discover'
 import { coinPageUrl } from '@/lib/kit'
+import { coinImagePath } from '@/lib/coin-image'
+import { formatPct, formatSol, type CoinStats } from '@/lib/coin-stats'
+import { getCoinStatsBatch } from '@/lib/pump/coin-stats-server'
 
 export const revalidate = 30
 
 interface Props {
   searchParams: Promise<{ cursor?: string }>
+}
+
+function statusLine(live: boolean, s: CoinStats | undefined): string {
+  if (!live) return 'Not launched yet'
+  if (!s) return 'Live on pump.fun'
+  if (s.graduated) return 'Live · graduated to PumpSwap'
+  const cap = s.marketCapSol !== null ? `${formatSol(s.marketCapSol)} market cap · ` : ''
+  return `Live · ${cap}${formatPct(s.progressPct)} of the curve sold`
 }
 
 export default async function DiscoverPage({ searchParams }: Props) {
@@ -22,6 +34,7 @@ export default async function DiscoverPage({ searchParams }: Props) {
   const cursor = Number.isFinite(parsed) && parsed >= 0 ? parsed : 0
   const page = await getDiscoverPage(cursor, DEFAULT_PAGE_SIZE)
   const prevCursor = cursor > 0 ? Math.max(0, cursor - DEFAULT_PAGE_SIZE) : null
+  const stats = await getCoinStatsBatch(page.items.flatMap((it) => (it.mint ? [it.mint] : [])))
 
   return (
     <KitShell>
@@ -54,14 +67,25 @@ export default async function DiscoverPage({ searchParams }: Props) {
                   href={coinPageUrl(item.subdomain)}
                   className="flex flex-wrap items-baseline justify-between gap-x-8 gap-y-2 border-b border-[#DADADA] py-[22px] no-underline"
                 >
-                  <span className="text-[clamp(28px,3.6vw,48px)] font-extrabold tracking-[-0.03em]">
-                    {item.ticker ? `$${item.ticker}` : item.projectName}
+                  <span className="flex min-w-0 items-center gap-5">
+                    {item.imageId ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={coinImagePath(item.imageId)}
+                        alt=""
+                        loading="lazy"
+                        className="h-[clamp(48px,5vw,72px)] w-[clamp(48px,5vw,72px)] flex-none object-cover"
+                      />
+                    ) : null}
+                    <span className="text-[clamp(28px,3.6vw,48px)] font-extrabold tracking-[-0.03em] [overflow-wrap:anywhere]">
+                      {item.ticker ? `$${item.ticker}` : item.projectName}
+                    </span>
                   </span>
                   <span className="flex-[0_1_420px] text-base leading-normal text-[#3A3A3A]">
                     {item.projectName}
                     {item.tagline ? ` — ${item.tagline}` : ''}
                     <span className="mt-1 block text-sm text-[#555555]">
-                      {item.live ? 'Live on pump.fun' : 'Not launched yet'}
+                      {statusLine(item.live, item.mint ? stats[item.mint] : undefined)}
                       {item.ownerIsHolder ? ' · $SBORN holder' : ''}
                     </span>
                   </span>

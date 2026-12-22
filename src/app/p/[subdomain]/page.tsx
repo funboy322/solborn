@@ -18,6 +18,9 @@ import { KitShell } from '@/components/kit/KitShell'
 import { CopyButton } from '@/components/kit/CopyButton'
 import { isMintAddress } from '@/lib/mint-address'
 import { getProductMirror, isRedisConfigured, type ProductMirror } from '@/lib/redis'
+import { coinImagePath, isImageId } from '@/lib/coin-image'
+import { formatPct, formatSol } from '@/lib/coin-stats'
+import { getCoinPageStats, type CoinPageStats } from '@/lib/pump/coin-stats-server'
 
 interface Props {
   params: Promise<{ subdomain: string }>
@@ -96,6 +99,79 @@ function offline() {
 
 const rowClass = 'flex flex-wrap items-baseline justify-between gap-x-8 gap-y-2 border-b border-[#DADADA] py-[22px]'
 const sectionLabel = 'text-sm font-medium text-[#555555]'
+const statClass = 'm-0 text-[clamp(26px,3.2vw,44px)] font-extrabold tracking-[-0.03em]'
+const statNote = 'm-0 flex-[0_1_380px] text-base leading-normal text-[#3A3A3A]'
+
+const shortAddress = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`
+
+/** "14:03:27" in UTC. */
+const readTime = (ms: number) => (Number.isFinite(ms) ? new Date(ms).toISOString().slice(11, 19) : 'an unknown time')
+
+/** Market numbers read from the bonding curve, in the page's own row layout. */
+function MarketSection({ stats }: { stats: CoinPageStats }) {
+  return (
+    <section className="border-t-[1.5px] border-[#0A0A0A] pb-20 pt-10">
+      <div className="mb-4 flex flex-wrap justify-between gap-x-8 gap-y-3">
+        <h2 className={sectionLabel}>(Market)</h2>
+        <p className="m-0 max-w-[360px] text-sm leading-snug">
+          Read from Solana at {readTime(stats.readAt)} UTC.
+        </p>
+      </div>
+      <ul className="flex flex-col">
+        {stats.graduated ? (
+          <li className={rowClass}>
+            <p className={statClass}>Graduated</p>
+            <p className={statNote}>
+              The bonding curve filled up and trading moved to the PumpSwap pool. Live price is on pump.fun.
+            </p>
+          </li>
+        ) : (
+          <>
+            {stats.marketCapSol !== null && (
+              <li className={rowClass}>
+                <p className={statClass}>{formatSol(stats.marketCapSol)}</p>
+                <p className={statNote}>Market cap at the current bonding curve price.</p>
+              </li>
+            )}
+            <li className={rowClass}>
+              <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-3">
+                <p className={statClass}>{formatPct(stats.progressPct)} sold</p>
+                <div
+                  className="h-2 w-full max-w-[420px] bg-[#EAEAEA]"
+                  role="progressbar"
+                  aria-label="Bonding curve sold"
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={Math.round(stats.progressPct)}
+                >
+                  <div className="h-full bg-[#1F4BFF]" style={{ width: `${Math.max(1, stats.progressPct)}%` }} />
+                </div>
+              </div>
+              <p className={statNote}>Of the tokens on the bonding curve. At 100% the coin graduates to PumpSwap.</p>
+            </li>
+          </>
+        )}
+        {stats.creatorPct !== null && (
+          <li className={rowClass}>
+            <p className={statClass}>{formatPct(stats.creatorPct)}</p>
+            <p className={statNote}>
+              Of the supply sits in the creator&apos;s wallet,{' '}
+              <a
+                href={`https://solscan.io/account/${stats.creator}`}
+                className="underline underline-offset-4"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {shortAddress(stats.creator)}
+              </a>
+              .
+            </p>
+          </li>
+        )}
+      </ul>
+    </section>
+  )
+}
 
 export default async function PublicSubdomainPage({ params }: Props) {
   const { subdomain } = await params
@@ -121,6 +197,8 @@ export default async function PublicSubdomainPage({ params }: Props) {
   const contract = typeof brief?.contractAddress === 'string' ? brief.contractAddress.trim() : ''
   const ca = isMintAddress(contract) ? contract : null
   const pumpUrl = ca ? `https://pump.fun/coin/${ca}` : null
+  const imageId = isImageId(brief?.imageId) ? brief.imageId : null
+  const stats = ca ? await getCoinPageStats(ca) : null
   const subhead = str(landing?.hero?.subhead) || str(project.tagline) || str(project.description)
   const landingLore = Array.isArray(landing?.lore)
     ? landing.lore.filter((p): p is string => typeof p === 'string' && p.trim().length > 0)
@@ -159,49 +237,65 @@ export default async function PublicSubdomainPage({ params }: Props) {
         <h1 className="text-[clamp(64px,15vw,232px)] font-black uppercase leading-[0.85] tracking-[-0.055em] [overflow-wrap:anywhere]">
           {`$${ticker}`}
         </h1>
-        {subhead && (
-          <p className="mt-7 max-w-[640px] text-[clamp(22px,2.4vw,32px)] font-medium leading-[1.2] tracking-[-0.02em]">
-            {subhead}
-          </p>
-        )}
-        <div className="mt-12 flex flex-wrap items-stretch gap-3">
-          {ca ? (
-            <div className="flex min-h-[60px] min-w-0 max-w-[620px] flex-[1_1_420px] items-center justify-between gap-4 bg-[#1F4BFF] pl-5 text-white">
-              <div className="min-w-0">
-                <div className="text-xs text-[#EEF2FF]">Contract address</div>
-                <div className="truncate text-base font-bold">{ca}</div>
-              </div>
-              <CopyButton
-                text={ca}
-                className="min-h-[60px] flex-none bg-[#0A0A0A] px-[22px] text-[15px] font-bold text-white"
-              />
+        <div className="flex flex-wrap items-start justify-between gap-x-12 gap-y-10">
+          <div className="min-w-0 flex-[999_1_520px]">
+            {subhead && (
+              <p className="mt-7 max-w-[640px] text-[clamp(22px,2.4vw,32px)] font-medium leading-[1.2] tracking-[-0.02em]">
+                {subhead}
+              </p>
+            )}
+            <div className="mt-12 flex flex-wrap items-stretch gap-3">
+              {ca ? (
+                <div className="flex min-h-[60px] min-w-0 max-w-[620px] flex-[1_1_420px] items-center justify-between gap-4 bg-[#1F4BFF] pl-5 text-white">
+                  <div className="min-w-0">
+                    <div className="text-xs text-[#EEF2FF]">Contract address</div>
+                    <div className="truncate text-base font-bold">{ca}</div>
+                  </div>
+                  <CopyButton
+                    text={ca}
+                    className="min-h-[60px] flex-none bg-[#0A0A0A] px-[22px] text-[15px] font-bold text-white"
+                  />
+                </div>
+              ) : (
+                <p className="max-w-[620px] flex-[1_1_420px] bg-[#F2F2F2] p-5 text-base leading-normal">
+                  Not launched yet. Do not buy anything that claims to be {`$${ticker}`} until the contract
+                  address appears here.
+                </p>
+              )}
+              {pumpUrl && (
+                <a
+                  href={pumpUrl}
+                  className="inline-flex min-h-[60px] items-center bg-[#0A0A0A] px-7 text-base font-bold text-white no-underline hover:text-white"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Buy on pump.fun
+                </a>
+              )}
+              <a
+                href={shareHref}
+                className="inline-flex min-h-[60px] items-center border-[1.5px] border-[#0A0A0A] px-7 text-base font-bold no-underline"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Share on X
+              </a>
             </div>
-          ) : (
-            <p className="max-w-[620px] flex-[1_1_420px] bg-[#F2F2F2] p-5 text-base leading-normal">
-              Not launched yet. Do not buy anything that claims to be {`$${ticker}`} until the contract
-              address appears here.
-            </p>
+          </div>
+          {imageId && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={coinImagePath(imageId)}
+              alt={`$${ticker}`}
+              width={1024}
+              height={1024}
+              className="mt-7 aspect-square w-[clamp(220px,28vw,380px)] flex-none object-cover"
+            />
           )}
-          {pumpUrl && (
-            <a
-              href={pumpUrl}
-              className="inline-flex min-h-[60px] items-center bg-[#0A0A0A] px-7 text-base font-bold text-white no-underline hover:text-white"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Buy on pump.fun
-            </a>
-          )}
-          <a
-            href={shareHref}
-            className="inline-flex min-h-[60px] items-center border-[1.5px] border-[#0A0A0A] px-7 text-base font-bold no-underline"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Share on X
-          </a>
         </div>
       </section>
+
+      {stats && <MarketSection stats={stats} />}
 
       {lore.length > 0 && (
         <section className="flex flex-wrap gap-x-16 gap-y-6 border-t-[1.5px] border-[#0A0A0A] pb-20 pt-10">

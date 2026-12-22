@@ -6,6 +6,7 @@
  * for client-side pagination / external consumers.
  */
 
+import { isImageId } from './coin-image'
 import { isMintAddress } from './mint-address'
 import {
   countSubdomains,
@@ -23,6 +24,10 @@ export interface DiscoverCard {
   ticker: string | null
   /** True once the coin has a contract address (deployed). */
   live: boolean
+  /** The contract address when live, for the market numbers. */
+  mint: string | null
+  /** Coin picture id, when the creator drew one. */
+  imageId: string | null
   projectName: string
   tagline: string | null
   description: string
@@ -93,10 +98,14 @@ export async function getDiscoverPage(
     try {
       const { agent, project } = mirror
       const t = project.memecoinBrief?.ticker
+      const ca = project.memecoinBrief?.contractAddress
+      const img = project.memecoinBrief?.imageId
       rawItems.push({
         subdomain: slug,
         ticker: typeof t === 'string' && t ? t.toUpperCase() : null,
-        live: isMintAddress(project.memecoinBrief?.contractAddress),
+        live: isMintAddress(ca),
+        mint: isMintAddress(ca) ? ca : null,
+        imageId: isImageId(img) ? img : null,
         projectName: project.name,
         tagline: project.tagline ?? null,
         description: project.description,
