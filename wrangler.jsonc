@@ -22,8 +22,8 @@
   // it has proxied DNS records for the apex, www and the wildcard
   // (for example AAAA 100:: with the orange cloud on, for "@", "www" and "*").
   // The wildcard route serves every <slug>.solborn.xyz coin page.
-  // ,"routes": [
-  //   { "pattern": "solborn.xyz/*", "zone_name": "solborn.xyz" },
-  //   { "pattern": "*.solborn.xyz/*", "zone_name": "solborn.xyz" }
-  // ]
+  ,"routes": [
+    { "pattern": "solborn.xyz/*", "zone_name": "solborn.xyz" },
+    { "pattern": "*.solborn.xyz/*", "zone_name": "solborn.xyz" }
+  ]
 }
