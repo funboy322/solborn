@@ -66,11 +66,13 @@ Coin pages are served at `/p/<slug>` in development and at `<slug>.solborn.xyz` 
 SolBorn runs as a Cloudflare Worker through [OpenNext](https://opennext.js.org/cloudflare).
 
 ```bash
-npm run preview    # build the Worker and serve it locally on :8787
+npm run preview                 # build the Worker and serve it locally on :8787
 npx wrangler login
-npx wrangler secret put GROQ_API_KEY   # and the other server values in .env.example
-npm run deploy
+bash scripts/cf-secrets.sh      # server secrets from .env.local (+ treasury wallet)
+bash scripts/cf-deploy.sh       # build without .env.local, then deploy
 ```
+
+The Worker is about 3.2 MB gzipped, over the Free plan's 3 MB limit, so it needs Workers Paid.
 
 Before the first deploy: add `solborn.xyz` to Cloudflare, create proxied DNS records for `@`,
 `www` and `*`, and uncomment the `routes` block in `wrangler.jsonc`. Deploy without `.env.local`
