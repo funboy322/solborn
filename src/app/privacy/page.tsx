@@ -38,18 +38,23 @@ export default function PrivacyPage() {
           <Section title="Short version">
             <p className="m-0">
               Your drafts stay in your browser. What you publish (a coin page) is public, and so is
-              everything on Solana. We do not sell data, run ads or use tracking scripts.
+              everything on Solana. We do not sell data, and we add no analytics or advertising
+              scripts of our own.
             </p>
           </Section>
 
           <Section title="What stays in your browser">
             <ul className="m-0 list-disc space-y-2 pl-5">
               <li>
-                Your launch kits (the idea, name, ticker, lore, landing text and thread) until you
-                claim a page for one. They are kept in your browser&apos;s local storage. Clearing
-                site data for solborn.xyz deletes them.
+                Your launch kits (the idea, name, ticker, lore, landing text and thread), in your
+                browser&apos;s local storage. Nothing is published until you claim a page. Clearing
+                site data for solborn.xyz deletes the local copy, not a claimed page.
               </li>
-              <li>Which wallet you connected last, so it can reconnect.</li>
+              <li>Which wallet app you chose, so it can reconnect.</li>
+              <li>
+                If you sign in with Privy, Privy&apos;s own session and identifiers. Privy&apos;s
+                code loads on our pages even if you do not sign in.
+              </li>
             </ul>
           </Section>
 
@@ -57,28 +62,35 @@ export default function PrivacyPage() {
             <ul className="m-0 list-disc space-y-2 pl-5">
               <li>
                 <strong>Your idea and brief</strong> go to <Ext href="https://groq.com">Groq</Ext>{' '}
-                to write the kit. We do not keep a copy of the request.
+                to write or rewrite the kit. We do not keep a copy of the request.
               </li>
               <li>
                 <strong>Your IP address</strong> is used as a counter key to allow 10 generations
                 an hour. The counter is stored in{' '}
-                <Ext href="https://upstash.com">Upstash Redis</Ext> and deleted after an hour.
+                <Ext href="https://upstash.com">Upstash Redis</Ext> and deleted within an hour of your
+                last generation.
               </li>
               <li>
-                <strong>A claimed page</strong> (the kit&apos;s public text, its address and your
-                wallet address as owner) is stored in Upstash Redis so it can be shown at
-                yourticker.solborn.xyz and listed on Discover. Your wallet address is also stored
-                with the list of pages it owns, so you see your kits on another device.
+                <strong>A claimed page</strong> is stored in Upstash Redis so it can be shown at
+                yourticker.solborn.xyz and listed on Discover. Claiming publishes the whole kit,
+                including the launch thread and notes the page does not show, with your wallet
+                address as owner and whether that wallet held $SBORN when you last published.
+                Anyone who knows your wallet address can list your pages and read these, which is
+                also how you see your kits on another device.
+              </li>
+              <li>
+                <strong>When you start a deploy</strong> we keep the new coin&apos;s address and
+                your wallet address for 7 days, so the same page cannot be launched twice.
               </li>
               <li>
                 <strong>Your wallet address and signed transactions</strong> reach Solana mainnet
-                through <Ext href="https://www.helius.dev">Helius</Ext> RPC. We read your $SBORN
-                balance to apply the holder price.
+                through <Ext href="https://www.helius.dev">Helius</Ext> RPC, which also sees your IP
+                address. We read your $SBORN balance to apply the holder price.
               </li>
               <li>
-                <strong>Your email</strong>, if you sign in with email, goes to{' '}
-                <Ext href="https://www.privy.io/privacy-policy">Privy</Ext>, which creates a
-                Solana wallet for you.
+                <strong>Your sign-in account</strong>, if you sign in with email, Google, X or
+                Apple, goes to <Ext href="https://www.privy.io/privacy-policy">Privy</Ext>, which
+                creates a Solana wallet for you and may collect usage data.
               </li>
             </ul>
           </Section>
@@ -86,16 +98,17 @@ export default function PrivacyPage() {
           <Section title="Who else sees what">
             <ul className="m-0 list-disc space-y-2 pl-5">
               <li>
-                <strong>Cloudflare</strong> hosts the site and sees standard request data (IP
-                address, browser, time). We run no analytics.
+                <strong>Cloudflare</strong> hosts the site and keeps server logs, which can include
+                your IP address, browser, the address requested (including a wallet address) and
+                error messages.
               </li>
               <li>
-                <strong>Phantom</strong> or <strong>Privy</strong> see your address and the
-                transactions you sign, as with any Solana app.
+                <strong>Your wallet</strong> (Phantom, Solflare, Privy or another) sees your address
+                and the transactions you sign, as with any Solana app.
               </li>
               <li>
-                <strong>pump.fun</strong> shows your coin and reads its name, image and links from
-                solborn.xyz.
+                <strong>pump.fun</strong> shows your coin and reads its name, description, image and
+                links from solborn.xyz.
               </li>
               <li>
                 <strong>Groq, Upstash and Helius</strong> see the data described above for their
@@ -108,7 +121,7 @@ export default function PrivacyPage() {
             <ul className="m-0 list-disc space-y-2 pl-5">
               <li>Sell or rent your data.</li>
               <li>Run advertising trackers, pixels or fingerprinting scripts.</li>
-              <li>Hold your keys. Phantom and Privy keep them, not SolBorn.</li>
+              <li>Hold your keys. Your wallet or Privy keeps them, not SolBorn.</li>
             </ul>
           </Section>
 
@@ -125,10 +138,11 @@ export default function PrivacyPage() {
               <li>Delete drafts by clearing site data for solborn.xyz in your browser.</li>
               <li>Disconnect your wallet at any time.</li>
               <li>
-                Ask us to remove a claimed page from SolBorn by writing to us (below). This does not
-                affect the coin on Solana or pump.fun.
+                Ask us to remove a claimed page by writing to us (below). The coin stays on Solana.
+                If you have deployed it, pump.fun and wallets read its name, description and image
+                from that page, so removing it can blank them there.
               </li>
-              <li>For a Privy account, use Privy&apos;s own settings to delete it.</li>
+              <li>To delete your Privy sign-in account, write to us.</li>
             </ul>
           </Section>
 
