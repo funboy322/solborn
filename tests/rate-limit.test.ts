@@ -57,3 +57,10 @@ test('clientIp takes the first forwarded address', () => {
   assert.equal(clientIp(req), '9.9.9.9')
   assert.equal(clientIp(new Request('http://x')), 'unknown')
 })
+
+test('clientIp prefers the address Cloudflare reports', () => {
+  const req = new Request('http://x', {
+    headers: { 'cf-connecting-ip': '1.2.3.4', 'x-forwarded-for': '9.9.9.9, 10.0.0.1' },
+  })
+  assert.equal(clientIp(req), '1.2.3.4')
+})
