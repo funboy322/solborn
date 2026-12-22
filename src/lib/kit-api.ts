@@ -132,7 +132,8 @@ const MESSAGES: Record<string, string> = {
   'deploy-pending': 'Your last deploy may still land. Try again in a minute.',
   busy: 'Another update is running. Try again in a few seconds.',
   'lock-lost': 'That took too long. Try again.',
-  'address-not-shown': "The page doesn't show this coin's address yet. Wait a minute and press Republish.",
+  'address-not-shown':
+    "The page doesn't show this coin's address yet. Wait a minute and press Republish. If it still doesn't, check the coin on pump.fun and write to @solborn_xyz.",
   'sdk-failed': 'The pump.fun transaction could not be built. Nothing was charged. Try again.',
   'ticker-missing': 'The published page has no ticker. Press Republish first, then deploy.',
   'name-missing': 'The published page has no name. Press Republish first, then deploy.',

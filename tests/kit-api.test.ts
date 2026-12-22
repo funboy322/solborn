@@ -49,6 +49,6 @@ test('busy names the wait; lock-lost and address-not-shown have their own senten
   assert.equal(kitErrorMessage('lock-lost'), 'That took too long. Try again.')
   assert.equal(
     kitErrorMessage('address-not-shown'),
-    "The page doesn't show this coin's address yet. Wait a minute and press Republish.",
+    "The page doesn't show this coin's address yet. Wait a minute and press Republish. If it still doesn't, check the coin on pump.fun and write to @solborn_xyz.",
   )
 })

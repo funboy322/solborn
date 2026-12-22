@@ -242,12 +242,23 @@ const SET_IF_LOCKED_SCRIPT = `if redis.call("GET", KEYS[1]) ~= ARGV[1] then retu
 if ARGV[3] ~= "" then redis.call("SET", KEYS[2], ARGV[2], "EX", ARGV[3]) else redis.call("SET", KEYS[2], ARGV[2]) end
 return 1`
 
+/** KEYS and ARGV for SET_IF_LOCKED_SCRIPT, kept apart so a test can pin the layout. */
+export function setIfLockedArgs(
+  slug: string,
+  token: string,
+  key: string,
+  value: unknown,
+  ttlSeconds?: number,
+): { keys: string[]; args: string[] } {
+  return {
+    keys: [deployLockKey(slug), key],
+    args: [token, JSON.stringify(value), ttlSeconds ? String(ttlSeconds) : ''],
+  }
+}
+
 async function setIfLocked(slug: string, token: string, key: string, value: unknown, ttlSeconds?: number): Promise<boolean> {
-  const result = await getRedis().eval(
-    SET_IF_LOCKED_SCRIPT,
-    [deployLockKey(slug), key],
-    [token, JSON.stringify(value), ttlSeconds ? String(ttlSeconds) : ''],
-  )
+  const { keys, args } = setIfLockedArgs(slug, token, key, value, ttlSeconds)
+  const result = await getRedis().eval(SET_IF_LOCKED_SCRIPT, keys, args)
   return Number(result) === 1
 }
 

@@ -205,7 +205,12 @@ export function PublishPanel({ kit }: { kit: Kit }) {
         </p>
       )}
       {mismatch && (
-        <button type="button" className={outlineButton} onClick={adoptServerAddress}>
+        <button
+          type="button"
+          className={outlineButton}
+          onClick={adoptServerAddress}
+          disabled={busy !== null}
+        >
           Use the address on the page
         </button>
       )}
