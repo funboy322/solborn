@@ -104,7 +104,7 @@ export interface GeneratedProject {
   txHash?: string          // real devnet memo tx from /deploy
   /** If set, agent has shipped a live Solana Action. */
   blink?: BlinkSpec
-  /** Absolute Blink URL pointing to /api/blinks/[id]?... */
+  /** Absolute Blink URL from the old app (the Blinks route is gone). */
   blinkUrl?: string
   /**
    * Public-facing product link the creator added (waitlist, repo, app URL).
@@ -120,10 +120,9 @@ export interface GeneratedProject {
   /** Track which top-level fields the creator has overridden, for the "edited" badge. */
   customFields?: string[]
   /**
-   * AI-generated full landing page (hero, features, how-it-works, FAQ, CTA).
-   * Produced by /api/landing/generate after a 0.05 SOL mainnet payment
-   * (one-shot, pay-per-generation — no subscription state). The
-   * tx signature is embedded in landingContent.txSignature as proof.
+   * Full landing page text (hero, features, how-it-works, FAQ, CTA). The launch
+   * kit writes it for free; older pages may carry a txSignature from the old
+   * paid generator.
    */
   landingContent?: LandingContent
   /**

@@ -46,12 +46,7 @@ The CLI reads everything from `dapp-store/`. Before submitting, generate the mis
 
 ### Banner
 
-Banner is served by the production site. Fetch it once after the deploy that ships the `/api/og/banner` endpoint:
-
-```bash
-curl https://solborn.xyz/api/og/banner -o dapp-store/assets/banner.png
-file dapp-store/assets/banner.png   # confirm: PNG image data, 1200 x 600
-```
+`dapp-store/assets/banner.png` — already committed, 1200x600. The `/api/og/banner` route that produced it was removed with the old app; keep this file.
 
 ### Screenshots
 
