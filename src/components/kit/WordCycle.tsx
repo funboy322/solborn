@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react'
 const WORDS = [
   { label: 'Lore', caption: 'SolBorn turns your line into a name, a ticker and a story people can retell.' },
   { label: 'Landing', caption: 'Your coin gets its own page at ticker.solborn.xyz, plus a seven-post thread for X.' },
-  { label: 'Launch', caption: 'Deploy on pump.fun from the same screen, signed with Phantom or an email wallet.' },
+  { label: 'Launch', caption: 'Deploy on pump.fun from the same screen, signed with any Solana wallet or an email wallet.' },
 ]
 
 /** Three stacked words; the active one is black. Cycles until clicked; still under reduced motion. */

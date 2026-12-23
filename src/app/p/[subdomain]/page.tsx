@@ -84,7 +84,7 @@ const WHO_MADE_IT = {
 
 function defaultSteps(ticker: string) {
   return [
-    { title: 'Get a Solana wallet', body: 'Phantom works on desktop and mobile.' },
+    { title: 'Get a Solana wallet', body: 'Phantom, Solflare, Backpack or any other Solana wallet, on desktop or mobile.' },
     { title: 'Add some SOL', body: 'Buy it in the wallet or send it from an exchange.' },
     { title: 'Open it on pump.fun', body: 'Use the Buy button on this page so the address is right.' },
     { title: `Swap SOL for $${ticker}`, body: 'Check the amount in your wallet before you sign.' },
