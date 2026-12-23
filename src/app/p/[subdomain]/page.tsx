@@ -13,12 +13,20 @@
  */
 
 import type { Metadata } from 'next'
-import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { ArrowLeft, ExternalLink, Rocket, ShieldCheck, Share2, Sparkles } from 'lucide-react'
-import { RenderedLanding } from '@/components/agent/RenderedLanding'
-import { getProductMirror, isRedisConfigured } from '@/lib/redis'
-import { STAGE_CONFIG } from '@/lib/constants'
+import { KitShell } from '@/components/kit/KitShell'
+import { CopyButton } from '@/components/kit/CopyButton'
+import { isMintAddress } from '@/lib/mint-address'
+import { getProductMirror, isRedisConfigured, type ProductMirror } from '@/lib/redis'
+import { coinImagePath, isImageId } from '@/lib/coin-image'
+import { formatPct, formatSol } from '@/lib/coin-stats'
+import { getCoinPageStats, getLastActivityAt, type CoinPageStats } from '@/lib/pump/coin-stats-server'
+import { CoinPet } from '@/components/pet/CoinPet'
+import { ReportPicture } from '@/components/pet/ReportPicture'
+import { fedHearts, idleSince, moodLine, petMood, petStage, petVariant, stageLabel } from '@/lib/pet/state'
+import { petCounts } from '@/lib/pet/pet-store'
+import { betaNumber, BETA_PET_SLOTS } from '@/lib/pet/beta'
+import { HOUSE_WHO_MADE_IT, houseMirror, isHouseSlug } from '@/lib/house-coin'
 
 interface Props {
   params: Promise<{ subdomain: string }>
@@ -32,13 +40,14 @@ export const revalidate = 60
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { subdomain } = await params
-  if (!isRedisConfigured()) return { title: subdomain }
-  const mirror = await getProductMirror(subdomain).catch(() => null)
-  if (!mirror) return { title: `${subdomain} · SolBorn` }
-  const name = mirror.project.name
+  const house = houseMirror(subdomain)
+  if (!house && !isRedisConfigured()) return { title: subdomain }
+  const mirror = house ?? (await getProductMirror(subdomain).catch(() => null))
+  if (!mirror?.project) return { title: 'Coin not found', robots: { index: false } }
+  const name = mirror.project.name || subdomain
   const desc = mirror.project.tagline ?? mirror.project.description
   const ticker = mirror.project.memecoinBrief?.ticker
-  const titleWithTicker = ticker ? `$${ticker.toUpperCase()} · ${name}` : `${name} · SolBorn`
+  const titleWithTicker = typeof ticker === 'string' && ticker ? `$${ticker.toUpperCase()} · ${name}` : name
   const ogImage = `https://solborn.xyz/api/og/product/${subdomain}?v=${mirror.syncedAt}`
   return {
     title: titleWithTicker,
@@ -67,389 +76,308 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   }
 }
 
+const WHO_MADE_IT = {
+  question: 'Who made this coin?',
+  answer:
+    'An independent creator using SolBorn. SolBorn makes the page and the launch tools; it does not run or back the coin.',
+}
+
+function defaultSteps(ticker: string) {
+  return [
+    { title: 'Get a Solana wallet', body: 'Phantom works on desktop and mobile.' },
+    { title: 'Add some SOL', body: 'Buy it in the wallet or send it from an exchange.' },
+    { title: 'Open it on pump.fun', body: 'Use the Buy button on this page so the address is right.' },
+    { title: `Swap SOL for $${ticker}`, body: 'Check the amount in your wallet before you sign.' },
+  ]
+}
+
+/** Mirror data is unchecked client JSON: keep only non-empty strings. */
+function str(v: unknown): string | null {
+  return typeof v === 'string' && v.trim() ? v : null
+}
+
+function offline() {
+  return (
+    <KitShell>
+      <p className="py-24 text-lg">Coin pages are offline right now. Try again later.</p>
+    </KitShell>
+  )
+}
+
+const rowClass = 'flex flex-wrap items-baseline justify-between gap-x-8 gap-y-2 border-b border-[#DADADA] py-[22px]'
+const sectionLabel = 'text-sm font-medium text-[#555555]'
+const statClass = 'm-0 text-[clamp(26px,3.2vw,44px)] font-extrabold tracking-[-0.03em]'
+const statNote = 'm-0 flex-[0_1_380px] text-base leading-normal text-[#3A3A3A]'
+
+const shortAddress = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`
+
+/** "14:03:27" in UTC. */
+const readTime = (ms: number) => (Number.isFinite(ms) ? new Date(ms).toISOString().slice(11, 19) : 'an unknown time')
+
+/** Market numbers read from the bonding curve, in the page's own row layout. */
+function MarketSection({ stats }: { stats: CoinPageStats }) {
+  return (
+    <section className="border-t-[1.5px] border-[#0A0A0A] pb-20 pt-10">
+      <div className="mb-4 flex flex-wrap justify-between gap-x-8 gap-y-3">
+        <h2 className={sectionLabel}>(Market)</h2>
+        <p className="m-0 max-w-[360px] text-sm leading-snug">
+          Read from Solana at {readTime(stats.readAt)} UTC.
+        </p>
+      </div>
+      <ul className="flex flex-col">
+        {stats.graduated ? (
+          <li className={rowClass}>
+            <p className={statClass}>Graduated</p>
+            <p className={statNote}>
+              The bonding curve filled up and trading moved to the PumpSwap pool. Live price is on pump.fun.
+            </p>
+          </li>
+        ) : (
+          <>
+            {stats.marketCapSol !== null && (
+              <li className={rowClass}>
+                <p className={statClass}>{formatSol(stats.marketCapSol)}</p>
+                <p className={statNote}>Market cap at the current bonding curve price.</p>
+              </li>
+            )}
+            <li className={rowClass}>
+              <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-3">
+                <p className={statClass}>{formatPct(stats.progressPct)} sold</p>
+                <div
+                  className="h-2 w-full max-w-[420px] bg-[#EAEAEA]"
+                  role="progressbar"
+                  aria-label="Bonding curve sold"
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={Math.round(stats.progressPct)}
+                >
+                  <div className="h-full bg-[#1F4BFF]" style={{ width: `${Math.max(1, stats.progressPct)}%` }} />
+                </div>
+              </div>
+              <p className={statNote}>Of the tokens on the bonding curve. At 100% the coin graduates to PumpSwap.</p>
+            </li>
+          </>
+        )}
+        {stats.creatorPct !== null && (
+          <li className={rowClass}>
+            <p className={statClass}>{formatPct(stats.creatorPct)}</p>
+            <p className={statNote}>
+              Of the supply sits in the creator&apos;s wallet,{' '}
+              <a
+                href={`https://solscan.io/account/${stats.creator}`}
+                className="underline underline-offset-4"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {shortAddress(stats.creator)}
+              </a>
+              .
+            </p>
+          </li>
+        )}
+      </ul>
+    </section>
+  )
+}
+
 export default async function PublicSubdomainPage({ params }: Props) {
   const { subdomain } = await params
 
-  if (!isRedisConfigured()) {
-    return (
-      <main className="min-h-screen flex items-center justify-center px-6 text-center">
-        <div className="max-w-md">
-          <h1 className="text-2xl font-bold text-zinc-100">Subdomains are not configured yet</h1>
-          <p className="text-sm text-zinc-500 mt-3">
-            The operator has not connected an Upstash Redis instance. Try again later, or visit{' '}
-            <Link href="https://www.solborn.xyz/" className="text-violet-300 hover:underline">
-              solborn.xyz
-            </Link>
-            .
-          </p>
-        </div>
-      </main>
-    )
+  let mirror: ProductMirror | null = houseMirror(subdomain)
+  if (!mirror && !isRedisConfigured()) return offline()
+  try {
+    mirror ??= await getProductMirror(subdomain)
+  } catch (e) {
+    console.error('[coin page] mirror read failed', e instanceof Error ? e.message : e)
+    return offline()
   }
-
-  const mirror = await getProductMirror(subdomain)
   if (!mirror) return notFound()
 
-  const { agent, project } = mirror
-  const stageConfig = STAGE_CONFIG[agent.stage]
-  const accentColor = stageConfig?.color ?? '#8b5cf6'
-  const ticker = project.memecoinBrief?.ticker?.toUpperCase()
+  const { project } = mirror
+  if (!project) return notFound()
+  const brief = project.memecoinBrief
+  const landing = project.landingContent
+  const projectName = str(project.name) ?? subdomain
+  const ticker = (str(brief?.ticker) ?? projectName).toUpperCase()
+  // Never use the stored brief.pumpFunUrl: build the link from a validated address only.
+  const contract = typeof brief?.contractAddress === 'string' ? brief.contractAddress.trim() : ''
+  const ca = isMintAddress(contract) ? contract : null
+  const pumpUrl = ca ? `https://pump.fun/coin/${ca}` : null
+  const imageId = isImageId(brief?.imageId) ? brief.imageId : null
+  const [stats, lastActivityAt, counts, beta] = await Promise.all([
+    ca ? getCoinPageStats(ca) : Promise.resolve(null),
+    ca ? getLastActivityAt(ca) : Promise.resolve(null),
+    petCounts(subdomain),
+    ca && !isHouseSlug(subdomain) ? betaNumber(subdomain) : Promise.resolve(null),
+  ])
+  const idleMs = idleSince(lastActivityAt)
+  const stage = petStage(Boolean(ca), stats)
+  const subhead = str(landing?.hero?.subhead) || str(project.tagline) || str(project.description)
+  const landingLore = Array.isArray(landing?.lore)
+    ? landing.lore.filter((p): p is string => typeof p === 'string' && p.trim().length > 0)
+    : []
+  const lore = landingLore.length
+    ? landingLore
+    : [str(brief?.lore) || str(project.description)].filter((p): p is string => !!p)
+  const landingSteps = Array.isArray(landing?.howToBuy)
+    ? landing.howToBuy
+        .filter((s) => str(s?.title) && str(s?.body))
+        .map((s) => ({ title: s.title, body: s.body }))
+    : []
+  const steps = landingSteps.length ? landingSteps : defaultSteps(ticker)
+  const landingFaq = Array.isArray(landing?.faq)
+    ? landing.faq.filter((i) => str(i?.question) && str(i?.answer))
+    : []
+  const faq = [...landingFaq, isHouseSlug(subdomain) ? HOUSE_WHO_MADE_IT : WHO_MADE_IT]
+  const extraRisk = str(landing?.riskDisclosure)
+  const pageUrl = `https://${subdomain}.solborn.xyz`
+  const shareHref = `https://x.com/intent/tweet?text=${encodeURIComponent(
+    `$${ticker} — ${str(project.tagline) ?? projectName}`,
+  )}&url=${encodeURIComponent(pageUrl)}`
 
   return (
-    <main className="min-h-screen px-6 py-6">
-      <div className="max-w-6xl mx-auto">
-        <header className="flex items-center gap-3 mb-8 flex-wrap">
-          <Link
-            href="https://www.solborn.xyz/"
-            className="inline-flex items-center gap-2 text-xs text-zinc-500 hover:text-zinc-200 transition-colors"
-            rel="noopener"
-          >
-            <ArrowLeft size={14} />
-            solborn.xyz
-          </Link>
-          <div className="flex-1" />
-          <span className="text-[10px] uppercase tracking-wider text-zinc-600 font-medium">
-            published via solborn
-          </span>
-        </header>
+    <KitShell>
+      <header className="flex flex-wrap items-baseline justify-between gap-x-8 gap-y-3 pt-7 text-sm leading-snug">
+        <span className="font-bold">{subdomain}.solborn.xyz</span>
+        <span className="text-[#555555]">Solana · pump.fun</span>
+        <a href="https://solborn.xyz" className="text-[#555555] underline underline-offset-4">
+          Made with SolBorn
+        </a>
+      </header>
 
-        <div className="space-y-6">
-          {/* Hero — giant emoji + big ticker */}
-          <section
-            className="relative overflow-hidden rounded-3xl p-8 sm:p-14 border border-white/10"
-            style={{
-              background: `radial-gradient(ellipse 900px 500px at 100% 0%, ${accentColor}22 0%, transparent 60%), radial-gradient(ellipse 700px 400px at 0% 100%, ${accentColor}12 0%, transparent 60%), rgba(15,15,20,0.55)`,
-            }}
-          >
-            {/* Watermark ticker letters — background flair */}
-            {ticker && (
-              <div
-                className="pointer-events-none absolute -top-8 -right-6 sm:-right-10 select-none opacity-[0.045]"
-                aria-hidden
-                style={{
-                  fontSize: 'clamp(10rem, 22vw, 22rem)',
-                  fontWeight: 900,
-                  color: accentColor,
-                  lineHeight: 0.85,
-                  letterSpacing: '-0.06em',
-                }}
-              >
-                ${ticker}
-              </div>
-            )}
-
-            <div
-              className="absolute inset-x-0 top-0 h-px"
-              style={{
-                background: `linear-gradient(90deg, transparent, ${accentColor}66, transparent)`,
-              }}
-            />
-
-            <div className="relative grid gap-8 sm:gap-10 sm:grid-cols-[auto_1fr] items-center">
-              {/* Giant emoji tile */}
-              <div
-                className="w-32 h-32 sm:w-44 sm:h-44 rounded-3xl flex items-center justify-center text-[5rem] sm:text-[7rem] select-none mx-auto sm:mx-0"
-                style={{
-                  background: `${accentColor}12`,
-                  border: `1.5px solid ${accentColor}44`,
-                  boxShadow: `0 20px 50px ${accentColor}22`,
-                }}
-              >
-                {agent.emoji}
-              </div>
-
-              {/* Right column — pill / ticker / name / tagline / desc / actions */}
-              <div className="min-w-0">
-                <div
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full mb-5 border text-[11px] font-semibold"
-                  style={{
-                    background: `${accentColor}14`,
-                    borderColor: `${accentColor}38`,
-                    color: accentColor,
-                  }}
-                >
-                  <Sparkles size={11} />
-                  AI-built launch
-                </div>
-
-                {ticker && (
-                  <h1
-                    className="font-black leading-[0.9] tracking-[-0.04em] break-words mb-3"
-                    style={{
-                      color: accentColor,
-                      fontSize: 'clamp(2.5rem, 8vw, 5.5rem)',
-                    }}
-                  >
-                    ${ticker}
-                  </h1>
-                )}
-                <p className="text-xl sm:text-2xl font-semibold text-zinc-100 mb-3 leading-tight">
-                  {project.name}
-                </p>
-                {project.tagline && (
-                  <p className="text-base sm:text-lg text-zinc-300 leading-snug max-w-2xl mb-4">
-                    {project.tagline}
-                  </p>
-                )}
-                <p className="text-[13px] sm:text-sm text-zinc-500 leading-relaxed max-w-2xl">
-                  {project.description}
-                </p>
-
-                <div className="flex flex-wrap gap-2 mt-6">
-                  {project.productUrl ? (
-                    <a
-                      href={project.productUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold text-white transition-transform hover:scale-[1.02]"
-                      style={{
-                        background: `linear-gradient(135deg, ${accentColor}, ${accentColor}cc)`,
-                      }}
-                      title={
-                        project.productUrlVerified
-                          ? 'Verified by Google Safe Browsing'
-                          : 'Link not verified — open at your own risk'
-                      }
-                    >
-                      Visit product
-                      <ExternalLink size={14} />
-                      {project.productUrlVerified && (
-                        <ShieldCheck size={14} className="text-emerald-200" />
-                      )}
-                    </a>
-                  ) : null}
-                  <ShareOnXButton
-                    subdomain={subdomain}
-                    projectName={project.name}
-                    ticker={project.memecoinBrief?.ticker}
-                    tagline={project.tagline ?? null}
-                    accentColor={accentColor}
-                  />
-                  {project.txHash && (
-                    <a
-                      href={`https://explorer.solana.com/tx/${project.txHash}?cluster=devnet`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-2 text-sm font-semibold text-zinc-200 hover:bg-white/[0.06] transition-colors"
-                    >
-                      <ExternalLink size={14} />
-                      View launch proof
-                    </a>
-                  )}
-                </div>
-
-                {project.techStack.length > 0 && (
-                  <div className="flex flex-wrap gap-2 mt-5">
-                    {project.techStack.map((tech) => (
-                      <span
-                        key={tech}
-                        className="text-[11px] text-zinc-500 px-2.5 py-1 rounded-full border border-white/[0.08] bg-white/[0.02]"
-                      >
-                        {tech}
-                      </span>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
-          </section>
-
-          {/* AI Landing */}
-          {project.landingContent && (
-            <RenderedLanding landing={project.landingContent} accentColor={accentColor} />
-          )}
-
-          {/* Launch thread — styled like an actual X thread */}
-          {project.launchThread && project.launchThread.tweets.length > 0 && (
-            <section
-              className="rounded-3xl p-8 sm:p-10 border border-white/10 space-y-6"
-              style={{ background: 'rgba(15,15,20,0.55)' }}
-            >
-              <div className="flex items-center justify-between gap-3 flex-wrap">
-                <h2
-                  className="text-[11px] font-mono uppercase tracking-[0.25em]"
-                  style={{ color: accentColor }}
-                >
-                  Launch thread
-                </h2>
-                {project.launchThread.hashtags?.length > 0 && (
-                  <span className="text-[11px] text-zinc-500 font-mono">
-                    {project.launchThread.hashtags.map((h) => `#${h}`).join(' ')}
-                  </span>
-                )}
-              </div>
-
-              <div className="relative">
-                {/* Vertical connector line running through the tweet avatars */}
-                <div
-                  className="pointer-events-none absolute top-6 bottom-6 w-px"
-                  style={{
-                    left: 'calc(1.25rem + 0.5px)',
-                    background: `linear-gradient(180deg, ${accentColor}55, ${accentColor}15)`,
-                  }}
-                  aria-hidden
-                />
-
-                <ol className="space-y-3">
-                  {project.launchThread.tweets.map((tweet, idx) => (
-                    <li key={idx} className="relative flex gap-3">
-                      {/* Avatar with agent emoji */}
-                      <div
-                        className="relative z-10 w-10 h-10 rounded-full flex items-center justify-center text-xl flex-shrink-0 select-none"
-                        style={{
-                          background: `${accentColor}18`,
-                          border: `1.5px solid ${accentColor}55`,
-                        }}
-                      >
-                        {agent.emoji}
-                      </div>
-
-                      <div className="flex-1 min-w-0 rounded-2xl border border-white/[0.08] bg-white/[0.02] hover:bg-white/[0.04] transition-colors p-4">
-                        <div className="flex items-center gap-2 mb-1.5">
-                          <span className="text-sm font-bold text-zinc-100 truncate">
-                            {project.name}
-                          </span>
-                          <span className="text-xs text-zinc-500 truncate">
-                            @{subdomain}
-                          </span>
-                          <span className="text-zinc-700">·</span>
-                          <span className="text-xs text-zinc-500 font-mono tabular-nums">
-                            {idx + 1}/{project.launchThread!.tweets.length}
-                          </span>
-                          <div className="flex-1" />
-                          <a
-                            href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(tweet)}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-[11px] text-zinc-500 hover:text-zinc-200 transition-colors inline-flex items-center gap-1 flex-shrink-0"
-                            title="Post this tweet on X"
-                          >
-                            post
-                            <ExternalLink className="w-3 h-3" />
-                          </a>
-                        </div>
-                        <p className="text-[15px] text-zinc-100 leading-[1.55] whitespace-pre-wrap">
-                          {tweet}
-                        </p>
-                      </div>
-                    </li>
-                  ))}
-                </ol>
-              </div>
-
-              <p className="text-[11px] text-zinc-600 leading-relaxed">
-                Post tweet 1 on X first, then reply with the rest in order. This is a preview of what the thread will look like once posted.
+      <section className="pb-[clamp(56px,7vw,96px)] pt-[clamp(56px,8vw,112px)]">
+        <p className="mb-3 text-sm text-[#555555]">({projectName})</p>
+        <h1 className="text-[clamp(64px,15vw,232px)] font-black uppercase leading-[0.85] tracking-[-0.055em] [overflow-wrap:anywhere]">
+          {`$${ticker}`}
+        </h1>
+        <div className="flex flex-wrap items-start justify-between gap-x-12 gap-y-10">
+          <div className="min-w-0 flex-[999_1_520px]">
+            {subhead && (
+              <p className="mt-7 max-w-[640px] text-[clamp(22px,2.4vw,32px)] font-medium leading-[1.2] tracking-[-0.02em]">
+                {subhead}
               </p>
-            </section>
-          )}
-
-          {/* Brief */}
-          {project.brief && (
-            <section className="glass rounded-2xl p-6 border border-white/10 space-y-5">
-              <h2 className="text-xs uppercase tracking-wider text-zinc-500">Brief</h2>
-              <div className="grid sm:grid-cols-2 gap-5">
-                {project.brief.targetUser && (
-                  <BriefBlock label="Target user" body={project.brief.targetUser} />
-                )}
-                {project.brief.problem && (
-                  <BriefBlock label="Problem" body={project.brief.problem} />
-                )}
-                {project.brief.solution && (
-                  <BriefBlock label="Solution" body={project.brief.solution} />
-                )}
-                {project.brief.mvp && <BriefBlock label="MVP" body={project.brief.mvp} />}
-                {project.brief.solanaAngle && (
-                  <BriefBlock label="Solana angle" body={project.brief.solanaAngle} />
-                )}
-                {project.brief.pricing && (
-                  <BriefBlock label="Pricing" body={project.brief.pricing} />
-                )}
-              </div>
-              {project.brief.launchPlan && project.brief.launchPlan.length > 0 && (
-                <div>
-                  <h3 className="text-[11px] uppercase tracking-wider text-zinc-500 mb-2">
-                    Launch plan
-                  </h3>
-                  <ol className="space-y-2 text-sm text-zinc-300">
-                    {project.brief.launchPlan.map((step, i) => (
-                      <li key={i} className="flex gap-2">
-                        <span className="text-zinc-500 tabular-nums">{i + 1}.</span>
-                        <span>{step}</span>
-                      </li>
-                    ))}
-                  </ol>
+            )}
+            <div className="mt-12 flex flex-wrap items-stretch gap-3">
+              {ca ? (
+                <div className="flex min-h-[60px] min-w-0 max-w-[620px] flex-[1_1_420px] items-center justify-between gap-4 bg-[#1F4BFF] pl-5 text-white">
+                  <div className="min-w-0">
+                    <div className="text-xs text-[#EEF2FF]">Contract address</div>
+                    <div className="truncate text-base font-bold">{ca}</div>
+                  </div>
+                  <CopyButton
+                    text={ca}
+                    className="min-h-[60px] flex-none bg-[#0A0A0A] px-[22px] text-[15px] font-bold text-white"
+                  />
                 </div>
+              ) : (
+                <p className="max-w-[620px] flex-[1_1_420px] bg-[#F2F2F2] p-5 text-base leading-normal">
+                  Not launched yet. Do not buy anything that claims to be {`$${ticker}`} until the contract
+                  address appears here.
+                </p>
               )}
-            </section>
+              {pumpUrl && (
+                <a
+                  href={pumpUrl}
+                  className="inline-flex min-h-[60px] items-center bg-[#0A0A0A] px-7 text-base font-bold text-white no-underline hover:text-white"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Buy on pump.fun
+                </a>
+              )}
+              <a
+                href={shareHref}
+                className="inline-flex min-h-[60px] items-center border-[1.5px] border-[#0A0A0A] px-7 text-base font-bold no-underline"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Share on X
+              </a>
+            </div>
+          </div>
+          {imageId && (
+            <div className="mt-7 flex w-[clamp(220px,28vw,380px)] flex-none flex-col items-start">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={coinImagePath(imageId)}
+                alt={`$${ticker}`}
+                width={1024}
+                height={1024}
+                className="aspect-square w-full object-cover"
+              />
+              <ReportPicture imageId={imageId} slug={subdomain} />
+            </div>
           )}
-
-          {/* Footer */}
-          <footer className="text-center pt-2 pb-8">
-            <Link
-              href="https://www.solborn.xyz/"
-              className="inline-flex items-center gap-2 text-xs text-zinc-500 hover:text-zinc-200 transition-colors"
-              rel="noopener"
-            >
-              <Rocket size={12} />
-              Built with solborn.xyz · the AI memecoin launchpad on Solana
-            </Link>
-          </footer>
         </div>
-      </div>
-    </main>
-  )
-}
+      </section>
 
-function ShareOnXButton({
-  subdomain,
-  projectName,
-  ticker,
-  tagline,
-  accentColor,
-}: {
-  subdomain: string
-  projectName: string
-  ticker?: string
-  tagline: string | null
-  accentColor: string
-}) {
-  const url = `https://${subdomain}.solborn.xyz/`
-  const tickerTag = ticker ? `$${ticker.toUpperCase()}` : projectName
-  // Voice consistency with the site: lowercase, no em-dash, no three-of-a-kind.
-  // Twitter's intent URL preserves newlines when we encode \n.
-  const openingLine = tagline ? `${tickerTag}. ${tagline}` : `${tickerTag} is live.`
-  const lines: string[] = [
-    openingLine,
-    '',
-    url,
-    '',
-    'launched with @solborn_xyz',
-  ]
-  const intentUrl = `https://twitter.com/intent/tweet?text=${encodeURIComponent(lines.join('\n'))}`
+      {stats && <MarketSection stats={stats} />}
 
-  return (
-    <a
-      href={intentUrl}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold text-zinc-100 transition-transform hover:scale-[1.02]"
-      style={{
-        background: `${accentColor}22`,
-        border: `1px solid ${accentColor}55`,
-      }}
-      title="Share this launch on X"
-    >
-      <Share2 size={14} style={{ color: accentColor }} />
-      Share on X
-    </a>
-  )
-}
+      <section className="flex flex-wrap gap-x-16 gap-y-6 border-t-[1.5px] border-[#0A0A0A] pb-20 pt-10">
+        <h2 className={`flex-[1_1_200px] ${sectionLabel}`}>(Pet)</h2>
+        <div className="min-w-0 flex-[999_1_560px]">
+          <CoinPet
+            subdomain={subdomain}
+            ticker={ticker}
+            stage={stage}
+            mood={petMood(stage, idleMs)}
+            variant={petVariant(subdomain)}
+            fed={fedHearts(stage, idleMs)}
+            fans={counts.fans}
+            rank={counts.rank}
+            stageText={stageLabel(stage, stats)}
+            moodText={moodLine(stage, ticker, idleMs)}
+            beta={beta}
+            betaSlots={BETA_PET_SLOTS}
+          />
+        </div>
+      </section>
 
-function BriefBlock({ label, body }: { label: string; body: string }) {
-  return (
-    <div>
-      <h3 className="text-[11px] uppercase tracking-wider text-zinc-500 mb-1.5">{label}</h3>
-      <p className="text-sm text-zinc-300 leading-relaxed">{body}</p>
-    </div>
+      {lore.length > 0 && (
+        <section className="flex flex-wrap gap-x-16 gap-y-6 border-t-[1.5px] border-[#0A0A0A] pb-20 pt-10">
+          <h2 className={`flex-[1_1_200px] ${sectionLabel}`}>(Lore)</h2>
+          <div className="flex min-w-0 max-w-[820px] flex-[999_1_560px] flex-col gap-6 text-[clamp(20px,1.9vw,26px)] leading-[1.4] tracking-[-0.01em]">
+            {lore.map((p, i) => (
+              <p key={i} className="m-0">{p}</p>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <section className="border-t-[1.5px] border-[#0A0A0A] pb-20 pt-10">
+        <div className="mb-4 flex flex-wrap justify-between gap-x-8 gap-y-3">
+          <h2 className={sectionLabel}>(How to buy)</h2>
+          <p className="m-0 max-w-[360px] text-sm leading-snug">Always check the contract address above before you buy.</p>
+        </div>
+        <ol className="flex flex-col">
+          {steps.map((s, i) => (
+            <li key={`${i}-${s.title}`} className={rowClass}>
+              <h3 className="text-[clamp(26px,3.2vw,44px)] font-extrabold tracking-[-0.03em]">{s.title}</h3>
+              <p className="m-0 flex-[0_1_380px] text-base leading-normal text-[#3A3A3A]">{s.body}</p>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <section className="flex flex-wrap gap-x-16 gap-y-6 border-t-[1.5px] border-[#0A0A0A] pb-20 pt-10">
+        <h2 className={`flex-[1_1_200px] ${sectionLabel}`}>(FAQ)</h2>
+        <dl className="flex min-w-0 max-w-[820px] flex-[999_1_560px] flex-col gap-7">
+          {faq.map((item, i) => (
+            <div key={`${i}-${item.question}`}>
+              <dt className="text-xl font-bold tracking-[-0.01em]">{item.question}</dt>
+              <dd className="ml-0 mt-1.5 text-base leading-normal text-[#3A3A3A]">{item.answer}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+
+      <footer className="flex flex-wrap justify-between gap-x-8 gap-y-3 border-t-[1.5px] border-[#0A0A0A] pb-10 pt-6 text-[13px] leading-normal text-[#555555]">
+        <p className="m-0 max-w-[560px]">
+          Memecoin. Extremely high risk, most go to zero. Not financial advice. Only buy what you can afford to lose.
+          {extraRisk && <> {extraRisk}</>}
+        </p>
+        <a href="https://solborn.xyz" className="text-[#555555]">Launch your own coin with SolBorn</a>
+      </footer>
+    </KitShell>
   )
 }

@@ -1,38 +1,53 @@
 /**
  * /api/pump/prepare-create
  *
- * Server-side builder for the pump.fun createV2 instruction. Client sends:
- *   { subdomain, mintPubkey (base58), userPubkey (base58) }
+ * Builds the deploy transaction for a claimed subdomain:
+ *   { subdomain, userPubkey, devBuySol? }
+ *   → { txBase64, mintPubkey, name, symbol, uri, blockhash,
+ *       lastValidBlockHeight, devBuySol, estimatedTokens,
+ *       feeLamports, feeSol, holderDiscount }
  *
- * We look up the mirror to source name + ticker + metadata URI, ask the
- * @pump-fun/pump-sdk to produce a `createV2Instruction`, wrap it in an
- * unsigned Transaction (fee payer = user, recent blockhash set), and return
- * the serialized-then-base64 bytes plus the mint pubkey so the client can:
+ * The SolBorn fee is decided here (0.05 SOL, half for $SBORN holders) and
+ * added as the last instruction, so the client cannot change it and a failed
+ * deploy takes no fee. While BETA_FREE_LAUNCHES is on there is no fee
+ * instruction at all and no treasury is needed.
  *
- *   1. Deserialize the tx
- *   2. Partial-sign with the ephemeral mint keypair
- *   3. Hand it to the wallet for the final user signature
- *   4. Send + confirm
+ * The mint keypair is generated here, signs the transaction once and is
+ * dropped. Its signature covers the whole message, fee included, so that mint
+ * can only ever be created by this exact transaction, and only until its
+ * blockhash expires. The client adds the wallet signature and sends it.
  *
- * The mint keypair NEVER leaves the browser — the server only sees the
- * pubkey. That means we can't accidentally leak or reuse it. Mainnet-only.
+ * Only the slug's owner may call it, and one call per slug runs at a time
+ * (subdomain:deploy-lock:<slug>, shared with sync). A call that outlives the
+ * lock window returns no transaction. The mint, owner and lastValidBlockHeight
+ * are recorded under subdomain:pending-mint:<slug> for 7 days. On the next
+ * call: if that mint exists on-chain as a token mint the route records it on
+ * the mirror and answers 409 { error: 'already-deployed', mint, recorded };
+ * if it could still land it answers 409 { error: 'deploy-pending', retryInMs }.
+ * Either way no second launch is built.
  */
 import { NextRequest, NextResponse } from 'next/server'
+import { Keypair, LAMPORTS_PER_SOL, PublicKey } from '@solana/web3.js'
 import {
-  Connection,
-  PublicKey,
-  TransactionMessage,
-  VersionedTransaction,
-} from '@solana/web3.js'
-import { NATIVE_MINT } from '@solana/spl-token'
-import {
-  OnlinePumpSdk,
-  PumpSdk,
-  getBuyTokenAmountFromSolAmount,
-} from '@pump-fun/pump-sdk'
-// @coral-xyz/anchor re-exports BN with proper types, avoids @types/bn.js dep.
-import { BN } from '@coral-xyz/anchor'
-import { getProductMirror, isRedisConfigured } from '@/lib/redis'
+  acquireDeployLock,
+  DEPLOY_LOCK_TTL_SECONDS,
+  getPendingDeploy,
+  getProductMirror,
+  getSubdomainOwner,
+  isRedisConfigured,
+  releaseDeployLock,
+  setPendingDeployLocked,
+  setProductMirrorLocked,
+  validateSubdomain,
+  type ProductMirror,
+} from '@/lib/redis'
+import { buildLaunchTransaction } from '@/lib/pump/build-launch'
+import { accountOwner, serverConnection } from '@/lib/pump/server-rpc'
+import { decidePrepare, LOCK_RETRY_MS, type PrepareDecision } from '@/lib/pump/pending-deploy'
+import { pumpFunCoinUrl } from '@/lib/mint-address'
+import { BETA_FREE_LAUNCHES, chargedFeeLamports, getTreasury } from '@/lib/launch-fee'
+import { getSbornBalance } from '@/lib/sborn-balance'
+import { isSbornHolder } from '@/lib/sborn'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -40,23 +55,24 @@ export const maxDuration = 20
 
 interface Body {
   subdomain: string
-  mintPubkey: string
   userPubkey: string
   /** SOL amount for the initial dev-buy in the same tx. 0 = create-only. */
   devBuySol?: number
 }
 
-const LAMPORTS_PER_SOL = 1_000_000_000
-// Hard-cap the dev-buy at 5 SOL so a fat-fingered "500" cannot drain a wallet
-// silently. pump.fun's bonding curve absorbs a lot, but this is a UX guard.
+// Hard cap so a fat-fingered "500" cannot drain a wallet.
 const MAX_DEV_BUY_SOL = 5
 
-function bad(error: string, status = 400) {
-  return NextResponse.json({ error }, { status })
+function bad(error: string, status = 400, extra?: Record<string, unknown>) {
+  return NextResponse.json({ error, ...extra }, { status })
 }
+
+const errMsg = (e: unknown) => (e instanceof Error ? e.message : e)
 
 export async function POST(req: NextRequest) {
   if (!isRedisConfigured()) return bad('redis-not-configured', 503)
+  const treasury = getTreasury()
+  if (!treasury && !BETA_FREE_LAUNCHES) return bad('treasury-not-configured', 503)
 
   let body: Body
   try {
@@ -65,125 +81,203 @@ export async function POST(req: NextRequest) {
     return bad('invalid-json')
   }
 
-  const { subdomain, mintPubkey, userPubkey } = body
-  if (!subdomain || !mintPubkey || !userPubkey) return bad('missing-fields')
+  const { userPubkey } = body
+  const subdomain = typeof body.subdomain === 'string' ? body.subdomain.trim().toLowerCase() : ''
+  if (!subdomain || !userPubkey) return bad('missing-fields')
+  const validationError = validateSubdomain(subdomain)
+  if (validationError) return bad(validationError)
 
   const devBuySol = typeof body.devBuySol === 'number' && body.devBuySol > 0 ? body.devBuySol : 0
   if (devBuySol > MAX_DEV_BUY_SOL) return bad('dev-buy-too-large')
 
-  let mint: PublicKey
   let user: PublicKey
   try {
-    mint = new PublicKey(mintPubkey)
     user = new PublicKey(userPubkey)
   } catch {
     return bad('invalid-pubkey')
   }
 
-  const mirror = await getProductMirror(subdomain).catch(() => null)
-  if (!mirror) return bad('mirror-not-found', 404)
-  const { project } = mirror
+  // One prepare per slug at a time, so two concurrent calls cannot both pass
+  // the pending check and hand out two launches.
+  let lock: string | null
+  try {
+    lock = await acquireDeployLock(subdomain)
+  } catch (e) {
+    console.error('[pump] lock failed', errMsg(e))
+    return bad('redis-error', 502)
+  }
+  if (!lock) return bad('deploy-pending', 409, { retryInMs: LOCK_RETRY_MS })
+  const lockedAt = Date.now()
 
-  const ticker = project.memecoinBrief?.ticker?.toUpperCase()
+  try {
+    return await prepareLocked(subdomain, user, devBuySol, treasury, lock, lockedAt)
+  } finally {
+    await releaseDeployLock(subdomain, lock).catch((e) =>
+      console.warn('[pump] lock release failed', errMsg(e)),
+    )
+  }
+}
+
+async function prepareLocked(
+  subdomain: string,
+  user: PublicKey,
+  devBuySol: number,
+  treasury: PublicKey | null,
+  lock: string,
+  lockedAt: number,
+): Promise<NextResponse> {
+  let owner: string | null
+  let mirror: ProductMirror | null
+  try {
+    owner = await getSubdomainOwner(subdomain)
+    mirror = owner === user.toBase58() ? await getProductMirror(subdomain) : null
+  } catch (e) {
+    console.error('[pump] redis read failed', errMsg(e))
+    return bad('redis-error', 502)
+  }
+  if (owner && owner === user.toBase58() && !mirror?.project) return bad('mirror-not-found', 404)
+
+  const connection = serverConnection()
+
+  let decision: PrepareDecision
+  try {
+    decision = await decidePrepare(
+      { user: user.toBase58(), owner, storedMint: mirror?.project?.memecoinBrief?.contractAddress },
+      {
+        pending: () => getPendingDeploy(subdomain),
+        accountOwner: (address) => accountOwner(connection, address),
+        blockHeight: () => connection.getBlockHeight('confirmed'),
+      },
+    )
+  } catch (e) {
+    // Cannot tell whether the last deploy landed: do not risk a second one.
+    console.error('[pump] pending deploy check failed', errMsg(e))
+    return bad('rpc-error', 502)
+  }
+
+  switch (decision.kind) {
+    case 'not-owner':
+      return bad('not-owner', 403)
+    case 'already-deployed':
+      // The address is on the stored mirror, so the page already shows it.
+      return bad('already-deployed', 409, decision.mint ? { mint: decision.mint, recorded: true } : undefined)
+    case 'pending':
+      return bad('deploy-pending', 409, { retryInMs: decision.retryInMs })
+    case 'landed':
+      return bad('already-deployed', 409, {
+        mint: decision.mint,
+        recorded: await recordLandedMint(subdomain, decision.mint, lock),
+      })
+    case 'build':
+      break
+  }
+
+  const project = mirror!.project
+  const rawTicker = project.memecoinBrief?.ticker
+  const ticker = typeof rawTicker === 'string' ? rawTicker.toUpperCase() : ''
   if (!ticker) return bad('ticker-missing')
-  if (project.memecoinBrief?.contractAddress) return bad('already-deployed', 409)
+  if (typeof project.name !== 'string' || !project.name) return bad('name-missing')
 
   const name = project.name.slice(0, 32)
   const symbol = ticker.slice(0, 10)
   const uri = `https://solborn.xyz/api/pump/metadata/${subdomain}`
 
-  // PumpSdk builds most instructions offline. For create+dev-buy we need
-  // OnlinePumpSdk (fetches Global + FeeConfig from chain) so the token
-  // amount comes out correctly for the current bonding curve params.
-  const rpcUrl =
-    process.env.NEXT_PUBLIC_HELIUS_RPC_MAINNET ??
-    process.env.HELIUS_RPC_URL ??
-    'https://api.mainnet-beta.solana.com'
-  const connection = new Connection(rpcUrl, 'confirmed')
+  // getSbornBalance returns 0 on RPC errors, so a failed lookup charges the
+  // full fee rather than blocking the deploy. Free beta launches skip the lookup.
+  const holderDiscount = BETA_FREE_LAUNCHES ? false : isSbornHolder(await getSbornBalance(user.toBase58()))
+  const feeLamports = chargedFeeLamports(holderDiscount)
 
-  const instructions: import('@solana/web3.js').TransactionInstruction[] = []
-  let estimatedTokens: string | null = null
+  // Generated here and dropped after signing: nobody holds the mint key, so
+  // this mint can only come from the transaction below.
+  const mintKeypair = Keypair.generate()
+  const mint = mintKeypair.publicKey
 
+  let built
   try {
-    if (devBuySol > 0) {
-      const onlineSdk = new OnlinePumpSdk(connection)
-      const [global, feeConfig] = await Promise.all([
-        onlineSdk.fetchGlobal(),
-        onlineSdk.fetchFeeConfig(),
-      ])
-
-      const quoteAmount = new BN(Math.floor(devBuySol * LAMPORTS_PER_SOL))
-      // Fresh curve — mintSupply=null, bondingCurve=null. Returns the token
-      // amount the user will receive for `quoteAmount` SOL as the first buy.
-      const tokenAmount = getBuyTokenAmountFromSolAmount({
-        global,
-        feeConfig,
-        mintSupply: null,
-        bondingCurve: null,
-        amount: quoteAmount,
-        quoteMint: NATIVE_MINT,
-      })
-      estimatedTokens = tokenAmount.toString()
-
-      // V1 create+buy is materially smaller than V2 (fewer accounts, no
-      // fee-sharing/cashback plumbing) and fits in a single VersionedTransaction
-      // without needing an Address Lookup Table. V2 requires an ALT which the
-      // SDK doesn't expose a canonical one for.
-      const sdk = new PumpSdk()
-      const buyInstructions = await sdk.createAndBuyInstructions({
-        global,
-        mint,
-        name,
-        symbol,
-        uri,
-        creator: user,
-        user,
-        amount: tokenAmount,
-        solAmount: quoteAmount,
-      })
-      instructions.push(...buyInstructions)
-    } else {
-      const sdk = new PumpSdk()
-      const createOnly = await sdk.createV2Instruction({
-        mint,
-        name,
-        symbol,
-        uri,
-        creator: user,
-        user,
-        mayhemMode: false,
-      })
-      instructions.push(createOnly)
-    }
+    built = await buildLaunchTransaction({
+      connection,
+      mint,
+      user,
+      name,
+      symbol,
+      uri,
+      devBuySol,
+      fee: feeLamports > 0 && treasury ? { treasury, lamports: feeLamports } : null,
+    })
+    built.tx.sign([mintKeypair])
   } catch (e) {
-    console.error('[pump] SDK failed', e)
+    console.error('[pump] build failed', e)
     return bad('sdk-failed', 502)
   }
 
-  const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash('confirmed')
+  // Early exit: if this call ran so long that the lock may have expired,
+  // another prepare could be running too. Hand out nothing.
+  if (Date.now() - lockedAt > DEPLOY_LOCK_TTL_SECONDS * 1000 - 5_000) {
+    console.error('[pump] prepare ran past the lock window, dropping the transaction')
+    return bad('lock-lost', 502)
+  }
 
-  // VersionedTransaction (v0). Legacy Transaction packs less efficiently and
-  // create+dev-buy overflows the 1232-byte per-tx limit; v0's message format
-  // is a bit tighter and typically fits without needing an ALT here.
-  const message = new TransactionMessage({
-    payerKey: user,
-    recentBlockhash: blockhash,
-    instructions,
-  }).compileToV0Message()
-  const tx = new VersionedTransaction(message)
-  const serialized = tx.serialize()
-  const txBase64 = Buffer.from(serialized).toString('base64')
+  // Record the mint before the client can sign, so a landed deploy is
+  // recognised by the next prepare-create and by the post-deploy sync, and a
+  // deploy that may still land blocks a second one until its blockhash expires.
+  // The write only happens while the lock is still ours; if it was lost, the
+  // transaction is dropped (its mint key is gone, so it can never land).
+  let written: boolean
+  try {
+    written = await setPendingDeployLocked(subdomain, lock, {
+      mint: mint.toBase58(),
+      lastValidBlockHeight: built.lastValidBlockHeight,
+      owner: user.toBase58(),
+    })
+  } catch (e) {
+    console.error('[pump] recording pending mint failed', errMsg(e))
+    return bad('redis-error', 502)
+  }
+  if (!written) {
+    console.error('[pump] deploy lock lost before recording, dropping the transaction')
+    return bad('lock-lost', 502)
+  }
 
   return NextResponse.json({
-    txBase64,
+    txBase64: Buffer.from(built.tx.serialize()).toString('base64'),
     mintPubkey: mint.toBase58(),
     name,
     symbol,
     uri,
-    blockhash,
-    lastValidBlockHeight,
+    blockhash: built.blockhash,
+    lastValidBlockHeight: built.lastValidBlockHeight,
     devBuySol,
-    /** Raw token amount (with decimals baked in) the user will receive from the dev-buy; null if none. */
-    estimatedTokens,
+    estimatedTokens: built.estimatedTokens,
+    feeLamports,
+    feeSol: feeLamports / LAMPORTS_PER_SOL,
+    holderDiscount,
   })
+}
+
+/**
+ * Write a landed mint onto the mirror. Re-reads the mirror first so an edit
+ * synced since the decision is kept, and never replaces an address that is
+ * already there. Returns whether the mirror now shows this mint.
+ */
+async function recordLandedMint(subdomain: string, mint: string, lock: string): Promise<boolean> {
+  try {
+    const fresh = await getProductMirror(subdomain)
+    if (!fresh?.project) return false
+    const brief = fresh.project.memecoinBrief
+    if (brief?.contractAddress) return brief.contractAddress === mint
+    return await setProductMirrorLocked(subdomain, lock, {
+      ...fresh,
+      project: {
+        ...fresh.project,
+        memecoinBrief: {
+          ...(brief ?? { ticker: '', vibe: '', targetCommunity: '', lore: '', edge: '' }),
+          contractAddress: mint,
+          pumpFunUrl: pumpFunCoinUrl(mint) ?? undefined,
+        },
+      },
+    })
+  } catch (e) {
+    console.error('[pump] recording landed mint failed', errMsg(e))
+    return false
+  }
 }

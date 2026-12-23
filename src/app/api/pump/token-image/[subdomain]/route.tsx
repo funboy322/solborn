@@ -1,15 +1,15 @@
 /**
- * 500x500 PNG token image used by pump.fun to render the coin card. Rendered
- * from the mirror so every launched token gets a bespoke card: giant agent
- * emoji, ticker underneath, accent gradient background.
- *
- * pump.fun crawls this URL once and caches the image internally, so we cache
- * aggressively at the edge — a republish that changes emoji or ticker still
- * needs a new mint anyway, existing tokens are frozen at their moment.
+ * The picture pump.fun shows for the coin. The one the creator drew with
+ * Workers AI when there is one (JPEG), otherwise a 500x500 PNG: white card,
+ * the ticker in heavy black type, a blue bar. pump.fun fetches it at launch
+ * and keeps its own copy, and the drawn picture is frozen once the coin is
+ * live, so a cache of a day is safe.
  */
 import { ImageResponse } from 'next/og'
 import { getProductMirror, isRedisConfigured } from '@/lib/redis'
-import { STAGE_CONFIG } from '@/lib/constants'
+import { OG_FONT_FAMILY, ogFonts } from '@/lib/og-font'
+import { isImageId } from '@/lib/coin-image'
+import { imageBackend, loadCoinImage } from '@/lib/coin-image-store'
 
 export const runtime = 'nodejs'
 export const revalidate = 86400
@@ -18,40 +18,17 @@ interface RouteProps {
   params: Promise<{ subdomain: string }>
 }
 
-const FALLBACK = new ImageResponse(
-  (
-    <div
-      style={{
-        width: '100%',
-        height: '100%',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        background: '#0a0a0f',
-        color: '#71717a',
-        fontSize: 40,
-        fontFamily: 'sans-serif',
-      }}
-    >
-      solborn
-    </div>
-  ),
-  { width: 500, height: 500 },
-)
+const SIZE = { width: 500, height: 500 }
 
-export async function GET(_req: Request, { params }: RouteProps) {
-  const { subdomain } = await params
+function tickerSize(text: string): number {
+  if (text.length <= 4) return 150
+  if (text.length <= 6) return 110
+  if (text.length <= 8) return 84
+  return 68
+}
 
-  if (!isRedisConfigured()) return FALLBACK
-  const mirror = await getProductMirror(subdomain).catch(() => null)
-  if (!mirror) return FALLBACK
-
-  const { agent, project } = mirror
-  const accent = STAGE_CONFIG[agent.stage]?.color ?? '#8b5cf6'
-  const ticker = project.memecoinBrief?.ticker?.toUpperCase()
-  const hex = accent.replace('#', '')
-  const rgb = `${parseInt(hex.slice(0, 2), 16)}, ${parseInt(hex.slice(2, 4), 16)}, ${parseInt(hex.slice(4, 6), 16)}`
-
+async function card(label: string) {
+  const fonts = await ogFonts()
   return new ImageResponse(
     (
       <div
@@ -62,40 +39,47 @@ export async function GET(_req: Request, { params }: RouteProps) {
           flexDirection: 'column',
           alignItems: 'center',
           justifyContent: 'center',
-          padding: 40,
-          background: `radial-gradient(circle at 50% 30%, rgba(${rgb}, 0.35) 0%, transparent 65%), linear-gradient(160deg, #0a0a0f 0%, #14101f 60%, #0a0a0f 100%)`,
-          color: '#fafafa',
-          fontFamily: 'sans-serif',
+          background: '#ffffff',
+          color: '#0a0a0a',
+          fontFamily: OG_FONT_FAMILY,
         }}
       >
         <div
           style={{
             display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            fontSize: 260,
-            marginBottom: 24,
+            fontSize: tickerSize(label),
+            fontWeight: 900,
+            letterSpacing: -3,
             lineHeight: 1,
           }}
         >
-          {agent.emoji}
+          {label}
         </div>
-        {ticker && (
-          <div
-            style={{
-              display: 'flex',
-              fontSize: 72,
-              fontWeight: 900,
-              color: accent,
-              letterSpacing: -2,
-              lineHeight: 1,
-            }}
-          >
-            ${ticker}
-          </div>
-        )}
+        <div style={{ display: 'flex', width: 120, height: 14, marginTop: 36, background: '#1f4bff' }} />
       </div>
     ),
-    { width: 500, height: 500 },
+    { ...SIZE, fonts },
   )
+}
+
+export async function GET(_req: Request, { params }: RouteProps) {
+  const { subdomain } = await params
+  if (!isRedisConfigured()) return card('SOLBORN')
+  const mirror = await getProductMirror(subdomain).catch(() => null)
+  const imageId = mirror?.project?.memecoinBrief?.imageId
+  if (isImageId(imageId)) {
+    const backend = await imageBackend()
+    const bytes = backend ? await loadCoinImage(backend, imageId).catch(() => null) : null
+    if (bytes) {
+      return new Response(bytes, {
+        headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'public, max-age=86400' },
+      })
+    }
+    // The coin has a drawn picture we can't read right now. Never hand out the
+    // ticker card instead: pump.fun would keep that copy for good.
+    return new Response('Picture unavailable, try again', { status: 503, headers: { 'Cache-Control': 'no-store' } })
+  }
+  const raw = mirror?.project?.memecoinBrief?.ticker
+  const ticker = typeof raw === 'string' && raw.trim() ? raw.trim().toUpperCase().slice(0, 10) : null
+  return card(ticker ? `$${ticker}` : 'SOLBORN')
 }

@@ -14,7 +14,7 @@
  */
 
 import { Connection, PublicKey, clusterApiUrl } from '@solana/web3.js'
-import { SBORN_TOKEN_ADDRESS } from './staking'
+import { SBORN_TOKEN_ADDRESS } from './sborn'
 
 const SBORN_MINT = new PublicKey(SBORN_TOKEN_ADDRESS)
 

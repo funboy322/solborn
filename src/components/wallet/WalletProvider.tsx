@@ -6,8 +6,10 @@ import {
 } from '@solana/wallet-adapter-react'
 import { PhantomWalletAdapter } from '@solana/wallet-adapter-phantom'
 import { SolflareWalletAdapter } from '@solana/wallet-adapter-solflare'
+import { clusterApiUrl } from '@solana/web3.js'
 
-const DEVNET_ENDPOINT = process.env.NEXT_PUBLIC_HELIUS_RPC || 'https://api.devnet.solana.com'
+const MAINNET_ENDPOINT =
+  process.env.NEXT_PUBLIC_HELIUS_RPC_MAINNET || clusterApiUrl('mainnet-beta')
 
 export function WalletProvider({ children }: { children: React.ReactNode }) {
   const wallets = useMemo(
@@ -16,7 +18,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
   )
 
   return (
-    <ConnectionProvider endpoint={DEVNET_ENDPOINT}>
+    <ConnectionProvider endpoint={MAINNET_ENDPOINT}>
       <SolanaWalletProvider wallets={wallets} autoConnect>
         {children}
       </SolanaWalletProvider>

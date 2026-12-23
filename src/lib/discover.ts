@@ -6,6 +6,8 @@
  * for client-side pagination / external consumers.
  */
 
+import { isImageId } from './coin-image'
+import { isMintAddress } from './mint-address'
 import {
   countSubdomains,
   getProductMirrorsBatch,
@@ -18,6 +20,14 @@ export const MAX_PAGE_SIZE = 48
 
 export interface DiscoverCard {
   subdomain: string
+  /** Upper-case ticker without $, when the project has a memecoin brief. */
+  ticker: string | null
+  /** True once the coin has a contract address (deployed). */
+  live: boolean
+  /** The contract address when live, for the market numbers. */
+  mint: string | null
+  /** Coin picture id, when the creator drew one. */
+  imageId: string | null
   projectName: string
   tagline: string | null
   description: string
@@ -63,35 +73,54 @@ export async function getDiscoverPage(
   const safeLimit = Math.max(1, Math.min(MAX_PAGE_SIZE, Math.floor(limit)))
   const safeCursor = Math.max(0, Math.floor(cursor))
 
-  // Fetch one extra slug so we can compute nextCursor without a second count call.
-  const slugs = await listRecentSubdomains(safeLimit + 1, safeCursor)
-  const hasMore = slugs.length > safeLimit
-  const visibleSlugs = hasMore ? slugs.slice(0, safeLimit) : slugs
-
-  const total = await countSubdomains()
-
-  const mirrors = await getProductMirrorsBatch(visibleSlugs)
+  let total: number
+  let mirrors: Awaited<ReturnType<typeof getProductMirrorsBatch>>
+  let visibleSlugs: string[]
+  let hasMore: boolean
+  try {
+    // Fetch one extra slug so we can compute nextCursor without a second count call.
+    const slugs = await listRecentSubdomains(safeLimit + 1, safeCursor)
+    hasMore = slugs.length > safeLimit
+    visibleSlugs = hasMore ? slugs.slice(0, safeLimit) : slugs
+    total = await countSubdomains()
+    mirrors = await getProductMirrorsBatch(visibleSlugs)
+  } catch (e) {
+    console.error('[discover] redis read failed', e instanceof Error ? e.message : e)
+    return { items: [], featured: [], regular: [], nextCursor: null, total: 0, unavailable: true }
+  }
 
   const rawItems: DiscoverCard[] = []
   for (let i = 0; i < visibleSlugs.length; i++) {
     const slug = visibleSlugs[i]
     const mirror = mirrors[i]
     if (!mirror) continue
-    const { agent, project } = mirror
-    rawItems.push({
-      subdomain: slug,
-      projectName: project.name,
-      tagline: project.tagline ?? null,
-      description: project.description,
-      agentName: agent.name,
-      agentEmoji: agent.emoji,
-      agentStage: agent.stage,
-      productUrl: project.productUrl,
-      productUrlVerified: project.productUrlVerified,
-      hasLanding: Boolean(project.landingContent),
-      techStack: project.techStack.slice(0, 3),
-      ownerIsHolder: Boolean(mirror.ownerIsHolder),
-    })
+    // Mirrors are client JSON: one malformed entry must not break the page.
+    try {
+      const { agent, project } = mirror
+      const t = project.memecoinBrief?.ticker
+      const ca = project.memecoinBrief?.contractAddress
+      const img = project.memecoinBrief?.imageId
+      rawItems.push({
+        subdomain: slug,
+        ticker: typeof t === 'string' && t ? t.toUpperCase() : null,
+        live: isMintAddress(ca),
+        mint: isMintAddress(ca) ? ca : null,
+        imageId: isImageId(img) ? img : null,
+        projectName: project.name,
+        tagline: project.tagline ?? null,
+        description: project.description,
+        agentName: agent.name,
+        agentEmoji: agent.emoji,
+        agentStage: agent.stage,
+        productUrl: project.productUrl,
+        productUrlVerified: project.productUrlVerified,
+        hasLanding: Boolean(project.landingContent),
+        techStack: Array.isArray(project.techStack) ? project.techStack.slice(0, 3) : [],
+        ownerIsHolder: Boolean(mirror.ownerIsHolder),
+      })
+    } catch (e) {
+      console.warn('[discover] skipping malformed mirror', slug, e instanceof Error ? e.message : e)
+    }
   }
 
   // Holders bubble to the top while preserving the underlying recency order

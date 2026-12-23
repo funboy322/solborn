@@ -1,0 +1,34 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "solborn",
+  "main": "custom-worker.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "services": [
+    {
+      // Must match "name" above.
+      "binding": "WORKER_SELF_REFERENCE",
+      "service": "solborn"
+    }
+  ],
+  // Workers AI draws the coin pictures; the JPEGs live in this KV namespace.
+  "ai": { "binding": "AI", "remote": true },
+  "kv_namespaces": [{ "binding": "COIN_IMAGES", "id": "e2ffbc13a33d4e31a72cc21033b40597" }],
+  // Every five minutes: build the race round if needed, settle finished races.
+  "triggers": { "crons": ["*/5 * * * *"] },
+  "observability": { "enabled": true },
+  "upload_source_maps": true
+
+  // Turn these on once solborn.xyz is a zone on this Cloudflare account and
+  // it has proxied DNS records for the apex, www and the wildcard
+  // (for example AAAA 100:: with the orange cloud on, for "@", "www" and "*").
+  // The wildcard route serves every <slug>.solborn.xyz coin page.
+  ,"routes": [
+    { "pattern": "solborn.xyz/*", "zone_name": "solborn.xyz" },
+    { "pattern": "*.solborn.xyz/*", "zone_name": "solborn.xyz" }
+  ]
+}

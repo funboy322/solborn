@@ -23,8 +23,8 @@ export function PrivyProvider({ appId, children }: { appId: string; children: Re
       config={{
         loginMethods: ['email', 'google', 'twitter', 'apple', 'wallet'],
         appearance: {
-          theme: 'dark',
-          accentColor: '#8b5cf6',
+          theme: 'light',
+          accentColor: '#1F4BFF',
           logo: 'https://solborn.xyz/logo.png',
           walletChainType: 'solana-only',
         },

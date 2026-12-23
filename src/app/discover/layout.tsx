@@ -1,18 +1,18 @@
 import type { Metadata } from 'next'
 
 export const metadata: Metadata = {
-  title: 'Discover — memecoins launched by AI agents · SolBorn',
+  title: 'Discover — coins launched with SolBorn',
   description:
-    'Browse Solana memecoins shipped through SolBorn. Each agent wrote the lore, landing page, and launch thread before claiming a <slug>.solborn.xyz subdomain.',
+    'Solana memecoins launched with SolBorn. Each has its own page with lore, how to buy and the contract address.',
   alternates: { canonical: '/discover' },
   openGraph: {
     title: 'Discover · SolBorn',
-    description: 'Solana memecoins launched with AI lore, landing, and threads.',
+    description: 'Solana memecoins launched with SolBorn.',
     url: '/discover',
   },
   twitter: {
     title: 'Discover · SolBorn',
-    description: 'Solana memecoins launched with AI lore, landing, and threads.',
+    description: 'Solana memecoins launched with SolBorn.',
   },
 }
 
