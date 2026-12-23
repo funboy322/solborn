@@ -1,7 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "solborn",
-  "main": ".open-next/worker.js",
+  "main": "custom-worker.ts",
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "assets": {
@@ -18,6 +18,8 @@
   // Workers AI draws the coin pictures; the JPEGs live in this KV namespace.
   "ai": { "binding": "AI", "remote": true },
   "kv_namespaces": [{ "binding": "COIN_IMAGES", "id": "e2ffbc13a33d4e31a72cc21033b40597" }],
+  // Every five minutes: build the race round if needed, settle finished races.
+  "triggers": { "crons": ["*/5 * * * *"] },
   "observability": { "enabled": true },
   "upload_source_maps": true
 

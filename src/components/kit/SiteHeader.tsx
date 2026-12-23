@@ -13,6 +13,7 @@ export function SiteHeader() {
       <nav aria-label="Main" className="flex flex-wrap items-center gap-x-7 gap-y-2">
         <Link href="/#kit" className="no-underline hover:text-[#555555]">Launch</Link>
         <Link href="/discover" className="no-underline hover:text-[#555555]">Discover</Link>
+        <Link href="/race" className="no-underline hover:text-[#555555]">Race</Link>
         <Link href="/#fee" className="no-underline hover:text-[#555555]">Fee</Link>
         <ConnectWallet />
       </nav>

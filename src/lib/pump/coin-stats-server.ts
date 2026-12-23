@@ -103,6 +103,21 @@ async function readCurves(mints: string[]): Promise<Map<string, DecodedCurve>> {
   return out
 }
 
+/**
+ * Uncached market numbers, read now, 100 mints per RPC call. Throws on RPC
+ * errors; mints without a curve are left out. The race game uses this for
+ * the start and end of each pick.
+ */
+export async function readCoinStatsFresh(mints: string[]): Promise<Map<string, CoinStats>> {
+  const valid = [...new Set(mints.filter((m) => isMintAddress(m)))]
+  const out = new Map<string, CoinStats>()
+  for (let i = 0; i < valid.length; i += 100) {
+    const curves = await readCurves(valid.slice(i, i + 100))
+    for (const [mint, c] of curves) out.set(mint, c.stats)
+  }
+  return out
+}
+
 /** Market numbers for the Discover list, keyed by mint. */
 export async function getCoinStatsBatch(mints: string[]): Promise<Record<string, CoinStats>> {
   const valid = [...new Set(mints.filter((m) => isMintAddress(m)))].slice(0, 100)
