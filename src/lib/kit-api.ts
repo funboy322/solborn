@@ -51,6 +51,14 @@ export const regenerateLanding = (brief: KitBrief) =>
 export const drawCoinPicture = (brief: KitBrief, idea: string) =>
   postJson<{ imageId: string }>('/api/kit/image', { brief, idea })
 
+/** The creator's own picture, already a square JPEG (see CoinPicture). */
+export const uploadCoinPicture = (jpeg: Blob) =>
+  request<{ imageId: string }>('/api/kit/image/upload', {
+    method: 'POST',
+    headers: { 'Content-Type': 'image/jpeg' },
+    body: jpeg,
+  })
+
 export const regenerateThread = (brief: KitBrief) =>
   postJson<{ thread: LaunchTweetThread }>('/api/kit/generate', { block: 'thread', brief })
 
@@ -146,6 +154,9 @@ const MESSAGES: Record<string, string> = {
   'image-unavailable': 'Drawing is switched off on the server right now.',
   'image-failed': 'The picture did not come out. Try again.',
   'image-refused': 'This picture would break the content rules. Change the name or the story and try again.',
+  'upload-refused': 'This picture breaks the content rules (nudity, gore or hate symbols). Pick another one.',
+  'image-too-large': 'That picture is too big. Try a smaller file.',
+  'image-not-jpeg': 'Couldn’t read that file as a picture. Try a PNG or JPG.',
   'image-daily-cap': 'SolBorn has drawn its pictures for today. Try again tomorrow.',
   'address-mismatch':
     'The page was saved, but the server has a different contract address than this kit. Check the coin on pump.fun before doing anything else.',

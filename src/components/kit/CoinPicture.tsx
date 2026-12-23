@@ -1,12 +1,45 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { drawCoinPicture, kitErrorMessage } from '@/lib/kit-api'
+import { drawCoinPicture, kitErrorMessage, uploadCoinPicture } from '@/lib/kit-api'
 import { useKitStore } from '@/lib/kit-store'
-import { IMAGE_LIMIT_PER_HOUR, coinImagePath } from '@/lib/coin-image'
+import { IMAGE_LIMIT_PER_HOUR, UPLOAD_MAX_BYTES, UPLOAD_SIDE, coinImagePath } from '@/lib/coin-image'
 import type { Kit } from '@/lib/kit'
 import { Section } from './Section'
 import { accentButton, outlineButton } from './styles'
+
+/** Files above this are refused before they are decoded. */
+const MAX_FILE_BYTES = 15 * 1024 * 1024
+
+/**
+ * The file cropped to its centre square and re-encoded as JPEG, at most
+ * UPLOAD_SIDE px. Re-encoding drops EXIF data such as where a photo was taken.
+ * Null when the browser can't read it as a picture.
+ */
+async function squareJpeg(file: File): Promise<Blob | null> {
+  let bitmap: ImageBitmap
+  try {
+    bitmap = await createImageBitmap(file)
+  } catch {
+    return null
+  }
+  const side = Math.min(bitmap.width, bitmap.height)
+  const out = Math.min(side, UPLOAD_SIDE)
+  const canvas = document.createElement('canvas')
+  canvas.width = out
+  canvas.height = out
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return null
+  ctx.fillStyle = '#FFFFFF'
+  ctx.fillRect(0, 0, out, out)
+  ctx.drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, out, out)
+  bitmap.close()
+  for (const quality of [0.9, 0.8, 0.65]) {
+    const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, 'image/jpeg', quality))
+    if (blob && blob.size <= UPLOAD_MAX_BYTES) return blob
+  }
+  return null
+}
 
 /** sessionStorage flag: the first picture for this kit was already requested. */
 const autoKey = (id: string) => `solborn-drawn-${id}`
@@ -15,12 +48,44 @@ export function CoinPicture({ kit }: { kit: Kit }) {
   const editKit = useKitStore((s) => s.editKit)
   const live = Boolean(kit.contractAddress)
   const [busy, setBusy] = useState(false)
+  const [busyText, setBusyText] = useState('Drawing')
+  const fileInput = useRef<HTMLInputElement>(null)
   const [error, setError] = useState<string | null>(null)
   // Pictures drawn in this visit, newest first, so a creator can go back to one.
   const [drawn, setDrawn] = useState<string[]>(kit.imageId ? [kit.imageId] : [])
   const started = useRef(false)
 
+  function choose(imageId: string) {
+    setDrawn((d) => [imageId, ...d.filter((id) => id !== imageId)].slice(0, 6))
+    editKit(kit.id, { imageId })
+  }
+
+  async function upload(file: File) {
+    setError(null)
+    if (!file.type.startsWith('image/')) return setError('That file isn’t a picture. Try a PNG or JPG.')
+    if (file.size > MAX_FILE_BYTES) return setError('That picture is too big. Try one under 15 MB.')
+    setBusyText('Checking')
+    setBusy(true)
+    const jpeg = await squareJpeg(file)
+    if (!jpeg) {
+      setBusy(false)
+      return setError('Couldn’t read that file as a picture. Try a PNG or JPG.')
+    }
+    const res = await uploadCoinPicture(jpeg)
+    setBusy(false)
+    if (!res.ok) {
+      setError(
+        res.error === 'rate-limited'
+          ? `That’s a lot of uploads for one hour. Try again in ${Math.max(1, Math.ceil((res.retryInMs ?? 0) / 60_000))} min.`
+          : kitErrorMessage(res.error, res.retryInMs),
+      )
+      return
+    }
+    choose(res.value.imageId)
+  }
+
   async function draw() {
+    setBusyText('Drawing')
     setBusy(true)
     setError(null)
     const res = await drawCoinPicture(kit.brief, kit.idea)
@@ -33,8 +98,7 @@ export function CoinPicture({ kit }: { kit: Kit }) {
       )
       return
     }
-    setDrawn((d) => [res.value.imageId, ...d.filter((id) => id !== res.value.imageId)].slice(0, 6))
-    editKit(kit.id, { imageId: res.value.imageId })
+    choose(res.value.imageId)
   }
 
   // A new kit gets its first picture without a click, once per browser tab.
@@ -60,19 +124,35 @@ export function CoinPicture({ kit }: { kit: Kit }) {
       note={
         live
           ? 'Locked: this is the picture your coin launched with.'
-          : 'pump.fun shows this picture next to your coin. Draw until one feels right.'
+          : 'pump.fun shows this picture next to your coin. Draw until one feels right, or upload your own.'
       }
       error={error}
       action={
         live ? undefined : (
-          <button
-            type="button"
-            className={current ? outlineButton : accentButton}
-            disabled={busy}
-            onClick={() => void draw()}
-          >
-            {busy ? 'Drawing…' : current ? 'Draw another' : 'Draw it'}
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              className={current ? outlineButton : accentButton}
+              disabled={busy}
+              onClick={() => void draw()}
+            >
+              {busy && busyText === 'Drawing' ? 'Drawing…' : current ? 'Draw another' : 'Draw it'}
+            </button>
+            <button type="button" className={outlineButton} disabled={busy} onClick={() => fileInput.current?.click()}>
+              {busy && busyText === 'Checking' ? 'Checking…' : 'Upload your own'}
+            </button>
+            <input
+              ref={fileInput}
+              type="file"
+              accept="image/png,image/jpeg,image/webp,image/gif"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0]
+                e.target.value = ''
+                if (file) void upload(file)
+              }}
+            />
+          </div>
         )
       }
     >
@@ -95,13 +175,13 @@ export function CoinPicture({ kit }: { kit: Kit }) {
           )}
           {busy && (
             <span className="absolute bottom-0 left-0 bg-[#0A0A0A] px-3 py-1.5 text-sm font-bold text-white">
-              Drawing ${kit.brief.ticker}…
+              {busyText === 'Checking' ? 'Checking your picture…' : `Drawing $${kit.brief.ticker}…`}
             </span>
           )}
         </div>
         {drawn.length > 1 && !live && (
           <div className="flex flex-col gap-2">
-            <p className="m-0 text-sm text-[#555555]">Earlier drawings</p>
+            <p className="m-0 text-sm text-[#555555]">Earlier pictures</p>
             <ul className="flex flex-wrap gap-2">
               {drawn.map((id) => (
                 <li key={id}>

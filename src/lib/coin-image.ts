@@ -7,6 +7,12 @@
 /** Pictures one visitor may draw per hour. */
 export const IMAGE_LIMIT_PER_HOUR = 6
 
+/** Largest upload the server keeps, after the browser re-encodes it. */
+export const UPLOAD_MAX_BYTES = 2 * 1024 * 1024
+
+/** Side of the square JPEG the browser makes from an uploaded file. */
+export const UPLOAD_SIDE = 1024
+
 /** 24 lower-case hex characters, made by newImageId. */
 const IMAGE_ID_RE = /^[a-f0-9]{24}$/
 

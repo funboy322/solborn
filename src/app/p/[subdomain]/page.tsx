@@ -22,6 +22,7 @@ import { coinImagePath, isImageId } from '@/lib/coin-image'
 import { formatPct, formatSol } from '@/lib/coin-stats'
 import { getCoinPageStats, getLastActivityAt, type CoinPageStats } from '@/lib/pump/coin-stats-server'
 import { CoinPet } from '@/components/pet/CoinPet'
+import { ReportPicture } from '@/components/pet/ReportPicture'
 import { fedHearts, idleSince, moodLine, petMood, petStage, petVariant, stageLabel } from '@/lib/pet/state'
 import { petCounts } from '@/lib/pet/pet-store'
 import { betaNumber, BETA_PET_SLOTS } from '@/lib/pet/beta'
@@ -295,14 +296,17 @@ export default async function PublicSubdomainPage({ params }: Props) {
             </div>
           </div>
           {imageId && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={coinImagePath(imageId)}
-              alt={`$${ticker}`}
-              width={1024}
-              height={1024}
-              className="mt-7 aspect-square w-[clamp(220px,28vw,380px)] flex-none object-cover"
-            />
+            <div className="mt-7 flex w-[clamp(220px,28vw,380px)] flex-none flex-col items-start">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={coinImagePath(imageId)}
+                alt={`$${ticker}`}
+                width={1024}
+                height={1024}
+                className="aspect-square w-full object-cover"
+              />
+              <ReportPicture imageId={imageId} slug={subdomain} />
+            </div>
           )}
         </div>
       </section>
