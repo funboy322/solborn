@@ -1,14 +1,14 @@
 <div align="center">
 
-<img src="public/logo.png" alt="SolBorn" width="96" height="96" />
+<img src="marketing/x/header.png" alt="SolBorn: memecoins that hatch" width="760" />
 
-# SolBorn
+**Memecoin launch kit on Solana, where every coin hatches a pixel pet.**
+Describe your meme in one line. Get a name, ticker, lore, a picture, a coin page and a launch
+thread, then deploy the coin on pump.fun from the same screen.
 
-**Memecoin launch kit on Solana.**
-Describe your meme in one line. Get a name, ticker, lore, a landing page and a launch thread,
-then deploy the coin on pump.fun from the same screen.
+[solborn.xyz](https://solborn.xyz) · [Discover](https://solborn.xyz/discover) · [Race](https://solborn.xyz/race) · [$SBORN](https://sborn.solborn.xyz) · [X](https://x.com/solborn_xyz)
 
-[solborn.xyz](https://solborn.xyz) · [Discover](https://solborn.xyz/discover) · [X](https://x.com/solborn_xyz)
+**Open beta: launches are free.**
 
 </div>
 
@@ -17,36 +17,61 @@ then deploy the coin on pump.fun from the same screen.
 1. **Write one line** on the home page. Generating is free and needs no wallet.
 2. **Edit the kit.** Name, ticker, tagline, lore, landing text, FAQ and a 7-post thread. Every
    field is editable and each block can be regenerated on its own. Drafts stay in your browser.
-3. **Claim an address.** Connect Phantom (or sign in with email through Privy) and claim
+3. **Pick a picture.** Workers AI draws one for the coin, or you upload your own. Uploads are
+   cropped to a square in the browser and checked by a vision model before they are kept.
+4. **Claim an address.** Connect Phantom (or sign in with email through Privy) and claim
    `yourticker.solborn.xyz`. Your wallet signs a message; the page goes live, marked
    "Not launched yet".
-4. **Deploy.** One mainnet transaction creates the coin on pump.fun, with an optional dev-buy,
-   and pays the SolBorn fee as a separate instruction. Your wallet shows everything before you
-   sign. If the transaction fails, nothing is charged.
-5. **Share.** The page shows the contract address and a Buy button; copy the thread to X.
+5. **Deploy.** One mainnet transaction creates the coin on pump.fun, with an optional dev-buy.
+   Your wallet shows everything before you sign.
+6. **Share.** The page shows the contract address, a Buy button and live numbers; copy the
+   thread to X.
+
+## The pet
+
+Every coin page has a pixel pet drawn from the coin's own numbers, read from Solana:
+
+- an **egg** before launch; it **hatches** when trading starts;
+- it **grows** with the bonding curve (25%, 50%, 75%) and gets a **crown** on PumpSwap;
+- it is **happy** right after a trade, **hungry** when trading goes quiet and **asleep** after a
+  day with none; one trade wakes it up.
+
+Anyone can pet it, no wallet needed. **Most loved today** on Discover ranks coins by how many
+different people petted them today: one person counts once per coin per day, stored as a salted
+hash, never as an IP. During beta the first 50 coins launched get a **blue pet** that stays blue.
+
+## The race
+
+[Who goes further?](https://solborn.xyz/race) Two coins trading on pump.fun right now; call the
+one that sells more of its curve in 24 hours. Points only, no money, no wallet. Each player gets
+their own pet that hatches with the first call and grows with races won. A cron job on the
+Worker builds new rounds and settles finished races every five minutes.
 
 ## Pricing
 
-- **0.05 SOL per deploy.** Generating and editing are free.
-- **$SBORN holders pay half** (0.025 SOL) when the wallet holds at least 1,000,000 $SBORN.
-  No lock; the balance is read at deploy time.
-- pump.fun's own create cost (about 0.02 SOL) and any dev-buy are on top.
+- **Free during beta.** You pay only pump.fun's own create cost (about 0.02 SOL) and any dev-buy.
+- **After beta: 0.05 SOL per deploy**, and **$SBORN holders pay half** when the wallet holds at
+  least 1,000,000 $SBORN (no lock; the balance is read at deploy time).
 
-The server decides the fee and builds the transaction, so the browser cannot change it.
+One flag switches between the two: `BETA_FREE_LAUNCHES` in `src/lib/launch-fee.ts`. The server
+decides the fee and builds the transaction, so the browser cannot change it.
 
-$SBORN: [`3VNSmRLTvS54LWnynJNqEege21nzdjy1rEsPhsNxpump`](https://pump.fun/coin/3VNSmRLTvS54LWnynJNqEege21nzdjy1rEsPhsNxpump)
+$SBORN, the house coin, has its own page at [sborn.solborn.xyz](https://sborn.solborn.xyz):
+[`3VNSmRLTvS54LWnynJNqEege21nzdjy1rEsPhsNxpump`](https://pump.fun/coin/3VNSmRLTvS54LWnynJNqEege21nzdjy1rEsPhsNxpump)
 
 ## Safety built in
 
 - **The server creates the mint.** It generates the coin's mint key and signs the transaction with
-  it, then throws the key away. The coin can only be created by that one transaction, which
-  includes the fee.
+  it, then throws the key away. The coin can only be created by that one transaction.
 - **One launch per page.** A per-page lock and a pending-deploy record stop a second launch while the
   first one can still land. A landed coin is recorded from the chain, not from the browser.
 - **Wallet signatures for changes.** Claiming and updating a page need a signature from the owning
   wallet.
-- **Honest pages.** The contract address on a coin page is validated. The Buy link is built from
-  it, and the risk notice cannot be replaced by the page owner.
+- **Honest pages.** Market cap, curve progress and the creator's share are read from Solana, never
+  typed in. The contract address is validated, the Buy link is built from it, and the risk notice
+  cannot be replaced by the page owner.
+- **Checked content.** Race coin names and picture prompts go through Llama Guard; uploaded pictures go
+  through a vision model, and every coin page has a Report link.
 
 Memecoins are extremely high risk and most go to zero. Nothing here is financial advice.
 
@@ -60,6 +85,7 @@ npm test
 ```
 
 Coin pages are served at `/p/<slug>` in development and at `<slug>.solborn.xyz` in production.
+Coin pictures need the Workers AI and KV bindings, so try them with `npm run preview`.
 
 ## Deploy (Cloudflare Workers)
 
@@ -72,26 +98,36 @@ bash scripts/cf-secrets.sh      # server secrets from .env.local (+ treasury wal
 bash scripts/cf-deploy.sh       # build without .env.local, then deploy
 ```
 
-The Worker is about 3.2 MB gzipped, over the Free plan's 3 MB limit, so it needs Workers Paid.
+`wrangler.jsonc` declares the bindings: Workers AI (`AI`), a KV namespace for coin pictures
+(`COIN_IMAGES`) and a cron trigger every five minutes for the race. `custom-worker.ts` wraps the
+OpenNext handler and adds the scheduled handler.
 
+The Worker is about 3.2 MB gzipped, over the Free plan's 3 MB limit, so it needs Workers Paid.
 Before the first deploy: add `solborn.xyz` to Cloudflare, create proxied DNS records for `@`,
-`www` and `*`, and uncomment the `routes` block in `wrangler.jsonc`. Deploy without `.env.local`
-in the folder (see `.env.example`).
+`www` and `*`, and enable the `routes` block in `wrangler.jsonc`. Deploy without `.env.local` in
+the folder (see `.env.example`).
 
 ## Stack
 
-Next.js 16 (App Router) · React 19 · Tailwind CSS 4 · Groq through the AI SDK · Upstash Redis ·
-Solana web3.js · pump.fun SDK · Phantom and Privy wallets · Cloudflare Workers (OpenNext).
+Next.js 16 (App Router) · React 19 · Tailwind CSS 4 · Groq through the AI SDK · Workers AI
+(Flux, Llama Guard, Llama 4 Scout) · Cloudflare KV · Upstash Redis · Solana web3.js · pump.fun
+SDK · Helius · Phantom and Privy wallets · Cloudflare Workers (OpenNext).
 
 ## Repo layout
 
 ```
-src/app/                 pages: home, /kit/[id], /p/[subdomain], /discover, /privacy
-src/app/api/kit          kit generation (rate-limited)
+src/app/                 pages: home, /kit/[id], /p/[subdomain], /discover, /race, /privacy
+src/app/api/kit          kit generation, coin pictures (drawn and uploaded)
 src/app/api/subdomain    claim and sync a coin page (wallet-signed)
 src/app/api/pump         build the deploy transaction, coin metadata and image
+src/app/api/race         race rounds, calls and the cron tick
+src/app/api/pet          petting a coin's pet
 src/components/kit       launch kit UI, deploy dialog
-src/lib/                 kit model, Redis, fee, $SBORN, signing, pump helpers
+src/components/pet       pixel pet screen and controls
+src/components/race      the race game
+src/lib/pet              sprite, moods, growth, pet counters
+src/lib/                 kit model, Redis, fee, $SBORN, race, signing, pump helpers
+scripts/                 deploy, icons, X images
 tests/                   node:test suites (npm test)
 ```
 
