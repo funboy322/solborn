@@ -25,6 +25,7 @@ import { CoinPet } from '@/components/pet/CoinPet'
 import { fedHearts, idleSince, moodLine, petMood, petStage, petVariant, stageLabel } from '@/lib/pet/state'
 import { patsToday } from '@/lib/pet/pet-store'
 import { betaNumber, BETA_PET_SLOTS } from '@/lib/pet/beta'
+import { HOUSE_WHO_MADE_IT, houseMirror, isHouseSlug } from '@/lib/house-coin'
 
 interface Props {
   params: Promise<{ subdomain: string }>
@@ -38,8 +39,9 @@ export const revalidate = 60
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { subdomain } = await params
-  if (!isRedisConfigured()) return { title: subdomain }
-  const mirror = await getProductMirror(subdomain).catch(() => null)
+  const house = houseMirror(subdomain)
+  if (!house && !isRedisConfigured()) return { title: subdomain }
+  const mirror = house ?? (await getProductMirror(subdomain).catch(() => null))
   if (!mirror?.project) return { title: 'Coin not found', robots: { index: false } }
   const name = mirror.project.name || subdomain
   const desc = mirror.project.tagline ?? mirror.project.description
@@ -180,11 +182,10 @@ function MarketSection({ stats }: { stats: CoinPageStats }) {
 export default async function PublicSubdomainPage({ params }: Props) {
   const { subdomain } = await params
 
-  if (!isRedisConfigured()) return offline()
-
-  let mirror: ProductMirror | null
+  let mirror: ProductMirror | null = houseMirror(subdomain)
+  if (!mirror && !isRedisConfigured()) return offline()
   try {
-    mirror = await getProductMirror(subdomain)
+    mirror ??= await getProductMirror(subdomain)
   } catch (e) {
     console.error('[coin page] mirror read failed', e instanceof Error ? e.message : e)
     return offline()
@@ -206,7 +207,7 @@ export default async function PublicSubdomainPage({ params }: Props) {
     ca ? getCoinPageStats(ca) : Promise.resolve(null),
     ca ? getLastActivityAt(ca) : Promise.resolve(null),
     patsToday(subdomain),
-    ca ? betaNumber(subdomain) : Promise.resolve(null),
+    ca && !isHouseSlug(subdomain) ? betaNumber(subdomain) : Promise.resolve(null),
   ])
   const idleMs = idleSince(lastActivityAt)
   const stage = petStage(Boolean(ca), stats)
@@ -226,7 +227,7 @@ export default async function PublicSubdomainPage({ params }: Props) {
   const landingFaq = Array.isArray(landing?.faq)
     ? landing.faq.filter((i) => str(i?.question) && str(i?.answer))
     : []
-  const faq = [...landingFaq, WHO_MADE_IT]
+  const faq = [...landingFaq, isHouseSlug(subdomain) ? HOUSE_WHO_MADE_IT : WHO_MADE_IT]
   const extraRisk = str(landing?.riskDisclosure)
   const pageUrl = `https://${subdomain}.solborn.xyz`
   const shareHref = `https://x.com/intent/tweet?text=${encodeURIComponent(

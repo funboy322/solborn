@@ -8,6 +8,7 @@ import { MyKits } from '@/components/kit/MyKits'
 import { BETA_FREE_LAUNCHES, LAUNCH_FEE_SOL, launchFeeSol } from '@/lib/launch-fee'
 import { BETA_PET_SLOTS } from '@/lib/pet/beta'
 import { SBORN_HOLDER_MIN_TOKENS } from '@/lib/sborn'
+import { outlineButton } from '@/components/kit/styles'
 
 const WHAT_YOU_GET = [
   {
@@ -85,6 +86,29 @@ export default function HomePage() {
           dev-buy come on top. No subscription.
         </p>
         )}
+      </section>
+
+      <section
+        id="sborn"
+        className="flex flex-wrap items-end justify-between gap-x-16 gap-y-8 border-t-[1.5px] border-[#0A0A0A] pb-[88px] pt-10"
+      >
+        <div className="min-w-0 flex-[1_1_520px]">
+          <h2 className="mb-5 text-sm font-medium text-[#555555]">(Our coin)</h2>
+          <p className="m-0 text-[clamp(44px,7vw,104px)] font-black leading-[0.95] tracking-[-0.045em]">
+            $SBORN
+            <br />
+            <span className="text-[#8C8C8C]">has a pet too.</span>
+          </p>
+        </div>
+        <div className="flex flex-[0_1_380px] flex-col items-start gap-5">
+          <p className="m-0 text-base leading-normal text-[#3A3A3A]">
+            SolBorn&apos;s own coin gets the same page every launch gets: live numbers from its curve, lore,
+            and a pet that grows with it. It&apos;s also the easiest way to see what you&apos;re about to make.
+          </p>
+          <a href="https://sborn.solborn.xyz" className={outlineButton}>
+            Open sborn.solborn.xyz
+          </a>
+        </div>
       </section>
 
       <SiteFooter />

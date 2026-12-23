@@ -6,6 +6,7 @@
  */
 import { ImageResponse } from 'next/og'
 import { getProductMirror, isRedisConfigured } from '@/lib/redis'
+import { houseMirror } from '@/lib/house-coin'
 import { isMintAddress } from '@/lib/mint-address'
 import { OG_FONT_FAMILY, ogFonts } from '@/lib/og-font'
 import { isImageId } from '@/lib/coin-image'
@@ -73,8 +74,9 @@ function fallback() {
 
 export async function GET(_req: Request, { params }: RouteProps) {
   const { subdomain } = await params
-  if (!isRedisConfigured()) return fallback()
-  const mirror = await getProductMirror(subdomain).catch(() => null)
+  const house = houseMirror(subdomain)
+  if (!house && !isRedisConfigured()) return fallback()
+  const mirror = house ?? (await getProductMirror(subdomain).catch(() => null))
   const project = mirror?.project
   if (!project) return fallback()
 

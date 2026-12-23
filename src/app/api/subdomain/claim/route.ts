@@ -14,6 +14,7 @@
  * owner wallet is public on-chain, so a bare address proves nothing.
  */
 
+import { isHouseSlug } from '@/lib/house-coin'
 import { NextRequest, NextResponse } from 'next/server'
 import {
   addWalletSlug,
@@ -63,7 +64,7 @@ export async function POST(req: NextRequest) {
   const mirror = body.mirror
   if (!slug || !ownerWallet || !mirror) return bad('missing-fields')
 
-  const validationError = validateSubdomain(slug)
+  const validationError = isHouseSlug(slug) ? 'reserved' : validateSubdomain(slug)
   if (validationError) return bad(validationError)
 
   if (!isPlausibleWallet(ownerWallet)) return bad('invalid-wallet')
