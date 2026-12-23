@@ -13,7 +13,6 @@ export interface CoinPetProps {
   mood: PetMood
   variant: number
   fed: number
-  pats: number
   stageText: string
   moodText: string
   /** Beta number when this is one of the first launched coins, else null. */
@@ -32,7 +31,6 @@ export function CoinPet({
   mood,
   variant,
   fed,
-  pats: initialPats,
   fans: initialFans,
   rank: initialRank,
   stageText,
@@ -40,7 +38,6 @@ export function CoinPet({
   beta = null,
   betaSlots = 50,
 }: CoinPetProps) {
-  const [pats, setPats] = useState(initialPats)
   const [fans, setFans] = useState({ fans: initialFans, rank: initialRank })
   const [cheer, setCheer] = useState(false)
   const [jump, setJump] = useState(false)
@@ -64,20 +61,15 @@ export function CoinPet({
       later(() => setJump(true), 440)
       later(() => setJump(false), 660)
     }
-    setPats((n) => n + 1)
     try {
       const res = await fetch(`/api/pet/${subdomain}`, { method: 'POST' })
       const body = await res.json().catch(() => ({}))
-      if (res.ok && typeof body.pats === 'number') {
-        setPats(body.pats)
-        if (typeof body.fans === 'number') setFans({ fans: body.fans, rank: typeof body.rank === 'number' ? body.rank : null })
-      }
-      else {
-        setPats((n) => Math.max(0, n - 1))
+      if (res.ok && typeof body.fans === 'number') {
+        setFans({ fans: body.fans, rank: typeof body.rank === 'number' ? body.rank : null })
+      } else {
         setNote(body?.error === 'rate-limited' ? 'That’s plenty of pats for now. Come back later.' : 'Couldn’t count that one. Try again.')
       }
     } catch {
-      setPats((n) => Math.max(0, n - 1))
       setNote('Couldn’t count that one. Try again.')
     }
   }
@@ -106,7 +98,7 @@ export function CoinPet({
         <p className="mt-1 text-lg text-[#3A3A3A]">{moodText}</p>
         <dl className="mt-6 flex flex-wrap gap-x-8 gap-y-3">
           <Hearts label="Fed" n={fed} />
-          <Hearts label="Joy" n={joyHearts(pats)} />
+          <Hearts label="Joy" n={joyHearts(fans.fans)} />
         </dl>
         <div className="mt-7 flex gap-3">
           <button type="button" className={outlineButton} onClick={() => act('pet')}>

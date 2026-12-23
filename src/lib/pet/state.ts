@@ -59,12 +59,12 @@ export function fedHearts(stage: PetStage, idleMs: number | null): number {
   return 0
 }
 
-/** 0-4 hearts for today's pats. */
-export function joyHearts(pats: number): number {
-  if (pats >= 200) return 4
-  if (pats >= 50) return 3
-  if (pats >= 10) return 2
-  if (pats >= 1) return 1
+/** 0-4 hearts for how many different people petted it today. One person can't fill them alone. */
+export function joyHearts(fans: number): number {
+  if (fans >= 50) return 4
+  if (fans >= 20) return 3
+  if (fans >= 5) return 2
+  if (fans >= 1) return 1
   return 0
 }
 
@@ -86,10 +86,6 @@ export function moodLine(stage: PetStage, ticker: string, idleMs: number | null)
   return `No trades for ${ago}. Fast asleep.`
 }
 
-export function patsLine(pats: number): string {
-  if (pats <= 0) return 'Nobody has petted it today.'
-  return `Petted ${pats.toLocaleString('en-US')} ${pats === 1 ? 'time' : 'times'} today.`
-}
 
 /** Under the Pet button: how many people petted it today and its place on the board. */
 export function fansLine(fans: number, rank: number | null): string {

@@ -319,7 +319,6 @@ export default async function PublicSubdomainPage({ params }: Props) {
             mood={petMood(stage, idleMs)}
             variant={petVariant(subdomain)}
             fed={fedHearts(stage, idleMs)}
-            pats={counts.pats}
             fans={counts.fans}
             rank={counts.rank}
             stageText={stageLabel(stage, stats)}

@@ -6,7 +6,6 @@ import {
   idleText,
   joyHearts,
   moodLine,
-  patsLine,
   petMood,
   petStage,
   petVariant,
@@ -42,14 +41,12 @@ test('mood and Fed hearts follow the last trade', () => {
 })
 
 test('Joy hearts and lines', () => {
-  assert.deepEqual([0, 1, 10, 50, 200].map(joyHearts), [0, 1, 2, 3, 4])
+  assert.deepEqual([0, 1, 4, 5, 19, 20, 50].map(joyHearts), [0, 1, 1, 2, 2, 3, 4])
   assert.equal(idleText(30_000), '1 min')
   assert.equal(idleText(3 * HOUR), '3 h')
   assert.equal(idleText(72 * HOUR), '3 days')
   assert.equal(moodLine(2, 'CAPY', 4 * MIN), 'Last trade 4 min ago. It’s in a good mood.')
   assert.equal(moodLine(0, 'CAPY', null), 'Hatches when $CAPY goes live on pump.fun.')
-  assert.equal(patsLine(0), 'Nobody has petted it today.')
-  assert.equal(patsLine(1212), 'Petted 1,212 times today.')
 })
 
 test('every coin gets a stable creature', () => {
