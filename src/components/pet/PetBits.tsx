@@ -7,10 +7,22 @@ const INK = { k: '#0A0A0A', b: '#1F4BFF', w: '#FFFFFF' } as const
 
 const HEART = ['.##.##.', '#######', '#######', '.#####.', '..###..', '...#...']
 
-export function PetSprite({ stage, mood, variant, frame }: { stage: PetStage; mood: PetMood; variant: number; frame: 0 | 1 }) {
+export function PetSprite({
+  stage,
+  mood,
+  variant,
+  frame,
+  beta = false,
+}: {
+  stage: PetStage
+  mood: PetMood
+  variant: number
+  frame: 0 | 1
+  beta?: boolean
+}) {
   return (
     <svg viewBox={`0 0 ${GRID} ${GRID}`} shapeRendering="crispEdges" className="block h-full w-full" aria-hidden>
-      {petPixels({ stage, mood, variant, frame }).map((p) => (
+      {petPixels({ stage, mood, variant, frame, beta }).map((p) => (
         <rect key={`${p.x},${p.y}`} x={p.x} y={p.y} width={1} height={1} fill={INK[p.ink]} />
       ))}
     </svg>
@@ -53,6 +65,7 @@ export function PetScreen({
   label,
   jump = false,
   cheer = false,
+  beta = false,
   className = 'w-[clamp(200px,24vw,264px)]',
 }: {
   stage: PetStage
@@ -61,6 +74,7 @@ export function PetScreen({
   label: string
   jump?: boolean
   cheer?: boolean
+  beta?: boolean
   className?: string
 }) {
   const [frame, setFrame] = useState<0 | 1>(0)
@@ -78,11 +92,11 @@ export function PetScreen({
         role="img"
         aria-label={label}
       >
-        <PetSprite stage={stage} mood={mood} variant={variant} frame={frame} />
+        <PetSprite stage={stage} mood={mood} variant={variant} frame={frame} beta={beta} />
       </div>
       {cheer && (
         <div className="pointer-events-none absolute left-1/2 top-[6%] -translate-x-1/2 animate-[petHeart_1.2s_steps(4)_forwards]">
-          <Heart full color="#1F4BFF" size={4} />
+          <Heart full color={beta ? '#0A0A0A' : '#1F4BFF'} size={4} />
         </div>
       )}
     </div>

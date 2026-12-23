@@ -96,3 +96,18 @@ test('player pet gets hungry between wins and never dies', () => {
   assert.equal(playerPet('0123456789abcdef', { won: 0 }, t0).moodText, 'Hatches with your first call.')
   assert.equal(playerPet('0123456789abcdef', { won: 51, firstAt: t0 }, t0).stageText, 'Champion · 51 races won')
 })
+
+test('a beta pet swaps black and blue, and only the first 50 coins get one', async () => {
+  const { petPixels } = await import('@/lib/pet/sprite')
+  const { betaNumberFromRank } = await import('@/lib/pet/beta')
+  const look = { stage: 3, mood: 'happy', variant: 2, frame: 0 } as const
+  const plain = petPixels(look)
+  const beta = petPixels({ ...look, beta: true })
+  assert.equal(beta.length, plain.length)
+  const swap = { k: 'b', b: 'k', w: 'w' } as const
+  plain.forEach((p, i) => assert.equal(beta[i].ink, swap[p.ink]))
+  assert.equal(betaNumberFromRank(0), 1)
+  assert.equal(betaNumberFromRank(49), 50)
+  assert.equal(betaNumberFromRank(50), null)
+  assert.equal(betaNumberFromRank(null), null)
+})

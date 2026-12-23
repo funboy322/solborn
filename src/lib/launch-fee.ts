@@ -13,6 +13,13 @@ import {
 } from '@solana/web3.js'
 
 export const LAUNCH_FEE_SOL = 0.05
+
+/**
+ * While true, SolBorn takes no fee: the deploy transaction carries no transfer
+ * to the treasury and the site says launches are free during beta. Flip to
+ * false to charge LAUNCH_FEE_SOL again.
+ */
+export const BETA_FREE_LAUNCHES = true
 /** Share of the fee that $SBORN holders do not pay. */
 export const HOLDER_DISCOUNT = 0.5
 
@@ -23,6 +30,15 @@ export function launchFeeLamports(isHolder: boolean): number {
 
 export function launchFeeSol(isHolder: boolean): number {
   return launchFeeLamports(isHolder) / LAMPORTS_PER_SOL
+}
+
+/** What a launch costs right now: nothing during beta, otherwise the fee above. */
+export function chargedFeeLamports(isHolder: boolean): number {
+  return BETA_FREE_LAUNCHES ? 0 : launchFeeLamports(isHolder)
+}
+
+export function chargedFeeSol(isHolder: boolean): number {
+  return chargedFeeLamports(isHolder) / LAMPORTS_PER_SOL
 }
 
 /** Server only: reads SOLBORN_TREASURY_ADDRESS. Null when unset or invalid. */

@@ -1,13 +1,13 @@
 /** Default 1200x630 share card for solborn.xyz. */
 import { ImageResponse } from 'next/og'
-import { LAUNCH_FEE_SOL } from '@/lib/launch-fee'
+import { BETA_FREE_LAUNCHES, LAUNCH_FEE_SOL } from '@/lib/launch-fee'
 import { OG_FONT_FAMILY, ogFonts } from '@/lib/og-font'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-static'
 
 export async function GET() {
-  const tagline = `Name, ticker, lore, landing page, thread · ${LAUNCH_FEE_SOL} SOL per launch`
+  const tagline = `Name, ticker, lore, landing page, thread · ${BETA_FREE_LAUNCHES ? 'free during beta' : `${LAUNCH_FEE_SOL} SOL per launch`}`
   const fonts = await ogFonts()
   return new ImageResponse(
     (

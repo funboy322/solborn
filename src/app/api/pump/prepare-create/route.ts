@@ -9,7 +9,8 @@
  *
  * The SolBorn fee is decided here (0.05 SOL, half for $SBORN holders) and
  * added as the last instruction, so the client cannot change it and a failed
- * deploy takes no fee.
+ * deploy takes no fee. While BETA_FREE_LAUNCHES is on there is no fee
+ * instruction at all and no treasury is needed.
  *
  * The mint keypair is generated here, signs the transaction once and is
  * dropped. Its signature covers the whole message, fee included, so that mint
@@ -26,7 +27,7 @@
  * Either way no second launch is built.
  */
 import { NextRequest, NextResponse } from 'next/server'
-import { Keypair, PublicKey } from '@solana/web3.js'
+import { Keypair, LAMPORTS_PER_SOL, PublicKey } from '@solana/web3.js'
 import {
   acquireDeployLock,
   DEPLOY_LOCK_TTL_SECONDS,
@@ -44,7 +45,7 @@ import { buildLaunchTransaction } from '@/lib/pump/build-launch'
 import { accountOwner, serverConnection } from '@/lib/pump/server-rpc'
 import { decidePrepare, LOCK_RETRY_MS, type PrepareDecision } from '@/lib/pump/pending-deploy'
 import { pumpFunCoinUrl } from '@/lib/mint-address'
-import { getTreasury, launchFeeLamports, launchFeeSol } from '@/lib/launch-fee'
+import { BETA_FREE_LAUNCHES, chargedFeeLamports, getTreasury } from '@/lib/launch-fee'
 import { getSbornBalance } from '@/lib/sborn-balance'
 import { isSbornHolder } from '@/lib/sborn'
 
@@ -71,7 +72,7 @@ const errMsg = (e: unknown) => (e instanceof Error ? e.message : e)
 export async function POST(req: NextRequest) {
   if (!isRedisConfigured()) return bad('redis-not-configured', 503)
   const treasury = getTreasury()
-  if (!treasury) return bad('treasury-not-configured', 503)
+  if (!treasury && !BETA_FREE_LAUNCHES) return bad('treasury-not-configured', 503)
 
   let body: Body
   try {
@@ -121,7 +122,7 @@ async function prepareLocked(
   subdomain: string,
   user: PublicKey,
   devBuySol: number,
-  treasury: PublicKey,
+  treasury: PublicKey | null,
   lock: string,
   lockedAt: number,
 ): Promise<NextResponse> {
@@ -182,9 +183,9 @@ async function prepareLocked(
   const uri = `https://solborn.xyz/api/pump/metadata/${subdomain}`
 
   // getSbornBalance returns 0 on RPC errors, so a failed lookup charges the
-  // full fee rather than blocking the deploy.
-  const holderDiscount = isSbornHolder(await getSbornBalance(user.toBase58()))
-  const feeLamports = launchFeeLamports(holderDiscount)
+  // full fee rather than blocking the deploy. Free beta launches skip the lookup.
+  const holderDiscount = BETA_FREE_LAUNCHES ? false : isSbornHolder(await getSbornBalance(user.toBase58()))
+  const feeLamports = chargedFeeLamports(holderDiscount)
 
   // Generated here and dropped after signing: nobody holds the mint key, so
   // this mint can only come from the transaction below.
@@ -201,8 +202,7 @@ async function prepareLocked(
       symbol,
       uri,
       devBuySol,
-      treasury,
-      feeLamports,
+      fee: feeLamports > 0 && treasury ? { treasury, lamports: feeLamports } : null,
     })
     built.tx.sign([mintKeypair])
   } catch (e) {
@@ -249,7 +249,7 @@ async function prepareLocked(
     devBuySol,
     estimatedTokens: built.estimatedTokens,
     feeLamports,
-    feeSol: launchFeeSol(holderDiscount),
+    feeSol: feeLamports / LAMPORTS_PER_SOL,
     holderDiscount,
   })
 }

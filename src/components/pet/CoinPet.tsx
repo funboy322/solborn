@@ -16,10 +16,25 @@ export interface CoinPetProps {
   pats: number
   stageText: string
   moodText: string
+  /** Beta number when this is one of the first launched coins, else null. */
+  beta?: number | null
+  betaSlots?: number
 }
 
 /** The coin's pixel pet: animated, with Pet and Play buttons that count toward today's Joy. */
-export function CoinPet({ subdomain, ticker, stage, mood, variant, fed, pats: initialPats, stageText, moodText }: CoinPetProps) {
+export function CoinPet({
+  subdomain,
+  ticker,
+  stage,
+  mood,
+  variant,
+  fed,
+  pats: initialPats,
+  stageText,
+  moodText,
+  beta = null,
+  betaSlots = 50,
+}: CoinPetProps) {
   const [pats, setPats] = useState(initialPats)
   const [cheer, setCheer] = useState(false)
   const [jump, setJump] = useState(false)
@@ -68,10 +83,16 @@ export function CoinPet({ subdomain, ticker, stage, mood, variant, fed, pats: in
         variant={variant}
         jump={jump}
         cheer={cheer}
+        beta={beta !== null}
         label={`$${ticker}'s pet. ${stageText}. ${moodText}`}
       />
 
       <div className="min-w-[260px] flex-1">
+        {beta !== null && (
+          <p className="mb-2 text-sm font-medium text-[#1F4BFF]">
+            Beta pet {beta} of {betaSlots}. Only the first {betaSlots} coins get a blue one.
+          </p>
+        )}
         <p className="text-[clamp(20px,2vw,26px)] font-bold tracking-[-0.01em]">{stageText}</p>
         <p className="mt-1 text-lg text-[#3A3A3A]">{moodText}</p>
         <dl className="mt-6 flex flex-wrap gap-x-8 gap-y-3">

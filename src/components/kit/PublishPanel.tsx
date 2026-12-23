@@ -10,7 +10,7 @@ import { useSolanaSigner } from '@/lib/hooks/useSolanaSigner'
 import { claimKit, kitErrorMessage, syncKit } from '@/lib/kit-api'
 import { useKitStore } from '@/lib/kit-store'
 import { coinPageUrl, kitMirror, kitProject, suggestSubdomain, threadAsText, type Kit } from '@/lib/kit'
-import { LAUNCH_FEE_SOL } from '@/lib/launch-fee'
+import { BETA_FREE_LAUNCHES, LAUNCH_FEE_SOL } from '@/lib/launch-fee'
 import { isMintAddress, pumpFunCoinUrl } from '@/lib/mint-address'
 import { DeployTokenModal } from '@/components/kit/DeployTokenModal'
 import { ConnectWallet } from './ConnectWallet'
@@ -179,8 +179,10 @@ export function PublishPanel({ kit }: { kit: Kit }) {
         ) : (
           <div className="flex flex-col gap-4 bg-[#1F4BFF] p-6 text-white">
             <p className="text-[15px] leading-snug">
-              One mainnet transaction: the coin on pump.fun, your optional dev-buy and the {LAUNCH_FEE_SOL} SOL
-              SolBorn fee. Your wallet shows every amount before you sign.
+              {BETA_FREE_LAUNCHES
+                ? 'One mainnet transaction: the coin on pump.fun and your optional dev-buy. No SolBorn fee during beta.'
+                : `One mainnet transaction: the coin on pump.fun, your optional dev-buy and the ${LAUNCH_FEE_SOL} SOL SolBorn fee.`}{' '}
+              Your wallet shows every amount before you sign.
             </p>
             <button
               type="button"

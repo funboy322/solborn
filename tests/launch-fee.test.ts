@@ -2,8 +2,10 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Keypair, SystemProgram } from '@solana/web3.js'
 import {
+  BETA_FREE_LAUNCHES,
   LAUNCH_FEE_SOL,
   buildFeeInstruction,
+  chargedFeeLamports,
   getTreasury,
   launchFeeLamports,
   launchFeeSol,
@@ -18,6 +20,11 @@ test('full fee is 0.05 SOL', () => {
 test('holders pay half', () => {
   assert.equal(launchFeeLamports(true), 25_000_000)
   assert.equal(launchFeeSol(true), 0.025)
+})
+
+test('beta launches charge nothing, otherwise the fee applies', () => {
+  assert.equal(chargedFeeLamports(false), BETA_FREE_LAUNCHES ? 0 : 50_000_000)
+  assert.equal(chargedFeeLamports(true), BETA_FREE_LAUNCHES ? 0 : 25_000_000)
 })
 
 test('treasury comes from SOLBORN_TREASURY_ADDRESS', () => {

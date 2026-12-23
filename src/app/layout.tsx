@@ -7,7 +7,7 @@ import { PWARegister } from '@/components/PWARegister'
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://solborn.xyz'
 const TITLE = 'SolBorn — memecoin launch kit on Solana'
 const DESCRIPTION =
-  'Describe your meme in one line. SolBorn writes the name, ticker, lore, a landing page and a 7-post launch thread, then deploys the coin on pump.fun from the same screen. 0.05 SOL per launch.'
+  'Describe your meme in one line. SolBorn writes the name, ticker, lore, a landing page and a 7-post launch thread, then deploys the coin on pump.fun from the same screen. Free during beta.'
 const SHORT_DESCRIPTION =
   'One line in: name, ticker, lore, landing page, launch thread and a pump.fun deploy.'
 

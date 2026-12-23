@@ -28,7 +28,7 @@ import {
 } from '@solana/web3.js'
 import { useSolanaSigner } from '@/lib/hooks/useSolanaSigner'
 import { SUBDOMAIN_AUTH_TTL_MS, signSubdomainAuth, type SubdomainAuth } from '@/lib/subdomain-auth'
-import { launchFeeSol } from '@/lib/launch-fee'
+import { BETA_FREE_LAUNCHES, chargedFeeSol, launchFeeSol } from '@/lib/launch-fee'
 import { useSbornHolder } from '@/lib/hooks/useSbornHolder'
 import { kitErrorMessage } from '@/lib/kit-api'
 import { isMintAddress } from '@/lib/mint-address'
@@ -91,7 +91,7 @@ export function DeployTokenModal({
   const ticker = project.memecoinBrief?.ticker?.toUpperCase() ?? ''
   // Shown before signing; the server makes the final call when it builds the tx.
   const { isHolder } = useSbornHolder()
-  const feeSol = launchFeeSol(isHolder)
+  const feeSol = chargedFeeSol(isHolder)
   const totalCostSol = CREATE_FEE_SOL + feeSol + devBuySol
 
   const inFlight = ['preparing', 'signing', 'broadcasting', 'confirming'].includes(state.kind)
@@ -397,7 +397,9 @@ export function DeployTokenModal({
                 <Row label="pump.fun create, about" value={`${CREATE_FEE_SOL} SOL`} />
                 <Row
                   label={
-                    isHolder
+                    BETA_FREE_LAUNCHES
+                      ? 'SolBorn fee (free during beta)'
+                      : isHolder
                       ? 'SolBorn fee ($SBORN holder price)'
                       : `SolBorn fee (${launchFeeSol(true)} SOL for $SBORN holders)`
                   }

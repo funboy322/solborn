@@ -28,6 +28,8 @@ export interface PetLook {
   variant: number
   /** Animation frame, 0 or 1. */
   frame: 0 | 1
+  /** One of the first coins launched in beta: drawn in blue, with black accents. */
+  beta?: boolean
 }
 
 /**
@@ -308,6 +310,13 @@ function zzz(c: Canvas, x: number, y: number, frame: 0 | 1) {
 }
 
 export function petPixels(look: PetLook): Pixel[] {
+  const px = drawPet(look)
+  if (!look.beta) return px
+  const swap: Record<Ink, Ink> = { k: 'b', b: 'k', w: 'w' }
+  return px.map((p) => ({ ...p, ink: swap[p.ink] }))
+}
+
+function drawPet(look: PetLook): Pixel[] {
   const c = new Canvas()
   if (look.stage === 0) {
     egg(c, look)

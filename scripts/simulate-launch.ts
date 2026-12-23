@@ -32,8 +32,7 @@ async function main() {
     uri: 'https://solborn.xyz/api/pump/metadata/simtest',
     devBuySol,
     // Any valid address works for a simulation; the fee goes nowhere real.
-    treasury: Keypair.generate().publicKey,
-    feeLamports: launchFeeLamports(false),
+    fee: { treasury: Keypair.generate().publicKey, lamports: launchFeeLamports(false) },
   })
 
   const size = built.tx.serialize().length

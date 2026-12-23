@@ -21,8 +21,7 @@ test('create-only deploy ends with the fee transfer and fits one transaction', a
     symbol: 'TOPFROG',
     uri: 'https://solborn.xyz/api/pump/metadata/topfrog',
     devBuySol: 0,
-    treasury,
-    feeLamports: 50_000_000,
+    fee: { treasury, lamports: 50_000_000 },
   })
 
   assert.equal(built.estimatedTokens, null)
@@ -49,9 +48,24 @@ test('refuses a zero fee', async () => {
       symbol: 'TOPFROG',
       uri: 'https://solborn.xyz/api/pump/metadata/topfrog',
       devBuySol: 0,
-      treasury: Keypair.generate().publicKey,
-      feeLamports: 0,
+      fee: { treasury: Keypair.generate().publicKey, lamports: 0 },
     }),
     /invalid-fee/,
   )
+})
+
+test('a free launch has no transfer to anyone', async () => {
+  const built = await buildLaunchTransaction({
+    connection: fakeConnection,
+    mint: Keypair.generate().publicKey,
+    user: Keypair.generate().publicKey,
+    name: 'Top Frog',
+    symbol: 'TOPFROG',
+    uri: 'https://solborn.xyz/api/pump/metadata/topfrog',
+    devBuySol: 0,
+    fee: null,
+  })
+  const msg = built.tx.message
+  for (const ix of msg.compiledInstructions)
+    assert.ok(!msg.staticAccountKeys[ix.programIdIndex].equals(SystemProgram.programId), 'no system transfer')
 })

@@ -31,8 +31,8 @@ export interface BuildLaunchInput {
   uri: string
   /** SOL for the initial dev-buy in the same tx. 0 = create-only. */
   devBuySol: number
-  treasury: PublicKey
-  feeLamports: number
+  /** SolBorn's fee: where it goes and how much. null = no fee (free beta launches). */
+  fee: { treasury: PublicKey; lamports: number } | null
 }
 
 export interface BuiltLaunch {
@@ -44,9 +44,9 @@ export interface BuiltLaunch {
 }
 
 export async function buildLaunchTransaction(input: BuildLaunchInput): Promise<BuiltLaunch> {
-  const { connection, mint, user, name, symbol, uri, devBuySol, treasury, feeLamports } = input
-  // A zero or malformed fee would silently make deploys free.
-  if (!Number.isSafeInteger(feeLamports) || feeLamports <= 0) throw new Error('invalid-fee')
+  const { connection, mint, user, name, symbol, uri, devBuySol, fee } = input
+  // Free launches say so with fee: null. A zero or malformed amount is a bug, not a free launch.
+  if (fee && (!Number.isSafeInteger(fee.lamports) || fee.lamports <= 0)) throw new Error('invalid-fee')
   const instructions: TransactionInstruction[] = []
   let estimatedTokens: string | null = null
 
@@ -99,7 +99,7 @@ export async function buildLaunchTransaction(input: BuildLaunchInput): Promise<B
     )
   }
 
-  instructions.push(buildFeeInstruction(user, treasury, feeLamports))
+  if (fee) instructions.push(buildFeeInstruction(user, fee.treasury, fee.lamports))
 
   const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash('confirmed')
   const message = new TransactionMessage({

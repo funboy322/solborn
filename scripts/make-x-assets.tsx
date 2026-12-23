@@ -132,7 +132,7 @@ function post() {
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 30 }}>
         <span style={{ fontWeight: 800 }}>solborn.xyz</span>
-        <span style={{ color: GREY }}>(Update)</span>
+        <span style={{ color: BLUE, fontWeight: 700 }}>(Beta) Launches are free</span>
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', fontSize: 120, fontWeight: 900, letterSpacing: -5, lineHeight: 0.9 }}>
         <span>EVERY COIN</span>

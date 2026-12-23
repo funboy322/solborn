@@ -1,8 +1,17 @@
 import Link from 'next/link'
 import { ConnectWallet } from './ConnectWallet'
+import { BETA_FREE_LAUNCHES } from '@/lib/launch-fee'
+import { BETA_PET_SLOTS } from '@/lib/pet/beta'
 
 export function SiteHeader() {
   return (
+    <>
+      {BETA_FREE_LAUNCHES && (
+        <p className="m-0 border-b-[1.5px] border-[#0A0A0A] py-2.5 text-sm leading-snug">
+          <span className="font-bold text-[#1F4BFF]">(Beta)</span> Launches are free while we test, and the first{' '}
+          {BETA_PET_SLOTS} coins get a blue pet for good. Some things may break.
+        </p>
+      )}
     <header className="flex flex-wrap items-baseline justify-between gap-x-8 gap-y-4 pt-7 text-sm leading-snug">
       <div className="flex flex-wrap items-baseline gap-x-12 gap-y-3">
         <Link href="/" className="text-lg font-black uppercase tracking-[-0.02em] no-underline">
@@ -18,5 +27,6 @@ export function SiteHeader() {
         <ConnectWallet />
       </nav>
     </header>
+    </>
   )
 }

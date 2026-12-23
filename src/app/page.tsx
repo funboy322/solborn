@@ -5,7 +5,8 @@ import { SiteFooter } from '@/components/kit/SiteFooter'
 import { IdeaForm } from '@/components/kit/IdeaForm'
 import { WordCycle } from '@/components/kit/WordCycle'
 import { MyKits } from '@/components/kit/MyKits'
-import { LAUNCH_FEE_SOL, launchFeeSol } from '@/lib/launch-fee'
+import { BETA_FREE_LAUNCHES, LAUNCH_FEE_SOL, launchFeeSol } from '@/lib/launch-fee'
+import { BETA_PET_SLOTS } from '@/lib/pet/beta'
 import { SBORN_HOLDER_MIN_TOKENS } from '@/lib/sborn'
 
 const WHAT_YOU_GET = [
@@ -64,17 +65,26 @@ export default function HomePage() {
         <div className="min-w-0 flex-[1_1_520px]">
           <h2 className="mb-5 text-sm font-medium text-[#555555]">(Fee)</h2>
           <p className="m-0 text-[clamp(44px,7vw,104px)] font-black leading-[0.95] tracking-[-0.045em]">
-            {LAUNCH_FEE_SOL} SOL
+            {BETA_FREE_LAUNCHES ? 0 : LAUNCH_FEE_SOL} SOL
             <br />
-            <span className="text-[#8C8C8C]">per launch.</span>
+            <span className="text-[#8C8C8C]">{BETA_FREE_LAUNCHES ? 'during beta.' : 'per launch.'}</span>
           </p>
         </div>
+        {BETA_FREE_LAUNCHES ? (
+          <p className="m-0 flex-[0_1_380px] text-base leading-normal text-[#3A3A3A]">
+            SolBorn takes nothing while we&apos;re in beta. You pay only pump.fun&apos;s own cost of about
+            0.02 SOL and any dev-buy. The first {BETA_PET_SLOTS} coins launched get a blue pet that stays blue.
+            After beta a launch costs {LAUNCH_FEE_SOL} SOL, or {launchFeeSol(true)} SOL for wallets holding{' '}
+            {SBORN_HOLDER_MIN_TOKENS.toLocaleString('en-US')} $SBORN or more.
+          </p>
+        ) : (
         <p className="m-0 flex-[0_1_380px] text-base leading-normal text-[#3A3A3A]">
           Generating and editing are free. The fee is one line inside your deploy transaction, so your
           wallet shows it before you sign. Wallets holding {SBORN_HOLDER_MIN_TOKENS.toLocaleString('en-US')}{' '}
           $SBORN or more pay {launchFeeSol(true)} SOL. pump.fun&apos;s own cost of about 0.02 SOL and any
           dev-buy come on top. No subscription.
         </p>
+        )}
       </section>
 
       <SiteFooter />
