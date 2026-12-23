@@ -43,3 +43,15 @@ body {
     scroll-behavior: auto !important;
   }
 }
+
+/* The blue heart that floats up when a visitor pets a coin's pixel pet. */
+@keyframes petHeart {
+  from {
+    transform: translate(-50%, 0);
+    opacity: 1;
+  }
+  to {
+    transform: translate(-50%, -40%);
+    opacity: 0;
+  }
+}

@@ -180,3 +180,24 @@ export async function getCoinPageStats(mint: string): Promise<CoinPageStats | nu
     return null
   }
 }
+
+/**
+ * When the mint last appeared in a transaction (ms), from its newest
+ * signature: on pump.fun that is a trade almost every time. Cached 30 s;
+ * null when the read fails.
+ */
+export async function getLastActivityAt(mint: string): Promise<number | null> {
+  if (!isMintAddress(mint)) return null
+  const key = `coinlast:${mint}`
+  const hit = await cacheGet<number>(key)
+  if (hit) return hit
+  try {
+    const [newest] = await serverConnection().getSignaturesForAddress(new PublicKey(mint), { limit: 1 })
+    const at = newest?.blockTime ? newest.blockTime * 1000 : null
+    if (at) await cacheSet(key, at)
+    return at
+  } catch (e) {
+    console.error('[coin-stats] last activity failed', e instanceof Error ? e.message : e)
+    return null
+  }
+}

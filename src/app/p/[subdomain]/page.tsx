@@ -20,7 +20,10 @@ import { isMintAddress } from '@/lib/mint-address'
 import { getProductMirror, isRedisConfigured, type ProductMirror } from '@/lib/redis'
 import { coinImagePath, isImageId } from '@/lib/coin-image'
 import { formatPct, formatSol } from '@/lib/coin-stats'
-import { getCoinPageStats, type CoinPageStats } from '@/lib/pump/coin-stats-server'
+import { getCoinPageStats, getLastActivityAt, type CoinPageStats } from '@/lib/pump/coin-stats-server'
+import { CoinPet } from '@/components/pet/CoinPet'
+import { fedHearts, idleSince, moodLine, petMood, petStage, petVariant, stageLabel } from '@/lib/pet/state'
+import { patsToday } from '@/lib/pet/pet-store'
 
 interface Props {
   params: Promise<{ subdomain: string }>
@@ -198,7 +201,13 @@ export default async function PublicSubdomainPage({ params }: Props) {
   const ca = isMintAddress(contract) ? contract : null
   const pumpUrl = ca ? `https://pump.fun/coin/${ca}` : null
   const imageId = isImageId(brief?.imageId) ? brief.imageId : null
-  const stats = ca ? await getCoinPageStats(ca) : null
+  const [stats, lastActivityAt, pats] = await Promise.all([
+    ca ? getCoinPageStats(ca) : Promise.resolve(null),
+    ca ? getLastActivityAt(ca) : Promise.resolve(null),
+    patsToday(subdomain),
+  ])
+  const idleMs = idleSince(lastActivityAt)
+  const stage = petStage(Boolean(ca), stats)
   const subhead = str(landing?.hero?.subhead) || str(project.tagline) || str(project.description)
   const landingLore = Array.isArray(landing?.lore)
     ? landing.lore.filter((p): p is string => typeof p === 'string' && p.trim().length > 0)
@@ -296,6 +305,23 @@ export default async function PublicSubdomainPage({ params }: Props) {
       </section>
 
       {stats && <MarketSection stats={stats} />}
+
+      <section className="flex flex-wrap gap-x-16 gap-y-6 border-t-[1.5px] border-[#0A0A0A] pb-20 pt-10">
+        <h2 className={`flex-[1_1_200px] ${sectionLabel}`}>(Pet)</h2>
+        <div className="min-w-0 flex-[999_1_560px]">
+          <CoinPet
+            subdomain={subdomain}
+            ticker={ticker}
+            stage={stage}
+            mood={petMood(stage, idleMs)}
+            variant={petVariant(subdomain)}
+            fed={fedHearts(stage, idleMs)}
+            pats={pats}
+            stageText={stageLabel(stage, stats)}
+            moodText={moodLine(stage, ticker, idleMs)}
+          />
+        </div>
+      </section>
 
       {lore.length > 0 && (
         <section className="flex flex-wrap gap-x-16 gap-y-6 border-t-[1.5px] border-[#0A0A0A] pb-20 pt-10">
