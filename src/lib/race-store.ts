@@ -30,6 +30,7 @@ import {
   type Side,
 } from '@/lib/race'
 import { readCoinStatsFresh } from '@/lib/pump/coin-stats-server'
+import { RACE_SNACKS } from '@/lib/pet/tama'
 import { findRaceCandidates } from '@/lib/pump/race-candidates'
 
 const HOUR = 60 * 60 * 1000
@@ -211,7 +212,11 @@ export async function settleDue(now = Date.now(), only?: { player: string; picks
     const tx = redis.pipeline()
     tx.set(pickKey(player, pick.pairId), done, { ex: PICK_TTL })
     tx.hincrby(statsKey(player), outcome, 1)
-    if (outcome !== 'lost') tx.hset(statsKey(player), { fedAt: now })
+    if (outcome !== 'lost') {
+      tx.hset(statsKey(player), { fedAt: now })
+      // Snacks for the player's pet on /pet (tama-store.ts caps them on read).
+      tx.hincrby(`tama:${player}`, 'snacks', RACE_SNACKS)
+    }
     if (outcome === 'won') tx.zincrby(BOARD_KEY, 1, player)
     await tx.exec()
     if (only) {

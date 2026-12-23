@@ -1,10 +1,10 @@
 /**
  * A race player's own pixel pet. Pure.
  *
- * It hatches with the player's first call. Races won (and tied) feed it;
- * the Fed hearts drain over the days after its last meal, and its mood
- * follows them. It grows with the number of races won and gets the crown
- * at 50. It never dies: a starved pet just sleeps until the next win.
+ * It hatches with the player's first call or first visit to /pet. It grows
+ * with races won plus days of care on /pet, and gets the crown at 50. Before
+ * the player opens /pet, races won or tied feed it directly (the Fed hearts
+ * drain over the following days); after, /pet's needs decide its mood.
  */
 
 import type { PetMood, PetStage } from './sprite'
@@ -12,7 +12,7 @@ import { petVariant } from './state'
 
 const HOUR = 60 * 60 * 1000
 
-/** Races won to reach each stage. */
+/** Growth (races won + days of care) to reach each stage. */
 export const GROW_AT: Record<PetStage, number> = { 0: 0, 1: 0, 2: 3, 3: 8, 4: 20, 5: 50 }
 
 export interface PlayerPetInput {
@@ -21,7 +21,11 @@ export interface PlayerPetInput {
   firstAt?: number
   /** Last race won or tied (ms). */
   fedAt?: number
+  /** Days the player fed or played with it on /pet. */
+  careDays?: number
 }
+
+const growth = (p: PlayerPetInput) => p.won + (p.careDays ?? 0)
 
 export interface PlayerPet {
   stage: PetStage
@@ -34,7 +38,7 @@ export interface PlayerPet {
 
 export function playerPetStage(p: PlayerPetInput): PetStage {
   if (!p.firstAt) return 0
-  for (const s of [5, 4, 3, 2] as const) if (p.won >= GROW_AT[s]) return s
+  for (const s of [5, 4, 3, 2] as const) if (growth(p) >= GROW_AT[s]) return s
   return 1
 }
 
@@ -66,10 +70,12 @@ export function playerPet(publicId: string, p: PlayerPetInput, now: number): Pla
   if (stage === 0) {
     return { stage, mood: 'calm', fed: 0, variant, stageText: 'Egg', moodText: 'Hatches with your first call.' }
   }
-  const wins = `${p.won} ${p.won === 1 ? 'race' : 'races'} won`
-  const next = stage < 5 ? GROW_AT[(stage + 1) as PetStage] - p.won : 0
+  const care = p.careDays ?? 0
+  const wins =
+    `${p.won} ${p.won === 1 ? 'race' : 'races'} won` + (care ? `, ${care} ${care === 1 ? 'day' : 'days'} of care` : '')
+  const next = stage < 5 ? GROW_AT[(stage + 1) as PetStage] - growth(p) : 0
   const stageText =
-    stage === 5 ? `${NAMES[5]} · ${wins}` : `${NAMES[stage]} · ${wins}, ${next} more to grow`
+    stage === 5 ? `${NAMES[5]} · ${wins}` : `${NAMES[stage]} · ${wins} · ${next} more to grow`
   const mood = moodFromFed(fed)
   const moodText =
     mood === 'happy'

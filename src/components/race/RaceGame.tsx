@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { Section } from '@/components/kit/Section'
-import { outlineButton } from '@/components/kit/styles'
+import Link from 'next/link'
+import { accentButton, outlineButton } from '@/components/kit/styles'
 import { formatSol } from '@/lib/coin-stats'
 import { RACE_HOURS, scoreLine, type RacePick, type Side } from '@/lib/race'
 import type { PlayerPet } from '@/lib/pet/player-pet'
@@ -176,7 +177,7 @@ export function RaceGame() {
         )}
       </Section>
 
-      <Section title="(You)" note="Your pet hatches with your first call. Races you win or tie feed it and make it grow.">
+      <Section title="(You)" note="Your pet hatches with your first call. Every race you win or tie earns it snacks. Feed it and play with it on its own page.">
         <div className="flex flex-wrap items-start gap-x-10 gap-y-8">
           <PetScreen
             stage={data.me.pet.stage}
@@ -189,20 +190,25 @@ export function RaceGame() {
             <p className="mt-4 text-[clamp(20px,2vw,26px)] font-bold tracking-[-0.01em]">{data.me.pet.stageText}</p>
             <p className="mt-1 text-lg text-[#3A3A3A]">{data.me.pet.moodText}</p>
             <dl className="mt-6 flex flex-wrap gap-x-8 gap-y-3">
-              <Hearts label="Fed" n={data.me.pet.fed} />
+              <Hearts label="Food" n={data.me.pet.fed} />
             </dl>
             <p className="mt-6 text-lg">
               {scoreLine(data.me)}
               {data.me.tied && data.me.won + data.me.lost ? ` · ${data.me.tied} tied` : ''}
             </p>
-            <a
-              className={`${outlineButton} mt-6`}
-              href={`https://x.com/intent/post?text=${encodeURIComponent(shareText)}&url=${encodeURIComponent(shareUrl)}`}
-              target="_blank"
-              rel="noreferrer"
-            >
-              Post your pet on X
-            </a>
+            <div className="mt-6 flex flex-wrap gap-3">
+              <Link className={accentButton} href="/pet">
+                Feed and play
+              </Link>
+              <a
+                className={outlineButton}
+                href={`https://x.com/intent/post?text=${encodeURIComponent(shareText)}&url=${encodeURIComponent(shareUrl)}`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Post your pet on X
+              </a>
+            </div>
             <p className="mt-4 text-sm text-[#555555]">
               Your name and pet live on a random id kept in this browser. Clear cookies and they’re gone.
             </p>

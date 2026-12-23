@@ -89,7 +89,7 @@ test('player pet gets hungry between wins and never dies', () => {
   const pet = playerPet('0123456789abcdef', { won: 4, firstAt: t0 }, t0 + 80 * HOUR)
   assert.equal(pet.stage, 2)
   assert.equal(pet.mood, 'asleep')
-  assert.equal(pet.stageText, 'Kid · 4 races won, 4 more to grow')
+  assert.equal(pet.stageText, 'Kid · 4 races won · 4 more to grow')
   assert.equal(playerPet('0123456789abcdef', { won: 0 }, t0).moodText, 'Hatches with your first call.')
   assert.equal(playerPet('0123456789abcdef', { won: 51, firstAt: t0 }, t0).stageText, 'Champion · 51 races won')
 })
@@ -115,4 +115,11 @@ test('fans line counts people and names the board place', async () => {
   assert.equal(fansLine(4, 1, 'FROG'), 'Pet $FROG to move it up today’s Most loved board.')
   assert.equal(fansLine(5, 2, 'FROG'), '5 people petted it today · #2 on today’s Most loved board.')
   assert.equal(fansLine(1200, null, 'FROG'), '1,200 people petted it today.')
+})
+
+test('care days count toward growth next to races won', async () => {
+  const { playerPet } = await import('@/lib/pet/player-pet')
+  const pet = playerPet('0123456789abcdef', { won: 2, firstAt: 1, careDays: 6 }, 2)
+  assert.equal(pet.stage, 3)
+  assert.equal(pet.stageText, 'Teen · 2 races won, 6 days of care · 12 more to grow')
 })
