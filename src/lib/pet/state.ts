@@ -87,9 +87,13 @@ export function moodLine(stage: PetStage, ticker: string, idleMs: number | null)
 }
 
 
+/** Fan counts below this are not shown as numbers anywhere; the page invites a pat instead. */
+export const SHOW_FANS_FROM = 5
+
 /** Under the Pet button: how many people petted it today and its place on the board. */
-export function fansLine(fans: number, rank: number | null): string {
-  if (fans <= 0) return 'Nobody has petted it today. The first pat puts it on today’s board.'
+export function fansLine(fans: number, rank: number | null, ticker: string): string {
+  if (fans <= 0) return `Pet $${ticker} to put it on today’s Most loved board.`
+  if (fans < SHOW_FANS_FROM) return `Pet $${ticker} to move it up today’s Most loved board.`
   const people = `${fans.toLocaleString('en-US')} ${fans === 1 ? 'person' : 'people'} petted it today`
   return rank ? `${people} · #${rank} on today’s Most loved board.` : `${people}.`
 }

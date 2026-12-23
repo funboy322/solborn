@@ -109,7 +109,7 @@ export function CoinPet({
           </button>
         </div>
         <p className="mt-4 text-sm text-[#555555]" aria-live="polite">
-          {note ?? fansLine(fans.fans, fans.rank)}
+          {note ?? fansLine(fans.fans, fans.rank, ticker)}
         </p>
       </div>
     </div>

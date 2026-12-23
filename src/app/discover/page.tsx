@@ -19,7 +19,7 @@ import { getProductMirrorsBatch } from '@/lib/redis'
 import { houseMirror } from '@/lib/house-coin'
 import { isMintAddress } from '@/lib/mint-address'
 import { mostLoved } from '@/lib/pet/pet-store'
-import { petStage, petVariant } from '@/lib/pet/state'
+import { petStage, petVariant, SHOW_FANS_FROM } from '@/lib/pet/state'
 import { PetSprite } from '@/components/pet/PetBits'
 
 const BOARD_SIZE = 5
@@ -120,9 +120,11 @@ export default async function DiscoverPage({ searchParams }: Props) {
                       <span className="min-w-0 flex-1 truncate text-[clamp(22px,2.4vw,32px)] font-extrabold tracking-[-0.03em]">
                         {row.label}
                       </span>
-                      <span className="flex-none text-base text-[#3A3A3A]">
-                        {row.fans.toLocaleString('en-US')} {row.fans === 1 ? 'person' : 'people'}
-                      </span>
+                      {row.fans >= SHOW_FANS_FROM && (
+                        <span className="flex-none text-base text-[#3A3A3A]">
+                          {row.fans.toLocaleString('en-US')} people
+                        </span>
+                      )}
                     </a>
                   </li>
                 )

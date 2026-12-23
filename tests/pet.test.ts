@@ -111,7 +111,8 @@ test('a beta pet swaps black and blue, and only the first 50 coins get one', asy
 
 test('fans line counts people and names the board place', async () => {
   const { fansLine } = await import('@/lib/pet/state')
-  assert.match(fansLine(0, null), /Nobody has petted it today/)
-  assert.equal(fansLine(1, 1), '1 person petted it today · #1 on today’s Most loved board.')
-  assert.equal(fansLine(1200, null), '1,200 people petted it today.')
+  assert.equal(fansLine(0, null, 'FROG'), 'Pet $FROG to put it on today’s Most loved board.')
+  assert.equal(fansLine(4, 1, 'FROG'), 'Pet $FROG to move it up today’s Most loved board.')
+  assert.equal(fansLine(5, 2, 'FROG'), '5 people petted it today · #2 on today’s Most loved board.')
+  assert.equal(fansLine(1200, null, 'FROG'), '1,200 people petted it today.')
 })
