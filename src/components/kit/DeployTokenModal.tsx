@@ -98,7 +98,7 @@ export function DeployTokenModal({
 
   async function handleDeploy() {
     if (!signer.connected || !signer.publicKey || !signer.signTransaction) {
-      setState({ kind: 'error', message: 'Connect a wallet first (Phantom or Privy).' })
+      setState({ kind: 'error', message: 'Connect a wallet first.' })
       return
     }
 
