@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { outlineButton } from '@/components/kit/styles'
 import type { PetMood, PetStage } from '@/lib/pet/sprite'
 import { Hearts, PetScreen } from './PetBits'
-import { joyHearts, patsLine } from '@/lib/pet/state'
+import { joyHearts, fansLine } from '@/lib/pet/state'
 
 export interface CoinPetProps {
   subdomain: string
@@ -19,6 +19,9 @@ export interface CoinPetProps {
   /** Beta number when this is one of the first launched coins, else null. */
   beta?: number | null
   betaSlots?: number
+  /** People who petted it today, and its place on today's board. */
+  fans: number
+  rank: number | null
 }
 
 /** The coin's pixel pet: animated, with Pet and Play buttons that count toward today's Joy. */
@@ -30,12 +33,15 @@ export function CoinPet({
   variant,
   fed,
   pats: initialPats,
+  fans: initialFans,
+  rank: initialRank,
   stageText,
   moodText,
   beta = null,
   betaSlots = 50,
 }: CoinPetProps) {
   const [pats, setPats] = useState(initialPats)
+  const [fans, setFans] = useState({ fans: initialFans, rank: initialRank })
   const [cheer, setCheer] = useState(false)
   const [jump, setJump] = useState(false)
   const [note, setNote] = useState<string | null>(null)
@@ -62,7 +68,10 @@ export function CoinPet({
     try {
       const res = await fetch(`/api/pet/${subdomain}`, { method: 'POST' })
       const body = await res.json().catch(() => ({}))
-      if (res.ok && typeof body.pats === 'number') setPats(body.pats)
+      if (res.ok && typeof body.pats === 'number') {
+        setPats(body.pats)
+        if (typeof body.fans === 'number') setFans({ fans: body.fans, rank: typeof body.rank === 'number' ? body.rank : null })
+      }
       else {
         setPats((n) => Math.max(0, n - 1))
         setNote(body?.error === 'rate-limited' ? 'That’s plenty of pats for now. Come back later.' : 'Couldn’t count that one. Try again.')
@@ -108,7 +117,7 @@ export function CoinPet({
           </button>
         </div>
         <p className="mt-4 text-sm text-[#555555]" aria-live="polite">
-          {note ?? patsLine(pats)}
+          {note ?? fansLine(fans.fans, fans.rank)}
         </p>
       </div>
     </div>

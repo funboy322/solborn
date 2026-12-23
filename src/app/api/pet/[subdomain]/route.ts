@@ -1,11 +1,12 @@
 /**
  * /api/pet/<subdomain> — pet or play with a coin's pixel pet.
  *
- *   POST → { pats }   (today's count for this coin)
+ *   POST → { pats, fans, rank }   (today's pats, unique fans and board place)
  *   errors: { error: 'pet-unknown' | 'pet-unavailable' | 'rate-limited' }
  *
  * Free and anonymous. 120 pats per IP per coin per hour, so the Joy hearts
- * take more than one bored visitor to fill.
+ * take more than one bored visitor to fill. Each visitor counts once a day
+ * toward the coin's fans and the Most loved board.
  */
 
 import { NextRequest, NextResponse } from 'next/server'
@@ -27,9 +28,10 @@ export async function POST(req: NextRequest, { params }: RouteProps) {
   if (!isRedisConfigured()) return NextResponse.json({ error: 'pet-unavailable' }, { status: 503 })
   try {
     if (!isHouseSlug(subdomain) && !(await getSubdomainOwner(subdomain))) return NextResponse.json({ error: 'pet-unknown' }, { status: 404 })
-    const hits = await hitRateLimit(getRedis(), `pet:${subdomain}:${visitorKey(clientIp(req))}`, 120, 60 * 60 * 1000)
+    const visitor = visitorKey(clientIp(req))
+    const hits = await hitRateLimit(getRedis(), `pet:${subdomain}:${visitor}`, 120, 60 * 60 * 1000)
     if (!hits.ok) return NextResponse.json({ error: 'rate-limited', retryInMs: hits.retryInMs }, { status: 429 })
-    return NextResponse.json({ pats: await addPat(subdomain) })
+    return NextResponse.json(await addPat(subdomain, visitor))
   } catch (e) {
     console.error('[pet] pat failed', e instanceof Error ? e.message : e)
     return NextResponse.json({ error: 'pet-unavailable' }, { status: 503 })

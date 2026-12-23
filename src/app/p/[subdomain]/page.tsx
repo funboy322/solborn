@@ -23,7 +23,7 @@ import { formatPct, formatSol } from '@/lib/coin-stats'
 import { getCoinPageStats, getLastActivityAt, type CoinPageStats } from '@/lib/pump/coin-stats-server'
 import { CoinPet } from '@/components/pet/CoinPet'
 import { fedHearts, idleSince, moodLine, petMood, petStage, petVariant, stageLabel } from '@/lib/pet/state'
-import { patsToday } from '@/lib/pet/pet-store'
+import { petCounts } from '@/lib/pet/pet-store'
 import { betaNumber, BETA_PET_SLOTS } from '@/lib/pet/beta'
 import { HOUSE_WHO_MADE_IT, houseMirror, isHouseSlug } from '@/lib/house-coin'
 
@@ -203,10 +203,10 @@ export default async function PublicSubdomainPage({ params }: Props) {
   const ca = isMintAddress(contract) ? contract : null
   const pumpUrl = ca ? `https://pump.fun/coin/${ca}` : null
   const imageId = isImageId(brief?.imageId) ? brief.imageId : null
-  const [stats, lastActivityAt, pats, beta] = await Promise.all([
+  const [stats, lastActivityAt, counts, beta] = await Promise.all([
     ca ? getCoinPageStats(ca) : Promise.resolve(null),
     ca ? getLastActivityAt(ca) : Promise.resolve(null),
-    patsToday(subdomain),
+    petCounts(subdomain),
     ca && !isHouseSlug(subdomain) ? betaNumber(subdomain) : Promise.resolve(null),
   ])
   const idleMs = idleSince(lastActivityAt)
@@ -319,7 +319,9 @@ export default async function PublicSubdomainPage({ params }: Props) {
             mood={petMood(stage, idleMs)}
             variant={petVariant(subdomain)}
             fed={fedHearts(stage, idleMs)}
-            pats={pats}
+            pats={counts.pats}
+            fans={counts.fans}
+            rank={counts.rank}
             stageText={stageLabel(stage, stats)}
             moodText={moodLine(stage, ticker, idleMs)}
             beta={beta}

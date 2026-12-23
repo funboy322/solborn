@@ -91,6 +91,13 @@ export function patsLine(pats: number): string {
   return `Petted ${pats.toLocaleString('en-US')} ${pats === 1 ? 'time' : 'times'} today.`
 }
 
+/** Under the Pet button: how many people petted it today and its place on the board. */
+export function fansLine(fans: number, rank: number | null): string {
+  if (fans <= 0) return 'Nobody has petted it today. The first pat puts it on today’s board.'
+  const people = `${fans.toLocaleString('en-US')} ${fans === 1 ? 'person' : 'people'} petted it today`
+  return rank ? `${people} · #${rank} on today’s Most loved board.` : `${people}.`
+}
+
 /** Stable creature for a coin page: FNV-1a of the subdomain. */
 export function petVariant(subdomain: string): number {
   let h = 0x811c9dc5

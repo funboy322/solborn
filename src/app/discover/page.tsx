@@ -2,6 +2,8 @@
  * /discover — every claimed coin page, newest first; $SBORN holders first.
  * Server-rendered from Redis; live coins show market numbers read from their
  * pump.fun bonding curves (cached 30 s). Pagination is ?cursor=<n>.
+ * Above the list, today's Most loved board: coins by how many different
+ * people petted them today.
  */
 
 import Link from 'next/link'
@@ -13,6 +15,36 @@ import { coinPageUrl } from '@/lib/kit'
 import { coinImagePath } from '@/lib/coin-image'
 import { formatPct, formatSol, type CoinStats } from '@/lib/coin-stats'
 import { getCoinStatsBatch } from '@/lib/pump/coin-stats-server'
+import { getProductMirrorsBatch } from '@/lib/redis'
+import { houseMirror } from '@/lib/house-coin'
+import { isMintAddress } from '@/lib/mint-address'
+import { mostLoved } from '@/lib/pet/pet-store'
+import { petStage, petVariant } from '@/lib/pet/state'
+import { PetSprite } from '@/components/pet/PetBits'
+
+const BOARD_SIZE = 5
+
+interface LovedRow {
+  slug: string
+  fans: number
+  label: string
+  mint: string | null
+}
+
+/** Today's board with each coin's ticker and mint. Coins whose page is gone are dropped. */
+async function lovedToday(): Promise<LovedRow[]> {
+  const top = await mostLoved(BOARD_SIZE)
+  if (top.length === 0) return []
+  const stored = await getProductMirrorsBatch(top.map((t) => t.slug)).catch(() => top.map(() => null))
+  return top.flatMap((t, i) => {
+    const project = (houseMirror(t.slug) ?? stored[i])?.project
+    if (!project) return []
+    const brief = project.memecoinBrief
+    const ticker = typeof brief?.ticker === 'string' && brief.ticker ? `$${brief.ticker.toUpperCase()}` : null
+    const ca = typeof brief?.contractAddress === 'string' ? brief.contractAddress.trim() : ''
+    return [{ slug: t.slug, fans: t.fans, label: ticker ?? project.name ?? t.slug, mint: isMintAddress(ca) ? ca : null }]
+  })
+}
 
 export const revalidate = 30
 
@@ -34,7 +66,10 @@ export default async function DiscoverPage({ searchParams }: Props) {
   const cursor = Number.isFinite(parsed) && parsed >= 0 ? parsed : 0
   const page = await getDiscoverPage(cursor, DEFAULT_PAGE_SIZE)
   const prevCursor = cursor > 0 ? Math.max(0, cursor - DEFAULT_PAGE_SIZE) : null
-  const stats = await getCoinStatsBatch(page.items.flatMap((it) => (it.mint ? [it.mint] : [])))
+  const loved = await lovedToday()
+  const stats = await getCoinStatsBatch([
+    ...new Set([...page.items.flatMap((it) => (it.mint ? [it.mint] : [])), ...loved.flatMap((l) => (l.mint ? [l.mint] : []))]),
+  ])
 
   return (
     <KitShell>
@@ -50,6 +85,51 @@ export default async function DiscoverPage({ searchParams }: Props) {
             {page.total} {page.total === 1 ? 'coin page' : 'coin pages'}
           </p>
         )}
+      </section>
+
+      <section className="flex flex-wrap gap-x-16 gap-y-6 border-t-[1.5px] border-[#0A0A0A] pb-16 pt-10">
+        <div className="flex-[1_1_200px]">
+          <h2 className="text-sm font-medium text-[#555555]">(Most loved today)</h2>
+          <p className="mt-3 max-w-[300px] text-sm leading-snug text-[#3A3A3A]">
+            Coins by how many different people petted them today. Clicking twice doesn&apos;t count twice. Resets at
+            midnight UTC.
+          </p>
+        </div>
+        <div className="min-w-0 flex-[999_1_560px]">
+          {loved.length === 0 ? (
+            <p className="m-0 text-lg">Nobody has petted a coin yet today. Open any coin page and press Pet.</p>
+          ) : (
+            <ol className="flex flex-col">
+              {loved.map((row, i) => {
+                const s = row.mint ? stats[row.mint] : undefined
+                return (
+                  <li key={row.slug}>
+                    <a
+                      href={coinPageUrl(row.slug)}
+                      className="flex items-center gap-5 border-b border-[#DADADA] py-3 no-underline"
+                    >
+                      <span className="w-8 flex-none text-base font-bold text-[#555555]">#{i + 1}</span>
+                      <span className="block h-14 w-14 flex-none border-[1.5px] border-[#0A0A0A]">
+                        <PetSprite
+                          stage={petStage(Boolean(row.mint), s ?? null)}
+                          mood="happy"
+                          variant={petVariant(row.slug)}
+                          frame={0}
+                        />
+                      </span>
+                      <span className="min-w-0 flex-1 truncate text-[clamp(22px,2.4vw,32px)] font-extrabold tracking-[-0.03em]">
+                        {row.label}
+                      </span>
+                      <span className="flex-none text-base text-[#3A3A3A]">
+                        {row.fans.toLocaleString('en-US')} {row.fans === 1 ? 'person' : 'people'}
+                      </span>
+                    </a>
+                  </li>
+                )
+              })}
+            </ol>
+          )}
+        </div>
       </section>
 
       <section className="border-t-[1.5px] border-[#0A0A0A] pb-[72px] pt-10">
