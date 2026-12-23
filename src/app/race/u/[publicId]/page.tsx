@@ -13,6 +13,8 @@ import { solidButton } from '@/components/kit/styles'
 import { isPublicId, playerName, scoreLine } from '@/lib/race'
 import { playerStats, recentPicks } from '@/lib/race-store'
 import { isRedisConfigured } from '@/lib/redis'
+import { playerPetNow } from '@/lib/pet/player-pet'
+import { PetScreen } from '@/components/pet/PetBits'
 
 export const dynamic = 'force-dynamic'
 
@@ -39,6 +41,8 @@ export default async function PlayerPage({ params }: Props) {
   if (!isPublicId(publicId) || !isRedisConfigured()) notFound()
   const [stats, picks] = await Promise.all([playerStats(publicId), recentPicks(publicId, 10)])
   const settled = picks.filter((p) => p.outcome)
+  if (!stats.firstAt && picks.length) stats.firstAt = Math.min(...picks.map((p) => p.pickedAt))
+  const pet = playerPetNow(publicId, stats)
 
   return (
     <KitShell>
@@ -48,7 +52,19 @@ export default async function PlayerPage({ params }: Props) {
         <h1 className="text-[clamp(48px,9vw,136px)] font-black uppercase leading-[0.88] tracking-[-0.05em]">
           {playerName(publicId)}
         </h1>
-        <p className="mt-6 text-2xl font-bold">{scoreLine(stats)}</p>
+        <div className="mt-10 flex flex-wrap items-end gap-x-10 gap-y-6">
+          <PetScreen
+            stage={pet.stage}
+            mood={pet.mood}
+            variant={pet.variant}
+            label={`${playerName(publicId)}'s pet. ${pet.stageText}. ${pet.moodText}`}
+          />
+          <div>
+            <p className="text-[clamp(20px,2vw,26px)] font-bold tracking-[-0.01em]">{pet.stageText}</p>
+            <p className="mt-1 text-lg text-[#3A3A3A]">{pet.moodText}</p>
+            <p className="mt-6 text-2xl font-bold">{scoreLine(stats)}</p>
+          </div>
+        </div>
       </section>
 
       <section className="border-t-[1.5px] border-[#0A0A0A] py-10">

@@ -5,6 +5,10 @@ import { Section } from '@/components/kit/Section'
 import { outlineButton } from '@/components/kit/styles'
 import { formatSol } from '@/lib/coin-stats'
 import { RACE_HOURS, scoreLine, type RacePick, type Side } from '@/lib/race'
+import type { PlayerPet } from '@/lib/pet/player-pet'
+import { Hearts, PetScreen, PetSprite } from '@/components/pet/PetBits'
+import { petVariant } from '@/lib/pet/state'
+import { playerPetStage } from '@/lib/pet/player-pet'
 
 interface LiveCoin {
   mint: string
@@ -27,7 +31,7 @@ interface RaceData {
   now: number
   round: { id: number; closesAt: number; pairs: PairView[] } | null
   picks: PickView[]
-  me: { publicId: string; name: string; won: number; lost: number; tied: number }
+  me: { publicId: string; name: string; won: number; lost: number; tied: number; pet: PlayerPet }
   board: { publicId: string; name: string; won: number }[]
 }
 
@@ -131,7 +135,7 @@ export function RaceGame() {
   const shareUrl = `https://solborn.xyz/race/u/${data.me.publicId}`
   const called = data.me.won + data.me.lost
   const shareText = called
-    ? `I called ${data.me.won} of ${called} pump.fun races right. Who goes further?`
+    ? `I called ${data.me.won} of ${called} pump.fun races right and my pet is a ${data.me.pet.stageText.split(' · ')[0]}. Who goes further?`
     : 'Two pump.fun coins, 24 hours. Who goes further?'
 
   return (
@@ -172,27 +176,38 @@ export function RaceGame() {
         )}
       </Section>
 
-      <Section title="(You)">
-        <div className="flex flex-wrap items-end justify-between gap-6">
-          <div>
+      <Section title="(You)" note="Your pet hatches with your first call. Races you win or tie feed it and make it grow.">
+        <div className="flex flex-wrap items-start gap-x-10 gap-y-8">
+          <PetScreen
+            stage={data.me.pet.stage}
+            mood={data.me.pet.mood}
+            variant={data.me.pet.variant}
+            label={`${data.me.name}'s pet. ${data.me.pet.stageText}. ${data.me.pet.moodText}`}
+          />
+          <div className="min-w-[260px] flex-1">
             <p className="text-[clamp(28px,3.6vw,48px)] font-extrabold leading-none tracking-[-0.03em]">{data.me.name}</p>
-            <p className="mt-3 text-lg text-[#3A3A3A]">
+            <p className="mt-4 text-[clamp(20px,2vw,26px)] font-bold tracking-[-0.01em]">{data.me.pet.stageText}</p>
+            <p className="mt-1 text-lg text-[#3A3A3A]">{data.me.pet.moodText}</p>
+            <dl className="mt-6 flex flex-wrap gap-x-8 gap-y-3">
+              <Hearts label="Fed" n={data.me.pet.fed} />
+            </dl>
+            <p className="mt-6 text-lg">
               {scoreLine(data.me)}
               {data.me.tied && data.me.won + data.me.lost ? ` · ${data.me.tied} tied` : ''}
             </p>
+            <a
+              className={`${outlineButton} mt-6`}
+              href={`https://x.com/intent/post?text=${encodeURIComponent(shareText)}&url=${encodeURIComponent(shareUrl)}`}
+              target="_blank"
+              rel="noreferrer"
+            >
+              Post your pet on X
+            </a>
+            <p className="mt-4 text-sm text-[#555555]">
+              Your name and pet live on a random id kept in this browser. Clear cookies and they’re gone.
+            </p>
           </div>
-          <a
-            className={outlineButton}
-            href={`https://x.com/intent/post?text=${encodeURIComponent(shareText)}&url=${encodeURIComponent(shareUrl)}`}
-            target="_blank"
-            rel="noreferrer"
-          >
-            Post your score on X
-          </a>
         </div>
-        <p className="text-sm text-[#555555]">
-          Your name is made up from a random id kept in this browser. Clear cookies and it’s gone.
-        </p>
       </Section>
 
       <Section title="(Board)" note="Most races called right.">
@@ -207,6 +222,9 @@ export function RaceGame() {
               >
                 <span>
                   <span className="mr-4 inline-block w-6 text-[#555555] tabular-nums">{i + 1}</span>
+                  <span className="mr-3 inline-block h-8 w-8 align-middle">
+                    <PetSprite stage={playerPetStage({ won: row.won, firstAt: 1 })} mood="calm" variant={petVariant(row.publicId)} frame={0} />
+                  </span>
                   <a href={`/race/u/${row.publicId}`} className="no-underline hover:underline">
                     {row.name}
                   </a>

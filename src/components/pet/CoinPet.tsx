@@ -2,47 +2,9 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { outlineButton } from '@/components/kit/styles'
-import { GRID, petPixels, type PetMood, type PetStage } from '@/lib/pet/sprite'
+import type { PetMood, PetStage } from '@/lib/pet/sprite'
+import { Hearts, PetScreen } from './PetBits'
 import { joyHearts, patsLine } from '@/lib/pet/state'
-
-const INK = { k: '#0A0A0A', b: '#1F4BFF', w: '#FFFFFF' } as const
-
-const HEART = ['.##.##.', '#######', '#######', '.#####.', '..###..', '...#...']
-
-function PetSprite({ stage, mood, variant, frame }: { stage: PetStage; mood: PetMood; variant: number; frame: 0 | 1 }) {
-  return (
-    <svg viewBox={`0 0 ${GRID} ${GRID}`} shapeRendering="crispEdges" className="block h-full w-full" aria-hidden>
-      {petPixels({ stage, mood, variant, frame }).map((p) => (
-        <rect key={`${p.x},${p.y}`} x={p.x} y={p.y} width={1} height={1} fill={INK[p.ink]} />
-      ))}
-    </svg>
-  )
-}
-
-function Heart({ full, color = '#0A0A0A', size = 3 }: { full: boolean; color?: string; size?: number }) {
-  return (
-    <svg width={7 * size} height={6 * size} viewBox="0 0 7 6" shapeRendering="crispEdges" aria-hidden>
-      {HEART.flatMap((row, y) =>
-        [...row].map((ch, x) =>
-          ch === '#' ? <rect key={`${x},${y}`} x={x} y={y} width={1} height={1} fill={full ? color : '#DADADA'} /> : null,
-        ),
-      )}
-    </svg>
-  )
-}
-
-function Hearts({ label, n }: { label: string; n: number }) {
-  return (
-    <div className="flex items-center gap-3">
-      <dt className="text-sm text-[#555555]">{label}</dt>
-      <dd className="m-0 flex gap-1" aria-label={`${n} of 4`}>
-        {[0, 1, 2, 3].map((i) => (
-          <Heart key={i} full={i < n} />
-        ))}
-      </dd>
-    </div>
-  )
-}
 
 export interface CoinPetProps {
   subdomain: string
@@ -58,18 +20,11 @@ export interface CoinPetProps {
 
 /** The coin's pixel pet: animated, with Pet and Play buttons that count toward today's Joy. */
 export function CoinPet({ subdomain, ticker, stage, mood, variant, fed, pats: initialPats, stageText, moodText }: CoinPetProps) {
-  const [frame, setFrame] = useState<0 | 1>(0)
   const [pats, setPats] = useState(initialPats)
   const [cheer, setCheer] = useState(false)
   const [jump, setJump] = useState(false)
   const [note, setNote] = useState<string | null>(null)
   const timers = useRef<ReturnType<typeof setTimeout>[]>([])
-
-  useEffect(() => {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    const t = setInterval(() => setFrame((f) => (f === 0 ? 1 : 0)), mood === 'asleep' ? 1400 : 650)
-    return () => clearInterval(t)
-  }, [mood])
 
   useEffect(() => () => timers.current.forEach(clearTimeout), [])
 
@@ -107,22 +62,14 @@ export function CoinPet({ subdomain, ticker, stage, mood, variant, fed, pats: in
 
   return (
     <div className="flex flex-wrap items-start gap-x-10 gap-y-8">
-      <div className="relative aspect-square w-[clamp(200px,24vw,264px)] flex-none border-[1.5px] border-[#0A0A0A] bg-white">
-        <div className="absolute inset-x-0 bottom-[7%] border-t-2 border-dotted border-[#DADADA]" />
-        <div
-          className="absolute inset-0 transition-transform duration-200 ease-out"
-          style={{ transform: jump ? 'translateY(-12%)' : 'none' }}
-          role="img"
-          aria-label={`$${ticker}'s pet. ${stageText}. ${moodText}`}
-        >
-          <PetSprite stage={stage} mood={shownMood} variant={variant} frame={frame} />
-        </div>
-        {cheer && (
-          <div className="pointer-events-none absolute left-1/2 top-[6%] -translate-x-1/2 animate-[petHeart_1.2s_steps(4)_forwards]">
-            <Heart full color="#1F4BFF" size={4} />
-          </div>
-        )}
-      </div>
+      <PetScreen
+        stage={stage}
+        mood={shownMood}
+        variant={variant}
+        jump={jump}
+        cheer={cheer}
+        label={`$${ticker}'s pet. ${stageText}. ${moodText}`}
+      />
 
       <div className="min-w-[260px] flex-1">
         <p className="text-[clamp(20px,2vw,26px)] font-bold tracking-[-0.01em]">{stageText}</p>

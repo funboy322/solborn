@@ -233,7 +233,9 @@ function marks(c: Canvas, kind: (typeof MARKS)[number], b: Box) {
 }
 
 function face(c: Canvas, mood: PetMood, b: Box, tiny: boolean) {
-  const ey = b.top + Math.round(b.h * 0.42)
+  // The hatchling's body is only 7 rows: face higher up, so it doesn't read as a skull.
+  const small = b.h <= 7
+  const ey = small ? b.top + 2 : b.top + Math.round(b.h * 0.42)
   const inset = Math.max(2, Math.round(b.w * 0.3))
   const lx = b.left + inset
   const rx = b.left + b.w - 1 - inset
@@ -254,10 +256,12 @@ function face(c: Canvas, mood: PetMood, b: Box, tiny: boolean) {
           c.set(x, ey - 1, 'k')
           c.set(x + 1, ey, 'k')
         }
-      c.set(mid - 2, my - 1, 'k')
+      if (!small) {
+        c.set(mid - 2, my - 1, 'k')
+        c.set(mid + 1, my - 1, 'k')
+      }
       c.set(mid - 1, my, 'k')
       c.set(mid, my, 'k')
-      c.set(mid + 1, my - 1, 'k')
       break
     case 'calm':
       dotEyes()
@@ -273,8 +277,8 @@ function face(c: Canvas, mood: PetMood, b: Box, tiny: boolean) {
         c.set(mid, my - 1, 'k')
       }
       // A drop of sweat by the right eye.
-      c.set(rx + 2, ey - 2, 'b')
-      c.set(rx + 2, ey - 1, 'b')
+      c.set(rx + (small ? 3 : 2), ey - 2, 'b')
+      c.set(rx + (small ? 3 : 2), ey - 1, 'b')
       break
     case 'asleep':
       for (const x of [lx, rx]) {
@@ -318,7 +322,8 @@ export function petPixels(look: PetLook): Pixel[] {
   const w = shape[0].length
   const left = 12 - Math.floor(w / 2)
   // Feet first, so the body covers their tops when it sinks.
-  for (const fx of [left + Math.round(w * 0.22), left + w - 1 - Math.round(w * 0.22) - 1]) {
+  const footIn = size === 1 ? 1 : Math.round(w * 0.22)
+  for (const fx of [left + footIn, left + w - 1 - footIn - 1]) {
     c.set(fx, ground - 1, 'k')
     c.set(fx + 1, ground - 1, 'k')
   }

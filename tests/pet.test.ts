@@ -12,6 +12,7 @@ import {
   petVariant,
   stageLabel,
 } from '@/lib/pet/state'
+import { playerFed, playerPet, playerPetStage } from '@/lib/pet/player-pet'
 
 const MIN = 60_000
 const HOUR = 60 * MIN
@@ -71,4 +72,27 @@ test('sprites stay on the grid for every stage, mood and variant', () => {
   const blue = (stage: PetStage) => petPixels({ stage, mood: 'calm', variant: 0, frame: 0 }).filter((p) => p.ink === 'b').length
   assert.equal(blue(4), 0)
   assert.ok(blue(5) >= 10)
+})
+
+test('player pet hatches on the first call and grows with wins', () => {
+  assert.equal(playerPetStage({ won: 0 }), 0)
+  assert.equal(playerPetStage({ won: 0, firstAt: 1 }), 1)
+  assert.equal(playerPetStage({ won: 3, firstAt: 1 }), 2)
+  assert.equal(playerPetStage({ won: 19, firstAt: 1 }), 3)
+  assert.equal(playerPetStage({ won: 20, firstAt: 1 }), 4)
+  assert.equal(playerPetStage({ won: 50, firstAt: 1 }), 5)
+})
+
+test('player pet gets hungry between wins and never dies', () => {
+  const t0 = Date.UTC(2026, 11, 23)
+  assert.equal(playerFed({ won: 0, firstAt: t0 }, t0 + 2 * HOUR), 4)
+  assert.equal(playerFed({ won: 0, firstAt: t0 }, t0 + 30 * HOUR), 2)
+  assert.equal(playerFed({ won: 1, firstAt: t0, fedAt: t0 + 29 * HOUR }, t0 + 30 * HOUR), 4)
+  assert.equal(playerFed({ won: 0, firstAt: t0 }, t0 + 100 * HOUR), 0)
+  const pet = playerPet('0123456789abcdef', { won: 4, firstAt: t0 }, t0 + 80 * HOUR)
+  assert.equal(pet.stage, 2)
+  assert.equal(pet.mood, 'asleep')
+  assert.equal(pet.stageText, 'Kid · 4 races won, 4 more to grow')
+  assert.equal(playerPet('0123456789abcdef', { won: 0 }, t0).moodText, 'Hatches with your first call.')
+  assert.equal(playerPet('0123456789abcdef', { won: 51, firstAt: t0 }, t0).stageText, 'Champion · 51 races won')
 })

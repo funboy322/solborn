@@ -11,6 +11,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { isRedisConfigured } from '@/lib/redis'
 import { playerName, type RacePick } from '@/lib/race'
+import { playerPet } from '@/lib/pet/player-pet'
 import { currentRound, playerStats, publicIdOf, recentPicks, settleDue, topPlayers } from '@/lib/race-store'
 import { getCoinStatsBatch } from '@/lib/pump/coin-stats-server'
 import { playerSecret, setPlayerCookie } from '@/lib/race-cookie'
@@ -30,6 +31,8 @@ export async function GET(req: NextRequest) {
       console.error('[race] settle on load failed', e instanceof Error ? e.message : e),
     )
     const stats = await playerStats(player)
+    // Players from before the pet existed: they hatched with their oldest call on record.
+    if (!stats.firstAt && picks.length) stats.firstAt = Math.min(...picks.map((p) => p.pickedAt))
 
     const liveMints = [
       ...(round?.pairs.flatMap((p) => [p.a.mint, p.b.mint]) ?? []),
@@ -55,7 +58,7 @@ export async function GET(req: NextRequest) {
       picks: picks.map((p: RacePick) =>
         p.outcome ? p : { ...p, nowA: progress(p.a.mint), nowB: progress(p.b.mint) },
       ),
-      me: { publicId: player, name: playerName(player), ...stats },
+      me: { publicId: player, name: playerName(player), ...stats, pet: playerPet(player, stats, now) },
       board: board.map((b) => ({ publicId: b.player, name: playerName(b.player), won: b.won })),
     })
     if (fresh) setPlayerCookie(res, secret)

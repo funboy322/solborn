@@ -170,6 +170,10 @@ export interface PlayerStats {
   won: number
   lost: number
   tied: number
+  /** First call ever (ms): the player's pet hatches then. */
+  firstAt?: number
+  /** Last race won or tied (ms): the pet's last meal. */
+  fedAt?: number
 }
 
 /** "7 of 9 right" style score line; ties are left out of the count. */

@@ -141,6 +141,7 @@ export async function placePick(
   tx.zadd(picksKey(player), { score: now, member: pair })
   tx.zremrangebyrank(picksKey(player), 0, -HISTORY_KEEP - 1)
   tx.zadd(DUE_KEY, { score: pick.endsAt, member: `${player}|${pair}` })
+  tx.hsetnx(statsKey(player), 'firstAt', now)
   await tx.exec()
   return { pick }
 }
@@ -159,7 +160,10 @@ export async function recentPicks(player: string, count = 20): Promise<RacePick[
 export async function playerStats(player: string): Promise<PlayerStats> {
   const h = await getRedis().hgetall<Record<string, number | string>>(statsKey(player))
   const n = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0)
-  return { won: n(h?.won), lost: n(h?.lost), tied: n(h?.tied) }
+  const stats: PlayerStats = { won: n(h?.won), lost: n(h?.lost), tied: n(h?.tied) }
+  if (n(h?.firstAt) > 0) stats.firstAt = n(h?.firstAt)
+  if (n(h?.fedAt) > 0) stats.fedAt = n(h?.fedAt)
+  return stats
 }
 
 export async function topPlayers(count = 10): Promise<{ player: string; won: number }[]> {
@@ -207,6 +211,7 @@ export async function settleDue(now = Date.now(), only?: { player: string; picks
     const tx = redis.pipeline()
     tx.set(pickKey(player, pick.pairId), done, { ex: PICK_TTL })
     tx.hincrby(statsKey(player), outcome, 1)
+    if (outcome !== 'lost') tx.hset(statsKey(player), { fedAt: now })
     if (outcome === 'won') tx.zincrby(BOARD_KEY, 1, player)
     await tx.exec()
     if (only) {
