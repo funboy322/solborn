@@ -268,10 +268,11 @@ export function VillageGame() {
       D.decor(g, width, view.district, seed, t)
       for (let i = 0; i < plots; i++) {
         const c = street[i]
-        if (c) D.house(g, i, { tier: houseTier(c.stage), variant: c.variant, beta: c.beta, house: c.house }, t)
+        if (c) D.house(g, i, { tier: houseTier(c.stage), variant: c.variant, beta: c.beta, house: c.house, decor: c.decor }, t)
         else D.emptyPlot(g, i)
         D.signpost(g, i, !c)
       }
+      street.forEach((c, i) => c.decor && D.yard(g, i, c.decor, t, houseTier(c.stage)))
       const frame = (still ? 0 : t % 2) as 0 | 1
       street.forEach((c, i) =>
         D.pet(g, { stage: c.stage, mood: c.stage === 0 ? 'calm' : 'happy', variant: c.variant, beta: c.beta }, plotCenter(i) + 22, ROAD_TOP + 18, frame),

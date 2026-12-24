@@ -6,6 +6,7 @@
  */
 
 import { petPixels, GRID, type PetMood, type PetStage } from '@/lib/pet/sprite'
+import { ROOF_PAINT, type HouseDecor } from '@/lib/village/decor'
 import {
   HOUSE_BASE,
   MARGIN,
@@ -212,9 +213,11 @@ export interface HouseLook {
   variant: number
   beta: boolean
   house: boolean
+  decor?: HouseDecor
 }
 
 export function roofColors(look: HouseLook): [string, string] {
+  if (look.decor && look.decor.roof !== 'auto') return ROOF_PAINT[look.decor.roof]
   if (look.house) return ['#2b2b2b', '#111111']
   if (look.beta) return [BLUE, '#27489a']
   return ROOFS[look.variant % ROOFS.length]
@@ -433,4 +436,104 @@ export function art(g: Ctx, a: Art, x: number, y: number, outline = true) {
 /** A small acorn, for the counter. */
 export function acorn(g: Ctx, x: number, y: number) {
   art(g, { rows: ['.KKK.', 'KKKKK', '.BBB.', '.BBB.', '..B..'], colors: { K: '#6e4224', B: '#c98a52' } }, x, y)
+}
+
+/** Top of the creator's garden across the road from plot i. */
+export const GARDEN_TOP = 157
+
+/** The creator's touches: a fenced garden across the road and one thing by the house. */
+const WALL_HALF: Record<HouseTier, number> = { nest: 16, tent: 22, cabin: 25, house: 30, big: 34, manor: 36 }
+
+export function yard(g: Ctx, i: number, d: HouseDecor, t: number, tier: HouseTier) {
+  const cx = plotCenter(i)
+  const top = GARDEN_TOP
+  if (d.garden !== 'none') {
+    px(g, cx - 20, top + 1, 40, 14, '#8a5a34')
+    for (let y = top + 3; y < top + 15; y += 4) px(g, cx - 19, y, 38, 1, '#6e4426')
+    for (let k = 0; k < 5; k++) {
+      const x = cx - 16 + k * 8
+      for (const y of [top + 4, top + 10]) {
+        switch (d.garden) {
+          case 'flowers': {
+            const c = ['#ff7a9c', '#ffd84a', '#ffffff', '#b98cff', '#ff9a4a'][(k + (y >> 2)) % 5]
+            px(g, x + 1, y + 1, 1, 3, '#3f8a3a')
+            px(g, x, y - 1, 3, 3, c)
+            px(g, x + 1, y, 1, 1, '#ffe9a0')
+            break
+          }
+          case 'pumpkins':
+            px(g, x + 1, y - 1, 1, 2, '#3f8a3a')
+            px(g, x - 1, y, 5, 4, '#e07a1f')
+            px(g, x + 1, y, 1, 4, '#b85c12')
+            px(g, x - 1, y + 3, 5, 1, OUTLINE)
+            break
+          case 'sunflowers':
+            px(g, x + 1, y - 3, 1, 6, '#3f8a3a')
+            px(g, x - 1, y - 6, 5, 5, '#ffd23a')
+            px(g, x, y - 5, 3, 3, '#7a4a1e')
+            break
+          case 'mushrooms':
+            px(g, x + 1, y + 1, 2, 3, '#f4ead6')
+            px(g, x - 1, y - 1, 6, 3, k % 2 ? '#d83a3a' : '#c98a52')
+            px(g, x, y - 1, 1, 1, '#ffffff')
+            px(g, x + 3, y, 1, 1, '#ffffff')
+            break
+        }
+      }
+    }
+  }
+  if (d.fence !== 'none') {
+    const l = cx - 24
+    const r = cx + 23
+    const b = top + 18
+    if (d.fence === 'hedge') {
+      for (const [x, y, w, h] of [[l, top - 2, 48, 4], [l, top - 2, 4, 22], [r - 3, top - 2, 4, 22], [l, b - 2, 18, 4], [r - 17, b - 2, 18, 4]]) {
+        px(g, x, y, w, h, '#3f7f3a')
+        for (let k = 0; k < w; k += 3) px(g, x + k, y, 1, 1, '#5aa04f')
+      }
+    } else {
+      const post = d.fence === 'white' ? '#f6f1e6' : WOOD
+      const rail = d.fence === 'white' ? '#d9d1c4' : WOOD_DARK
+      for (const y of [top, b]) px(g, l, y, r - l + 1, 1, rail)
+      px(g, l, top, 1, b - top, rail)
+      px(g, r, top, 1, b - top, rail)
+      for (let x = l; x <= r; x += 4) {
+        if (x > cx - 7 && x < cx + 6) continue // a gap to walk in
+        px(g, x, top - 3, 2, 5, post)
+        px(g, x, b - 3, 2, 5, post)
+      }
+      for (let y = top; y <= b; y += 4) {
+        px(g, l - 1, y - 2, 2, 4, post)
+        px(g, r - 1, y - 2, 2, 4, post)
+      }
+    }
+  }
+  // Just past the wall, but not onto the next plot's sign.
+  const x = cx + Math.min(WALL_HALF[tier] + 6, 37)
+  const base = HOUSE_BASE
+  switch (d.extra) {
+    case 'mailbox':
+      px(g, x, base - 8, 1, 8, WOOD_DARK)
+      px(g, x - 3, base - 13, 7, 5, BLUE)
+      px(g, x - 3, base - 13, 7, 1, OUTLINE)
+      px(g, x + 4, base - 15 + (t % 2), 1, 4, '#d83a3a')
+      break
+    case 'lamp':
+      lamp(g, x, base)
+      break
+    case 'bench':
+      px(g, x - 6, base - 6, 12, 2, WOOD)
+      px(g, x - 6, base - 10, 12, 2, WOOD_LIGHT)
+      px(g, x - 5, base - 4, 1, 4, WOOD_DARK)
+      px(g, x + 4, base - 4, 1, 4, WOOD_DARK)
+      break
+    case 'well':
+      px(g, x - 5, base - 7, 10, 7, '#9a9a9a')
+      for (let k = 0; k < 10; k += 3) px(g, x - 5 + k, base - 7, 2, 2, '#bdbdbd')
+      px(g, x - 5, base - 7, 10, 1, OUTLINE)
+      px(g, x - 5, base - 16, 1, 9, WOOD_DARK)
+      px(g, x + 4, base - 16, 1, 9, WOOD_DARK)
+      px(g, x - 7, base - 18, 14, 3, '#c2453a')
+      break
+  }
 }

@@ -11,6 +11,7 @@ import { betaNumberFromRank } from '@/lib/pet/beta'
 import { HOUSE_SLUG } from '@/lib/house-coin'
 import { SBORN_TOKEN_ADDRESS } from '@/lib/sborn'
 import type { PetStage } from '@/lib/pet/sprite'
+import { cleanDecor, decorKey, type HouseDecor } from './decor'
 
 export interface VillageCoin {
   slug: string
@@ -21,6 +22,8 @@ export interface VillageCoin {
   beta: boolean
   /** SolBorn's own coin. */
   house: boolean
+  /** How its creator dressed up the house. */
+  decor: HouseDecor
 }
 
 export interface VillageSnapshot {
@@ -28,7 +31,7 @@ export interface VillageSnapshot {
   readAt: number
 }
 
-const CACHE_KEY = 'village:snap'
+export const CACHE_KEY = 'village:snap'
 const CACHE_SECONDS = 60
 const MAX_COINS = 400
 
@@ -59,7 +62,13 @@ export async function villageSnapshot(): Promise<VillageSnapshot> {
   const ranks = await Promise.all(live.map((r) => redis.zrank('beta:coins', r.slug).catch(() => null)))
   const beta = new Set(live.filter((_, i) => betaNumberFromRank(ranks[i]) !== null).map((r) => r.slug))
 
-  const coins = rows.map((r): VillageCoin => {
+  const decors: unknown[] = []
+  for (let i = 0; i < rows.length; i += 100) {
+    const part = rows.slice(i, i + 100).map((r) => decorKey(r.slug))
+    decors.push(...((await redis.mget<unknown[]>(...part).catch(() => part.map(() => null))) ?? []))
+  }
+
+  const coins = rows.map((r, i): VillageCoin => {
     const s = r.mint ? (stats[r.mint] ?? null) : null
     const stage = petStage(Boolean(r.mint), s)
     return {
@@ -70,6 +79,7 @@ export async function villageSnapshot(): Promise<VillageSnapshot> {
       variant: petVariant(r.slug),
       beta: beta.has(r.slug),
       house: r.slug === HOUSE_SLUG,
+      decor: cleanDecor(decors[i]),
     }
   })
   const snap = { coins, readAt: Date.now() }

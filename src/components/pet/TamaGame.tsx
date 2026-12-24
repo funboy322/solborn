@@ -10,6 +10,7 @@ import { useSolanaSigner } from '@/lib/hooks/useSolanaSigner'
 import { signPetSignIn } from '@/lib/pet/wallet-signin'
 import { Hearts, PetScreen } from './PetBits'
 import { CandleGame } from './CandleGame'
+import { HouseEditor } from '@/components/village/HouseEditor'
 
 interface PetView {
   publicId: string
@@ -449,6 +450,7 @@ function YourCoins({ coins, onChange }: { coins: Coins; onChange: () => void }) 
                 Sign out
               </button>
             </p>
+            {coins.coins.length > 0 && <HouseEditor coins={coins.coins} />}
           </>
         )}
       </div>

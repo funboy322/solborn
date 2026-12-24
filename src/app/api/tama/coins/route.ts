@@ -33,23 +33,18 @@ import { hearts, isAsleep, tamaMood, tamaMoodText, type TamaAction } from '@/lib
 import { coinTamaAction, peekCoinTamas, type CoinTamaState } from '@/lib/pet/tama-store'
 import { publicIdOf } from '@/lib/race-store'
 import { playerSecret, setPlayerCookie } from '@/lib/race-cookie'
+import { WALLET_COOKIE, WALLET_SESSION_TTL, sessionWallet, walletSessionKey } from '@/lib/pet/wallet-session'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
-const COOKIE = 'sb_pet_wallet'
-const SESSION_TTL = 30 * 24 * 60 * 60
+const COOKIE = WALLET_COOKIE
+const SESSION_TTL = WALLET_SESSION_TTL
 const MAX_COINS = 20
-const sessionKey = (token: string) => `petwallet:${token}`
+const sessionKey = walletSessionKey
 const ACTIONS: TamaAction[] = ['feed', 'sleep', 'wake', 'game']
 
 const err = (error: string, status = 400) => NextResponse.json({ error }, { status })
-
-async function sessionWallet(req: NextRequest): Promise<string | null> {
-  const token = req.cookies.get(COOKIE)?.value
-  if (!token || !/^[0-9a-f]{64}$/.test(token)) return null
-  return (await getRedis().get<string>(sessionKey(token))) ?? null
-}
 
 interface CoinBase {
   slug: string
