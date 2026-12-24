@@ -45,6 +45,7 @@ import {
   type VillagePlayer,
 } from '@/lib/village/requests'
 import { dayOf } from '@/lib/pet/state'
+import { FLOWERS_DRAWN, NO_TRACES, flowerColor, tracesLine, type Traces } from '@/lib/village/traces'
 import { CandleGame } from '@/components/pet/CandleGame'
 import * as D from './draw'
 
@@ -78,6 +79,7 @@ const ERRORS: Record<string, string> = {
   'rate-limited': 'Slow down a little. Try again in a minute.',
   busy: 'One thing at a time.',
   'no-pet': 'Open /pet once to hatch your own pet first.',
+  'no-pet-flower': 'Open /pet once to hatch your own pet, then you can leave flowers.',
 }
 
 type View = { kind: 'map' } | { kind: 'street'; district: DistrictId; street: number }
@@ -109,6 +111,8 @@ export function VillageGame() {
   const [snacks, setSnacks] = useState<number | null>(null)
   const [playing, setPlaying] = useState<VillageCoin | null>(null)
   const [shopNote, setShopNote] = useState<string | null>(null)
+  const [traces, setTraces] = useState<Record<string, Traces>>({})
+  const [flowered, setFlowered] = useState<Set<string>>(() => new Set())
 
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const pos = useRef<Point>({ x: 24, y: 150 })
@@ -116,12 +120,21 @@ export function VillageGame() {
   const visitOnArrive = useRef(false)
   const keys = useRef(new Set<string>())
   const pickingUp = useRef(false)
+  const visited = useRef(new Set<string>())
+  const tracesRef = useRef(traces)
+  useEffect(() => {
+    tracesRef.current = traces
+  }, [traces])
 
   useEffect(() => {
     let live = true
     fetch('/api/village', { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error('village'))))
-      .then((body: { coins: VillageCoin[] }) => live && setCoins(body.coins))
+      .then((body: { coins: VillageCoin[]; traces?: Record<string, Traces> }) => {
+        if (!live) return
+        setCoins(body.coins)
+        setTraces(body.traces ?? {})
+      })
       .catch(() => live && setFailed(true))
     fetch('/api/tama', { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
@@ -144,6 +157,17 @@ export function VillageGame() {
       live = false
     }
   }, [])
+
+  // Flowers this browser left today, so the button can say so.
+  const flowerKey = `village:flowers:${day}`
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(flowerKey) ?? '[]')
+      setFlowered(new Set(Array.isArray(saved) ? saved.filter((x): x is string => typeof x === 'string') : []))
+    } catch {
+      setFlowered(new Set())
+    }
+  }, [flowerKey])
 
   const byDistrict = useMemo(() => {
     const out = Object.fromEntries(DISTRICTS.map((d) => [d.id, [] as VillageCoin[]])) as Record<DistrictId, VillageCoin[]>
@@ -273,6 +297,10 @@ export function VillageGame() {
         D.signpost(g, i, !c)
       }
       street.forEach((c, i) => c.decor && D.yard(g, i, c.decor, t, houseTier(c.stage)))
+      street.forEach((c, i) => {
+        const n = Math.min(tracesRef.current[c.slug]?.flowers ?? 0, FLOWERS_DRAWN)
+        if (n > 0) D.guestFlowers(g, i, Array.from({ length: n }, (_, k) => flowerColor(c.slug, k, D.GUEST_FLOWERS)))
+      })
       const frame = (still ? 0 : t % 2) as 0 | 1
       street.forEach((c, i) =>
         D.pet(g, { stage: c.stage, mood: c.stage === 0 ? 'calm' : 'happy', variant: c.variant, beta: c.beta }, plotCenter(i) + 22, ROAD_TOP + 18, frame),
@@ -341,6 +369,11 @@ export function VillageGame() {
           lastNear = n
           setNear(n)
           setNote(null)
+          const c = n !== null ? street[n] : undefined
+          if (c && !visited.current.has(c.slug)) {
+            visited.current.add(c.slug)
+            void guest('visit', c.slug)
+          }
         }
         if (visitOnArrive.current && !target.current) visitOnArrive.current = false
         // Walk over a lost item to pick it up.
@@ -435,6 +468,39 @@ export function VillageGame() {
     setBusy(true)
     await act({ action: 'return', slug: c.slug }, thanks(c.ticker))
     setBusy(false)
+  }
+
+  /** Tell the village you came by, or left a flower. */
+  async function guest(action: 'visit' | 'flower', slug: string): Promise<{ ok: boolean; error?: string; added?: boolean }> {
+    try {
+      const res = await fetch('/api/village/guest', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, slug }),
+      })
+      const r = await res.json().catch(() => ({}))
+      if (r.traces) setTraces((all) => ({ ...all, [slug]: r.traces }))
+      return { ok: res.ok, error: r.error, added: r.added }
+    } catch {
+      return { ok: false }
+    }
+  }
+
+  async function leaveFlower(c: VillageCoin) {
+    if (busy) return
+    setBusy(true)
+    const r = await guest('flower', c.slug)
+    setBusy(false)
+    if (!r.ok) {
+      setNote(r.error === 'no-pet' ? ERRORS['no-pet-flower'] : r.error === 'rate-limited' ? ERRORS['rate-limited'] : 'Couldn’t reach the village. Try again.')
+      return
+    }
+    const next = new Set(flowered).add(c.slug)
+    setFlowered(next)
+    try {
+      localStorage.setItem(flowerKey, JSON.stringify([...next]))
+    } catch {}
+    setNote(r.added ? `You left a flower at $${c.ticker}’s door.` : `You already left $${c.ticker} a flower today.`)
   }
 
   async function petIt(c: VillageCoin) {
@@ -534,9 +600,13 @@ export function VillageGame() {
             <>
               <p className="text-[clamp(28px,3vw,40px)] font-black tracking-[-0.02em]">${nearCoin.ticker}</p>
               <p className="mt-1 text-lg text-[#3A3A3A]">{nearCoin.stageText}</p>
+              <p className="mt-1 text-sm text-[#555555]">{tracesLine(traces[nearCoin.slug] ?? NO_TRACES)}</p>
               <div className="mt-5 flex flex-wrap gap-3">
                 <button type="button" className={accentButton} disabled={busy} onClick={() => void petIt(nearCoin)}>
                   Pet
+                </button>
+                <button type="button" className={outlineButton} disabled={busy || flowered.has(nearCoin.slug)} onClick={() => void leaveFlower(nearCoin)}>
+                  {flowered.has(nearCoin.slug) ? 'Flower left' : 'Leave a flower'}
                 </button>
                 <a className={outlineButton} href={`https://${nearCoin.slug}.solborn.xyz`}>
                   Coin page

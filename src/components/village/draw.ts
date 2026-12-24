@@ -537,3 +537,21 @@ export function yard(g: Ctx, i: number, d: HouseDecor, t: number, tier: HouseTie
       break
   }
 }
+
+/** Colours of the flowers guests leave; which is which is fixed per house. */
+export const GUEST_FLOWERS = ['#ff7a9c', '#ffd84a', '#ffffff', '#b98cff', '#ff9a4a', '#7ad0ff'] as const
+
+/** Flowers guests left today, lying on the road at the door of plot i. */
+export function guestFlowers(g: Ctx, i: number, colors: readonly string[]) {
+  const cx = plotCenter(i)
+  colors.forEach((c, k) => {
+    const x = cx - 12 - k * 4 // left of where a visitor stands at the door
+    const y = ROAD_TOP + 4 + (k % 2) * 3
+    px(g, x + 1, y + 2, 1, 3, '#3f8a3a')
+    px(g, x, y + 3, 1, 1, '#3f8a3a')
+    px(g, x, y, 3, 3, c)
+    px(g, x + 1, y + 1, 1, 1, '#ffe9a0')
+    px(g, x - 1, y + 1, 1, 1, OUTLINE)
+    px(g, x + 3, y + 1, 1, 1, OUTLINE)
+  })
+}

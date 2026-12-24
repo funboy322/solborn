@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
+import { tracesLine, type Traces } from '@/lib/village/traces'
 import type { PetStage } from '@/lib/pet/sprite'
 import { pillButton, outlineButton } from '@/components/kit/styles'
 import { MARGIN, PLOT_W, ROAD_TOP, SCENE_H, districtOf, houseTier, plotCenter } from '@/lib/village/layout'
@@ -101,6 +102,7 @@ export function HouseEditor({ coins }: { coins: EditorCoin[] }) {
   const [saved, setSaved] = useState<HouseDecor>(PLAIN_DECOR)
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState<string | null>(null)
+  const [traces, setTraces] = useState<Traces | null>(null)
   const coin = coins.find((c) => c.slug === slug) ?? coins[0]
 
   const coinSlug = coin?.slug
@@ -114,6 +116,11 @@ export function HouseEditor({ coins }: { coins: EditorCoin[] }) {
         setDecor(b.decor)
         setSaved(b.decor)
       })
+      .catch(() => {})
+    setTraces(null)
+    fetch(`/api/village/guest?slug=${encodeURIComponent(coinSlug)}`, { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((b: { traces?: Traces } | null) => live && b?.traces && setTraces(b.traces))
       .catch(() => {})
     return () => {
       live = false
@@ -184,6 +191,7 @@ export function HouseEditor({ coins }: { coins: EditorCoin[] }) {
       <div className="mt-6 flex flex-wrap items-start gap-x-10 gap-y-6">
         <div className="flex-[0_0_272px]">
           <Preview coin={coin} decor={decor} />
+          {traces && <p className="mt-2 text-sm text-[#555555]">{tracesLine(traces)}</p>}
         </div>
         <div className="min-w-0 flex-[1_1_320px]">
           <Choices part="roof" label="Roof" ids={ROOF_IDS} decor={decor} onPick={pick('roof')} />
