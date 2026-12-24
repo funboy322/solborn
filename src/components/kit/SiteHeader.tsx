@@ -24,6 +24,7 @@ export function SiteHeader() {
         <Link href="/discover" className="no-underline hover:text-[#555555]">Discover</Link>
         <Link href="/race" className="no-underline hover:text-[#555555]">Race</Link>
         <Link href="/pet" className="no-underline hover:text-[#555555]">Pet</Link>
+        <Link href="/village" className="no-underline hover:text-[#555555]">Village</Link>
         <Link href="/#fee" className="no-underline hover:text-[#555555]">Fee</Link>
         <ConnectWallet />
       </nav>

@@ -8,6 +8,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { path: '/', priority: 1.0, changeFrequency: 'weekly' as const },
     { path: '/discover', priority: 0.8, changeFrequency: 'daily' as const },
     { path: '/race', priority: 0.7, changeFrequency: 'daily' as const },
+    { path: '/village', priority: 0.7, changeFrequency: 'daily' as const },
     { path: '/pet', priority: 0.6, changeFrequency: 'weekly' as const },
     { path: '/privacy', priority: 0.3, changeFrequency: 'yearly' as const },
   ]
