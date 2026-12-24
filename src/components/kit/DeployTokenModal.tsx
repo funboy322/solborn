@@ -107,20 +107,21 @@ export function DeployTokenModal({
     // The server reads name+ticker+description from the Redis mirror. If the
     // owner edited any of those since the last Republish, the mirror is stale
     // and prepare-create would either fail (ticker-missing) or bake the OLD
-    // metadata into the mint. Sync first, ignore errors (best-effort — if the
-    // caller isn't the owner, sync 403s but prepare-create still works when
-    // the mirror already has a ticker).
-    // One wallet signature authorises the sync; it is reused after the deploy
-    // (valid for 5 min). If the user declines, skip the syncs and carry on.
-    let syncAuth: SubdomainAuth | null = null
+    // metadata into the mint. Sync first, ignore sync errors (best-effort).
+    // One wallet signature (valid for 5 min) authorises the sync, the
+    // prepare-create call and the sync after the deploy. prepare-create
+    // refuses to build a transaction without it, so a declined signature stops here.
+    let syncAuth: SubdomainAuth
     try {
       syncAuth = await signSubdomainAuth(signer, 'sync', subdomain)
     } catch (e) {
-      console.warn('[deploy] sync signature declined, skipping mirror sync', e)
+      console.warn('[deploy] signature declined', e)
+      setState({ kind: 'error', message: 'The wallet did not sign. Nothing was sent.' })
+      return
     }
 
     try {
-      if (syncAuth) await fetch('/api/subdomain/sync', {
+      await fetch('/api/subdomain/sync', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -149,6 +150,7 @@ export function DeployTokenModal({
           subdomain,
           userPubkey: signer.publicKey.toBase58(),
           devBuySol,
+          auth: syncAuth,
         }),
       })
       if (!res.ok) {
@@ -289,7 +291,7 @@ export function DeployTokenModal({
         },
       }
       // Re-sign if the earlier signature is about to expire (slow confirmation).
-      if (!syncAuth || Date.now() - syncAuth.issuedAt > SUBDOMAIN_AUTH_TTL_MS - 60_000) {
+      if (Date.now() - syncAuth.issuedAt > SUBDOMAIN_AUTH_TTL_MS - 60_000) {
         syncAuth = await signSubdomainAuth(signer, 'sync', subdomain)
       }
       const syncRes = await fetch('/api/subdomain/sync', {

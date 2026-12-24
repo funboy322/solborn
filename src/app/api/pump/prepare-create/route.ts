@@ -2,7 +2,7 @@
  * /api/pump/prepare-create
  *
  * Builds the deploy transaction for a claimed subdomain:
- *   { subdomain, userPubkey, devBuySol? }
+ *   { subdomain, userPubkey, devBuySol?, auth }
  *   → { txBase64, mintPubkey, name, symbol, uri, blockhash,
  *       lastValidBlockHeight, devBuySol, estimatedTokens,
  *       feeLamports, feeSol, holderDiscount }
@@ -17,7 +17,8 @@
  * can only ever be created by this exact transaction, and only until its
  * blockhash expires. The client adds the wallet signature and sends it.
  *
- * Only the slug's owner may call it, and one call per slug runs at a time
+ * Only the slug's owner may call it, with a wallet signature (`auth`, the
+ * same 'sync' signature the modal uses to republish), and one call per slug runs at a time
  * (subdomain:deploy-lock:<slug>, shared with sync). A call that outlives the
  * lock window returns no transaction. The mint, owner and lastValidBlockHeight
  * are recorded under subdomain:pending-mint:<slug> for 7 days. On the next
@@ -50,6 +51,8 @@ import { BETA_FREE_LAUNCHES, chargedFeeLamports, getTreasury } from '@/lib/launc
 import { getSbornBalance } from '@/lib/sborn-balance'
 import { isSbornHolder } from '@/lib/sborn'
 import { clientIp, hitRateLimit, visitorKey } from '@/lib/rate-limit'
+import { prepareAuthError } from '@/lib/pump/prepare-auth'
+import type { SubdomainAuth } from '@/lib/subdomain-auth'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -60,12 +63,13 @@ interface Body {
   userPubkey: string
   /** SOL amount for the initial dev-buy in the same tx. 0 = create-only. */
   devBuySol?: number
+  /** The wallet's 'sync' signature for this slug (see prepare-auth.ts). */
+  auth?: SubdomainAuth
 }
 
 // Hard cap so a fat-fingered "500" cannot drain a wallet.
 const MAX_DEV_BUY_SOL = 5
-// The route needs no signature (the wallet signs the transaction itself), so
-// cap calls per visitor: each one holds the slug's deploy for up to ~90 s.
+// Each call holds the slug's deploy for up to ~90 s, so cap calls per visitor too.
 const PREPARES_PER_HOUR = 30
 const HOUR_MS = 60 * 60 * 1000
 
@@ -102,6 +106,11 @@ export async function POST(req: NextRequest) {
   } catch {
     return bad('invalid-pubkey')
   }
+
+  // Without this, anyone who knows the owner's (public) address could keep
+  // the owner's deploy blocked.
+  const authError = prepareAuthError(subdomain, user.toBase58(), body.auth)
+  if (authError) return bad(authError, 401)
 
   try {
     const hits = await hitRateLimit(getRedis(), `pump-prepare:${visitorKey(clientIp(req))}`, PREPARES_PER_HOUR, HOUR_MS)
