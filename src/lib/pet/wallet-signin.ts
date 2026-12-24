@@ -9,7 +9,9 @@ export const WALLET_SIGNIN_TTL_MS = 5 * 60 * 1000
 
 export function buildPetSignInMessage(wallet: string, issuedAt: number): string {
   return [
-    'SolBorn: sign in to look after your coins’ pets',
+    // Plain ASCII on purpose: some wallets rewrite curly quotes before signing,
+    // and then the signature no longer matches the text the server rebuilds.
+    "SolBorn: sign in to look after your coins' pets",
     'This is a message, not a transaction. It moves nothing.',
     `Wallet: ${wallet}`,
     `Issued: ${issuedAt}`,
