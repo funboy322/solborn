@@ -385,3 +385,52 @@ export function houseHit(x: number, y: number, plots: number): number | null {
   const i = Math.floor((x - MARGIN) / PLOT_W)
   return i >= 0 && i < plots && Math.abs(x - plotCenter(i)) < 34 ? i : null
 }
+
+interface Art {
+  rows: string[]
+  colors: Record<string, string>
+}
+
+/** Hats, drawn centred with their bottom row on the pet's head. */
+export const HAT_ART: Record<string, Art> = {
+  cap: { rows: ['..BBBB....', '.BBWBBB...', '.BBBBBBBBB'], colors: { B: BLUE, W: '#ffffff' } },
+  flower: { rows: ['.P.P.', 'PPYPP', '.P.P.', '..G..'], colors: { P: '#ff7aa2', Y: '#ffd84a', G: '#4f8f33' } },
+  bow: { rows: ['RR.RR', 'RRKRR', 'RR.RR'], colors: { R: '#e2453a', K: '#8a2b25' } },
+  beanie: { rows: ['...W...', '..GGG..', '.GGGGG.', 'GGGGGGG', 'LLLLLLL'], colors: { W: '#ffffff', G: '#4f8a5b', L: '#8fc79a' } },
+  party: { rows: ['...Y...', '...P...', '..PYP..', '..PPP..', '.PYPYP.', 'PPPPPPP'], colors: { Y: '#ffd84a', P: '#b48cff' } },
+  straw: { rows: ['...SSSS...', '..SSSSSS..', '..RRRRRR..', 'SSSSSSSSSS'], colors: { S: '#e8c35a', R: '#e2453a' } },
+  crown: { rows: ['Y.Y.Y.Y', 'YYYYYYY', 'YRYBYRY', 'YYYYYYY'], colors: { Y: '#ffd84a', R: '#e2453a', B: BLUE } },
+}
+
+/** Lost items lying on the road. */
+export const ITEM_ART: Record<string, Art> = {
+  hat: { rows: ['..RRR..', '.RRRRR.', 'RRRRRRR'], colors: { R: '#e2453a' } },
+  scarf: { rows: ['BWBWBWB', 'BWBWBWB', '.....WB', '.....BW'], colors: { B: BLUE, W: '#ffffff' } },
+  ball: { rows: ['.RRR.', 'RRWRR', 'WWWWW', 'RRWRR', '.RRR.'], colors: { R: '#e2453a', W: '#ffffff' } },
+  sock: { rows: ['RR..', 'WW..', 'RR..', 'WWWW', 'RRRR'], colors: { R: '#e2453a', W: '#ffffff' } },
+  bone: { rows: ['W.....W', 'WWWWWWW', 'W.....W'], colors: { W: '#fffaf0' } },
+}
+
+/** Draw pixel art centred on x with its bottom row at y. */
+export function art(g: Ctx, a: Art, x: number, y: number, outline = true) {
+  const w = Math.max(...a.rows.map((r) => r.length))
+  const ox = Math.round(x - w / 2)
+  const oy = y - a.rows.length + 1
+  if (outline)
+    a.rows.forEach((r, j) => {
+      for (let i = 0; i < r.length; i++) if (r[i] !== '.') {
+        px(g, ox + i - 1, oy + j, 1, 1, OUTLINE)
+        px(g, ox + i + 1, oy + j, 1, 1, OUTLINE)
+        px(g, ox + i, oy + j - 1, 1, 1, OUTLINE)
+        px(g, ox + i, oy + j + 1, 1, 1, OUTLINE)
+      }
+    })
+  a.rows.forEach((r, j) => {
+    for (let i = 0; i < r.length; i++) if (r[i] !== '.') px(g, ox + i, oy + j, 1, 1, a.colors[r[i]] ?? OUTLINE)
+  })
+}
+
+/** A small acorn, for the counter. */
+export function acorn(g: Ctx, x: number, y: number) {
+  art(g, { rows: ['.KKK.', 'KKKKK', '.BBB.', '.BBB.', '..B..'], colors: { K: '#6e4224', B: '#c98a52' } }, x, y)
+}

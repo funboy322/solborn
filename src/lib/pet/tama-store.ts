@@ -232,3 +232,17 @@ export async function earnCoinSnack(id: string, now = Date.now()): Promise<void>
   if (used >= COIN_SNACKS_PER_DAY || num(raw.snacks) >= MAX_SNACKS) return
   await redis.hset(key(id), { coinDay: day, coinSnacks: used + 1, snacks: num(raw.snacks) + 1 })
 }
+
+// Take one snack only if there is one: check and decrement in one step.
+const SPEND_SNACK_SCRIPT = `local s = tonumber(redis.call("HGET", KEYS[1], "snacks") or "0")
+if s and s >= 1 then return redis.call("HINCRBY", KEYS[1], "snacks", -1) else return -1 end`
+
+/** Spend one of the player's snacks (for a village request). Returns snacks left, or -1 when there were none. */
+export async function spendSnack(id: string): Promise<number> {
+  return Number(await getRedis().eval(SPEND_SNACK_SCRIPT, [key(id)], []))
+}
+
+/** Give a snack back, when what it was spent on failed after all. */
+export async function refundSnack(id: string): Promise<void> {
+  await getRedis().hincrby(key(id), 'snacks', 1)
+}

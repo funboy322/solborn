@@ -31,6 +31,21 @@ import {
   type Point,
 } from '@/lib/village/layout'
 import type { VillageCoin } from '@/lib/village/snapshot'
+import {
+  HATS,
+  ITEMS,
+  REQUEST_GAME_SCORE,
+  asksToday,
+  lostItem,
+  lostNear,
+  requestKind,
+  requestText,
+  type ItemId,
+  type RequestKind,
+  type VillagePlayer,
+} from '@/lib/village/requests'
+import { dayOf } from '@/lib/pet/state'
+import { CandleGame } from '@/components/pet/CandleGame'
 import * as D from './draw'
 
 const SCALE = 2
@@ -44,6 +59,25 @@ interface Me {
   stage: PetStage
   variant: number
   mood: PetMood
+}
+
+type VillageMe = VillagePlayer & { cap: number }
+
+interface Ask {
+  kind: RequestKind
+  item: ItemId
+  near: string | null
+}
+
+const ERRORS: Record<string, string> = {
+  'no-snacks': 'You have no snacks. Earn some on /pet, in the race or by petting coins.',
+  'low-score': `Not quite. Catch ${REQUEST_GAME_SCORE} to make it happy.`,
+  done: 'Already done today.',
+  'carrying-other': 'You’re already carrying something. Bring that back first.',
+  'too-few-acorns': 'Not enough acorns yet.',
+  'rate-limited': 'Slow down a little. Try again in a minute.',
+  busy: 'One thing at a time.',
+  'no-pet': 'Open /pet once to hatch your own pet first.',
 }
 
 type View = { kind: 'map' } | { kind: 'street'; district: DistrictId; street: number }
@@ -70,12 +104,18 @@ export function VillageGame() {
   const [near, setNear] = useState<number | null>(null)
   const [note, setNote] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [vme, setVme] = useState<VillageMe | null>(null)
+  const [day, setDay] = useState(() => dayOf(Date.now()))
+  const [snacks, setSnacks] = useState<number | null>(null)
+  const [playing, setPlaying] = useState<VillageCoin | null>(null)
+  const [shopNote, setShopNote] = useState<string | null>(null)
 
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const pos = useRef<Point>({ x: 24, y: 150 })
   const target = useRef<Point | null>(null)
   const visitOnArrive = useRef(false)
   const keys = useRef(new Set<string>())
+  const pickingUp = useRef(false)
 
   useEffect(() => {
     let live = true
@@ -86,7 +126,18 @@ export function VillageGame() {
     fetch('/api/tama', { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
       .then((body) => {
-        if (live && body?.pet) setMe({ name: body.pet.name, stage: body.pet.stage, variant: body.pet.variant, mood: body.pet.mood })
+        if (!live || !body?.pet) return
+        setMe({ name: body.pet.name, stage: body.pet.stage, variant: body.pet.variant, mood: body.pet.mood })
+        setSnacks(body.pet.snacks)
+        // The pet cookie exists now, so the village knows who this is.
+        return fetch('/api/village/me', { cache: 'no-store' })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((v) => {
+            if (live && v?.me) {
+              setVme(v.me)
+              setDay(v.day)
+            }
+          })
       })
       .catch(() => {})
     return () => {
@@ -106,6 +157,34 @@ export function VillageGame() {
   const width = sceneWidth(plots)
   const nearCoin = near !== null ? (street[near] ?? null) : null
 
+  // Today's request for every hatched coin. The same for every player.
+  const asks = useMemo(() => {
+    const hatched = (coins ?? []).filter((c) => asksToday(c.stage)).map((c) => c.slug)
+    const out = new Map<string, Ask>()
+    for (const slug of hatched) out.set(slug, { kind: requestKind(slug, day), item: lostItem(slug, day), near: lostNear(slug, day, hatched) })
+    return out
+  }, [coins, day])
+  const tickerOf = useCallback((slug: string | null) => (coins ?? []).find((c) => c.slug === slug)?.ticker ?? null, [coins])
+
+  // Lost items lying on this street.
+  const items = useMemo(() => {
+    const out: { slug: string; item: ItemId; x: number; y: number }[] = []
+    if (view.kind !== 'street' || !vme) return out
+    for (const [slug, a] of asks) {
+      if (a.kind !== 'find' || vme.done.includes(slug) || vme.carry === slug) continue
+      const j = a.near ? street.findIndex((c) => c.slug === a.near) : street.findIndex((c) => c.slug === slug)
+      if (j < 0) continue
+      out.push(a.near ? { slug, item: a.item, x: plotCenter(j) - 30, y: ROAD_TOP + 22 } : { slug, item: a.item, x: width - 22, y: 178 })
+    }
+    return out
+  }, [asks, vme, view, street, width])
+  const itemsRef = useRef(items)
+  const vmeRef = useRef(vme)
+  useEffect(() => {
+    itemsRef.current = items
+    vmeRef.current = vme
+  }, [items, vme])
+
   const enter = useCallback((district: DistrictId, n = 0) => {
     setView({ kind: 'street', district, street: n })
     pos.current = { x: 24, y: 150 }
@@ -122,6 +201,10 @@ export function VillageGame() {
     const screen = canvas.getContext('2d')
     if (!screen) return
     const scene = document.createElement('canvas')
+    const acornIcon = document.createElement('canvas')
+    acornIcon.width = 10
+    acornIcon.height = 9
+    D.acorn(acornIcon.getContext('2d')!, 5, 7)
     const still = reducedMotion()
     let raf = 0
     let last = performance.now()
@@ -193,14 +276,21 @@ export function VillageGame() {
       street.forEach((c, i) =>
         D.pet(g, { stage: c.stage, mood: c.stage === 0 ? 'calm' : 'happy', variant: c.variant, beta: c.beta }, plotCenter(i) + 22, ROAD_TOP + 18, frame),
       )
-      if (lastNear !== null) {
-        const h = street[lastNear] ? D.TIER_HEIGHT[houseTier(street[lastNear].stage)] : 30
-        D.bubble(g, plotCenter(lastNear) - 6, HOUSE_BASE - h - 18 - (frame ? 1 : 0))
-      }
+      const mine = vmeRef.current
+      street.forEach((c, i) => {
+        if (!asks.has(c.slug) || mine?.done.includes(c.slug)) return
+        const h = D.TIER_HEIGHT[houseTier(c.stage)]
+        D.bubble(g, plotCenter(i) - 6, HOUSE_BASE - h - 18 - (frame && i === lastNear ? 1 : 0))
+      })
+      for (const it of itemsRef.current) D.art(g, D.ITEM_ART[it.item], it.x, it.y + (frame ? 0 : -1))
       const p = pos.current
       const look = me ? { stage: me.stage, mood: me.mood, variant: me.variant, beta: false } : { stage: 1 as const, mood: 'happy' as const, variant: 3, beta: false }
-      D.youMarker(g, p.x, D.pet(g, look, p.x, p.y, frame) - 8)
-
+      const top = D.pet(g, look, p.x, p.y, frame)
+      const hat = mine?.hat ? D.HAT_ART[mine.hat] : null
+      if (hat) D.art(g, hat, p.x, top + 2)
+      D.youMarker(g, p.x, top - (hat ? hat.rows.length + 3 : 0) - 8)
+      const carrying = mine?.carry ? asks.get(mine.carry) : null
+      if (carrying) D.art(g, D.ITEM_ART[carrying.item], p.x + 12, p.y - 6)
       const cam = cameraX(p.x, width)
       screen.imageSmoothingEnabled = false
       screen.drawImage(scene, cam, 0, VIEW_W, SCENE_H, 0, 0, SCREEN_W, SCREEN_H)
@@ -221,6 +311,13 @@ export function VillageGame() {
       screen.fillRect(12, 12, tw, 28)
       screen.fillStyle = '#f4e6c8'
       screen.fillText(title, 24, 27)
+      if (mine) {
+        screen.fillStyle = 'rgba(43,29,20,.88)'
+        screen.fillRect(SCREEN_W - 104, 12, 92, 28)
+        screen.fillStyle = '#f4e6c8'
+        screen.fillText(String(mine.acorns), SCREEN_W - 66, 27)
+        screen.drawImage(acornIcon, 0, 0, 10, 9, SCREEN_W - 96, 14, 20, 18)
+      }
     }
 
     const tick = (now: number) => {
@@ -245,6 +342,14 @@ export function VillageGame() {
           setNote(null)
         }
         if (visitOnArrive.current && !target.current) visitOnArrive.current = false
+        // Walk over a lost item to pick it up.
+        const hit = itemsRef.current.find((it) => Math.hypot(it.x - pos.current.x, it.y - pos.current.y) < 12)
+        if (hit && !pickingUp.current) {
+          pickingUp.current = true
+          void act({ action: 'pickup', slug: hit.slug }, `You picked up $${tickerOf(hit.slug)}’s ${ITEMS[hit.item]}. Bring it back.`).finally(() => {
+            pickingUp.current = false
+          })
+        }
         drawStreet(t)
       } else {
         drawMap(t)
@@ -253,7 +358,7 @@ export function VillageGame() {
     }
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
-  }, [coins, view, width, plots, street, streets.length, byDistrict, me])
+  }, [coins, view, width, plots, street, streets.length, byDistrict, me, asks, tickerOf])
 
   function toScene(e: React.PointerEvent<HTMLCanvasElement>): Point {
     const r = e.currentTarget.getBoundingClientRect()
@@ -291,6 +396,44 @@ export function VillageGame() {
       return
     }
     keys.current.add(k)
+  }
+
+  /** One change to the player's village state. Returns true when it went through. */
+  async function act(body: Record<string, unknown>, ok: string | ((earned: number) => string), set = setNote): Promise<boolean> {
+    try {
+      const res = await fetch('/api/village/me', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      })
+      const r = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        set(ERRORS[r.error] ?? 'Something went wrong. Try again.')
+        return false
+      }
+      setVme(r.me)
+      if (typeof r.day === 'number') setDay(r.day)
+      set(typeof ok === 'string' ? ok : ok(r.earned ?? 0))
+      return true
+    } catch {
+      set('Couldn’t reach the village. Try again.')
+      return false
+    }
+  }
+
+  const thanks = (ticker: string) => (earned: number) =>
+    earned > 0 ? `$${ticker} is happy. +${earned} acorns.` : `$${ticker} is happy. That’s all the acorns for today, come back tomorrow.`
+
+  async function feed(c: VillageCoin) {
+    setBusy(true)
+    if (await act({ action: 'feed', slug: c.slug }, thanks(c.ticker))) setSnacks((n) => (n === null ? n : Math.max(0, n - 1)))
+    setBusy(false)
+  }
+
+  async function giveBack(c: VillageCoin) {
+    setBusy(true)
+    await act({ action: 'return', slug: c.slug }, thanks(c.ticker))
+    setBusy(false)
   }
 
   async function petIt(c: VillageCoin) {
@@ -399,6 +542,22 @@ export function VillageGame() {
                 </a>
               </div>
               <p className="mt-3 text-sm text-[#555555]">{note ?? 'Each pet counts toward today’s Most loved board. Press E to pet.'}</p>
+              <RequestBlock
+                coin={nearCoin}
+                ask={asks.get(nearCoin.slug) ?? null}
+                me={vme}
+                snacks={snacks}
+                busy={busy}
+                nearTicker={tickerOf(asks.get(nearCoin.slug)?.near ?? null)}
+                playing={playing?.slug === nearCoin.slug}
+                onFeed={() => void feed(nearCoin)}
+                onPlay={() => setPlaying(nearCoin)}
+                onGameDone={(score) => {
+                  setPlaying(null)
+                  void act({ action: 'game', slug: nearCoin.slug, score }, thanks(nearCoin.ticker))
+                }}
+                onGiveBack={() => void giveBack(nearCoin)}
+              />
             </>
           ) : (
             <>
@@ -409,6 +568,14 @@ export function VillageGame() {
                 </Link>
               </div>
             </>
+          )}
+          {view.kind === 'map' && (
+            <Shop
+              me={vme}
+              note={shopNote}
+              onBuy={(id, name) => void act({ action: 'buy', hat: id }, `${name} bought. Your pet is wearing it.`, setShopNote)}
+              onWear={(id, name) => void act({ action: 'wear', hat: id }, id ? `Your pet put on the ${name.toLowerCase()}.` : 'Hat off.', setShopNote)}
+            />
           )}
           {view.kind === 'street' && street.length > 0 && (
             <div className="mt-8 flex flex-wrap gap-2" aria-label="Houses on this street">
@@ -430,5 +597,117 @@ export function VillageGame() {
         </div>
       </section>
     </>
+  )
+}
+
+function RequestBlock(props: {
+  coin: VillageCoin
+  ask: Ask | null
+  me: VillageMe | null
+  snacks: number | null
+  busy: boolean
+  nearTicker: string | null
+  playing: boolean
+  onFeed: () => void
+  onPlay: () => void
+  onGameDone: (score: number) => void
+  onGiveBack: () => void
+}) {
+  const { coin, ask, me } = props
+  if (!ask) return null
+  const done = me?.done.includes(coin.slug)
+  return (
+    <div className="mt-8 border-t border-[#DADADA] pt-6">
+      <p className={sectionLabel}>(Today it asks)</p>
+      <p className="mt-2 max-w-[640px] text-lg leading-snug">
+        {done ? `Done for today. $${coin.ticker} says thanks.` : requestText(ask.kind, coin.ticker, ask.item, props.nearTicker)}
+      </p>
+      {!done && !me && <p className="mt-2 text-sm text-[#555555]">Open /pet once to hatch your own pet, then come back to help.</p>}
+      {!done && me && (
+        <div className="mt-4">
+          {ask.kind === 'feed' && (
+            <button type="button" className={outlineButton} disabled={props.busy} onClick={props.onFeed}>
+              Give a snack{props.snacks !== null ? ` · ${props.snacks} left` : ''}
+            </button>
+          )}
+          {ask.kind === 'game' &&
+            (props.playing ? (
+              <CandleGame stage={coin.stage} variant={coin.variant} beta={coin.beta} onDone={props.onGameDone} />
+            ) : (
+              <button type="button" className={outlineButton} onClick={props.onPlay}>
+                Play Candles
+              </button>
+            ))}
+          {ask.kind === 'find' &&
+            (me.carry === coin.slug ? (
+              <button type="button" className={outlineButton} disabled={props.busy} onClick={props.onGiveBack}>
+                Give back the {ITEMS[ask.item]}
+              </button>
+            ) : (
+              <p className="text-sm text-[#555555]">Walk over the {ITEMS[ask.item]} to pick it up, then come back here.</p>
+            ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function HatIcon({ id }: { id: string }) {
+  const ref = useRef<HTMLCanvasElement>(null)
+  useEffect(() => {
+    const g = ref.current?.getContext('2d')
+    if (!g) return
+    g.clearRect(0, 0, 16, 12)
+    D.art(g, D.HAT_ART[id], 8, 9)
+  }, [id])
+  return <canvas ref={ref} width={16} height={12} aria-hidden="true" className="h-[36px] w-[48px] [image-rendering:pixelated]" />
+}
+
+function Shop(props: {
+  me: VillageMe | null
+  note: string | null
+  onBuy: (id: string, name: string) => void
+  onWear: (id: string | null, name: string) => void
+}) {
+  const { me } = props
+  return (
+    <div className="mt-14">
+      <p className={sectionLabel}>(Acorn shop)</p>
+      <p className="mt-2 max-w-[640px] text-lg leading-snug">
+        {me
+          ? `You have ${me.acorns} ${me.acorns === 1 ? 'acorn' : 'acorns'}. Help coin pets with what they ask for to earn more, up to ${me.cap} a day.`
+          : 'Help coin pets with what they ask for to earn acorns, then spend them on hats for your pet.'}
+      </p>
+      <ul className="m-0 mt-4 list-none p-0">
+        {HATS.map((h) => {
+          const owned = me?.hats.includes(h.id)
+          const worn = me?.hat === h.id
+          return (
+            <li key={h.id} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-[#DADADA] py-3">
+              <span className="flex items-center gap-4 text-lg font-bold">
+                <HatIcon id={h.id} />
+                {h.name}
+              </span>
+              {!me ? (
+                <span className="text-[#555555]">{h.price} acorns</span>
+              ) : worn ? (
+                <button type="button" className={pillButton} onClick={() => props.onWear(null, h.name)}>
+                  Take off
+                </button>
+              ) : owned ? (
+                <button type="button" className={pillButton} onClick={() => props.onWear(h.id, h.name)}>
+                  Wear
+                </button>
+              ) : (
+                <button type="button" className={pillButton} disabled={me.acorns < h.price} onClick={() => props.onBuy(h.id, h.name)}>
+                  Buy · {h.price}
+                </button>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+      {props.note && <p className="mt-3 text-sm text-[#555555]">{props.note}</p>}
+    </div>
   )
 }
