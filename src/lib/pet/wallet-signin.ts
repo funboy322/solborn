@@ -22,13 +22,19 @@ export interface PetSignIn {
   signature: string
 }
 
-/** Asks the connected wallet to sign the sign-in message. Throws if it cannot. */
-export async function signPetSignIn(signer: {
-  walletAddress: string | null
-  signMessage: ((message: Uint8Array) => Promise<Uint8Array>) | null
-}): Promise<PetSignIn> {
+/**
+ * Asks the connected wallet to sign the sign-in message. Throws if it cannot.
+ * `issuedAt` comes from the server, so a computer clock that is off doesn't
+ * make the signature look expired.
+ */
+export async function signPetSignIn(
+  signer: {
+    walletAddress: string | null
+    signMessage: ((message: Uint8Array) => Promise<Uint8Array>) | null
+  },
+  issuedAt: number,
+): Promise<PetSignIn> {
   if (!signer.walletAddress || !signer.signMessage) throw new Error('This wallet cannot sign messages.')
-  const issuedAt = Date.now()
   const sig = await signer.signMessage(new TextEncoder().encode(buildPetSignInMessage(signer.walletAddress, issuedAt)))
   let bin = ''
   for (const b of sig) bin += String.fromCharCode(b)

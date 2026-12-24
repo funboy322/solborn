@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { PetMood, PetStage } from '@/lib/pet/sprite'
 import { COIN_SNACKS_PER_DAY, GAME_SNACK_SCORE, GAME_SNACKS_PER_DAY, RACE_SNACKS } from '@/lib/pet/tama'
 import { outlineButton, accentButton } from '@/components/kit/styles'
@@ -85,6 +85,7 @@ export function TamaGame() {
   const [cheer, setCheer] = useState(false)
   const [coins, setCoins] = useState<Coins | null>(null)
   const [active, setActive] = useState<string>('me')
+  const arrived = useRef(false)
 
   const loadCoins = useCallback(async () => {
     try {
@@ -123,6 +124,21 @@ export function TamaGame() {
       clearInterval(t)
     }
   }, [load, loadCoins])
+
+  // Coming from a coin page's "Made $X?" link: open that coin's tab when this
+  // wallet is already signed in, else scroll down to the sign-in.
+  useEffect(() => {
+    if (arrived.current || !pet || !coins || window.location.hash !== '#your-coins') return
+    arrived.current = true
+    const wanted = new URLSearchParams(window.location.search).get('coin')
+    const match = coins.coins.find((c) => c.slug === wanted)
+    if (match) {
+      setActive(match.slug)
+      window.scrollTo({ top: 0 })
+    } else {
+      document.getElementById('your-coins')?.scrollIntoView()
+    }
+  }, [pet, coins])
 
   async function send(action: 'feed' | 'sleep' | 'wake' | 'game', score?: number) {
     setBusy(true)
@@ -334,20 +350,40 @@ function YourCoins({ coins, onChange }: { coins: Coins; onChange: () => void }) 
   async function signIn() {
     setBusy(true)
     setNote(null)
+    let signed
     try {
-      const signed = await signPetSignIn(signer)
+      const challenge = await fetch('/api/tama/coins', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'challenge' }),
+      })
+      const { issuedAt } = (await challenge.json()) as { issuedAt?: number }
+      if (!challenge.ok || typeof issuedAt !== 'number') throw new Error('no challenge')
+      try {
+        signed = await signPetSignIn(signer, issuedAt)
+      } catch {
+        setNote('The wallet didn’t sign. Nothing was sent.')
+        return
+      }
       const res = await fetch('/api/tama/coins', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'signin', ...signed }),
       })
       if (!res.ok) {
-        setNote('That signature didn’t check out. Try again.')
+        const code = ((await res.json().catch(() => ({}))) as { error?: string }).error
+        setNote(
+          code === 'auth-expired'
+            ? 'That took too long. Sign again.'
+            : code === 'auth-invalid'
+              ? 'Your wallet’s signature didn’t match this wallet. If it’s a Ledger or a multisig, try a regular wallet.'
+              : 'Couldn’t sign you in. Try again in a minute.',
+        )
         return
       }
       onChange()
     } catch {
-      setNote('The wallet didn’t sign. Nothing was sent.')
+      setNote('Couldn’t reach SolBorn. Try again in a minute.')
     } finally {
       setBusy(false)
     }
@@ -363,7 +399,10 @@ function YourCoins({ coins, onChange }: { coins: Coins; onChange: () => void }) 
   }
 
   return (
-    <section className="flex flex-wrap gap-x-16 gap-y-6 border-t-[1.5px] border-[#0A0A0A] pb-16 pt-10">
+    <section
+      id="your-coins"
+      className="flex scroll-mt-6 flex-wrap gap-x-16 gap-y-6 border-t-[1.5px] border-[#0A0A0A] pb-16 pt-10"
+    >
       <h2 className={`flex-[1_1_200px] ${sectionLabel}`}>(Your coins)</h2>
       <div className="min-w-0 flex-[999_1_560px]">
         {!coins.wallet ? (

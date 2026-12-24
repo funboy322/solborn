@@ -23,6 +23,8 @@ export interface CoinPetProps {
   rank: number | null
   /** How recently its creator looked after it on /pet, or null. */
   careText?: string | null
+  /** Show the creator a way to /pet, where they can feed and play with this pet. */
+  creatorLink?: boolean
 }
 
 /** The coin's pixel pet: animated, with Pet and Play buttons that count toward today's Joy. */
@@ -40,6 +42,7 @@ export function CoinPet({
   beta = null,
   betaSlots = 50,
   careText = null,
+  creatorLink = false,
 }: CoinPetProps) {
   const [fans, setFans] = useState({ fans: initialFans, rank: initialRank })
   const [cheer, setCheer] = useState(false)
@@ -115,6 +118,15 @@ export function CoinPet({
           {note ?? fansLine(fans.fans, fans.rank, ticker)}
         </p>
         {careText && <p className="mt-1 text-sm text-[#555555]">{careText}</p>}
+        {creatorLink && (
+          <p className="mt-1 text-sm text-[#555555]">
+            Made ${ticker}?{' '}
+            <a href={`https://solborn.xyz/pet?coin=${subdomain}#your-coins`} className="text-[#0A0A0A] underline underline-offset-4">
+              Feed it and play with it on /pet
+            </a>
+            .
+          </p>
+        )}
       </div>
     </div>
   )

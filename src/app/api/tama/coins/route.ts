@@ -132,12 +132,20 @@ export async function POST(req: NextRequest) {
   const redis = getRedis()
 
   try {
+    if (body.action === 'challenge') return NextResponse.json({ issuedAt: Date.now() })
+
     if (body.action === 'signin') {
       const { wallet, issuedAt, signature } = body
       if (typeof wallet !== 'string' || typeof issuedAt !== 'number' || typeof signature !== 'string') return err('bad-request')
       const age = Date.now() - issuedAt
-      if (age > WALLET_SIGNIN_TTL_MS || age < -60_000) return err('auth-expired', 401)
-      if (!verifyWalletMessage(wallet, buildPetSignInMessage(wallet, issuedAt), signature)) return err('auth-invalid', 401)
+      if (age > WALLET_SIGNIN_TTL_MS || age < -60_000) {
+        console.warn('[tama/coins] signin expired', { wallet, age })
+        return err('auth-expired', 401)
+      }
+      if (!verifyWalletMessage(wallet, buildPetSignInMessage(wallet, issuedAt), signature)) {
+        console.warn('[tama/coins] signin bad signature', { wallet, sigLength: signature.length })
+        return err('auth-invalid', 401)
+      }
       // Each signature signs in once.
       const fresh = await redis.set(`petwallet:sig:${signature.slice(0, 88)}`, 1, { nx: true, ex: 600 })
       if (fresh !== 'OK') return err('auth-expired', 401)

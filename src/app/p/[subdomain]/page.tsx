@@ -332,6 +332,7 @@ export default async function PublicSubdomainPage({ params }: Props) {
             beta={beta}
             betaSlots={BETA_PET_SLOTS}
             careText={creatorCareLine(careAt)}
+            creatorLink={Boolean(ca) && !isHouseSlug(subdomain)}
           />
         </div>
       </section>
