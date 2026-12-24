@@ -134,6 +134,94 @@ export async function peekTama(id: string, now = Date.now()): Promise<{ needs: N
   }
 }
 
+/*
+ * A coin's pet as its creator's tamagotchi: tama:coin:<slug>, with v (Needs),
+ * careDays/careDay and careAt (last feed or game, ms). Snacks and the daily
+ * game-snack cap come from the creator's own pet (tama:<publicId>): one
+ * pantry for all their pets.
+ */
+const coinKey = (slug: string) => `tama:coin:${slug}`
+
+export interface CoinTamaState {
+  needs: Needs
+  careDays: number
+  careAt: number | null
+}
+
+function coinView(raw: Raw, needs: Needs): CoinTamaState {
+  return { needs, careDays: num(raw.careDays), careAt: num(raw.careAt) || null }
+}
+
+/** Needs for coin pets, moved to now. A pet nobody has looked after yet starts fresh. */
+export async function peekCoinTamas(slugs: string[], now = Date.now()): Promise<CoinTamaState[]> {
+  if (!slugs.length) return []
+  const tx = getRedis().multi()
+  for (const s of slugs) tx.hgetall(coinKey(s))
+  const raws = (await tx.exec()) as (Raw | null)[]
+  return raws.map((raw) => coinView(raw ?? {}, needsAt(parseNeeds(raw?.v, now) ?? freshNeeds(now), now)))
+}
+
+/** When the creator last fed or played with this coin's pet; null if never. */
+export async function coinCareAt(slug: string): Promise<number | null> {
+  try {
+    return num(await getRedis().hget(coinKey(slug), 'careAt')) || null
+  } catch {
+    return null
+  }
+}
+
+export type CoinTamaActionResult =
+  | { ok: true; coin: CoinTamaState; player: TamaState; earned: number }
+  | { ok: false; error: string }
+
+/** One action on a coin's pet by player `id` (the caller has checked they created the coin). */
+export async function coinTamaAction(
+  slug: string,
+  id: string,
+  action: TamaAction,
+  score: number | undefined,
+  now = Date.now(),
+): Promise<CoinTamaActionResult> {
+  const player = await openTama(id, now)
+  const [coin] = await peekCoinTamas([slug], now)
+  const day = dayOf(now)
+  const r = act(coin.needs, action, now, {
+    snacks: player.snacks,
+    score,
+    gameSnacksToday: GAME_SNACKS_PER_DAY - player.gameSnacksLeft,
+  })
+  if (!r.ok) return r
+
+  const redis = getRedis()
+  const [rawCoin, rawPlayer] = await Promise.all([redis.hgetall(coinKey(slug)), redis.hgetall(key(id))]) as [Raw | null, Raw | null]
+  const c: Record<string, string | number> = { v: JSON.stringify(r.needs) }
+  if (r.care) {
+    c.careAt = now
+    if (num(rawCoin?.careDay) !== day) {
+      c.careDay = day
+      c.careDays = num(rawCoin?.careDays) + 1
+    }
+  }
+  const p: Record<string, string | number> = {
+    snacks: Math.min(MAX_SNACKS, Math.max(0, num(rawPlayer?.snacks) - r.snacksUsed + r.earned)),
+  }
+  if (action === 'game') {
+    p.gameDay = day
+    p.gameSnacks = (num(rawPlayer?.gameDay) === day ? num(rawPlayer?.gameSnacks) : 0) + r.earned
+  }
+  const tx = redis.multi()
+  tx.hset(coinKey(slug), c)
+  tx.expire(coinKey(slug), TTL)
+  tx.hset(key(id), p)
+  await tx.exec()
+  return {
+    ok: true,
+    coin: coinView({ ...(rawCoin ?? {}), ...c }, r.needs),
+    player: view({ ...(rawPlayer ?? {}), ...p }, player.needs, day, 0),
+    earned: r.earned,
+  }
+}
+
 /** Snacks for a coin pat, at most COIN_SNACKS_PER_DAY a day. Only for a pet that exists. */
 export async function earnCoinSnack(id: string, now = Date.now()): Promise<void> {
   const redis = getRedis()

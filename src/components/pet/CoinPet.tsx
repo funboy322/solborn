@@ -21,6 +21,8 @@ export interface CoinPetProps {
   /** People who petted it today, and its place on today's board. */
   fans: number
   rank: number | null
+  /** How recently its creator looked after it on /pet, or null. */
+  careText?: string | null
 }
 
 /** The coin's pixel pet: animated, with Pet and Play buttons that count toward today's Joy. */
@@ -37,6 +39,7 @@ export function CoinPet({
   moodText,
   beta = null,
   betaSlots = 50,
+  careText = null,
 }: CoinPetProps) {
   const [fans, setFans] = useState({ fans: initialFans, rank: initialRank })
   const [cheer, setCheer] = useState(false)
@@ -111,6 +114,7 @@ export function CoinPet({
         <p className="mt-4 text-sm text-[#555555]" aria-live="polite">
           {note ?? fansLine(fans.fans, fans.rank, ticker)}
         </p>
+        {careText && <p className="mt-1 text-sm text-[#555555]">{careText}</p>}
       </div>
     </div>
   )

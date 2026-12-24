@@ -56,3 +56,13 @@ test('hearts, streaks and the daily gift', () => {
   assert.equal(nextStreak(10, 4, 10), 4)
   assert.deepEqual([1, 6, 7].map(giftSize), [2, 2, 3])
 })
+
+test('the coin page line about its creator looking after it', async () => {
+  const { creatorCareLine } = await import('@/lib/pet/state')
+  const DAY = 24 * HOUR
+  const now = 100 * DAY + 5 * HOUR
+  assert.equal(creatorCareLine(null, now), null)
+  assert.equal(creatorCareLine(now - HOUR, now), 'Its creator looked after it today.')
+  assert.equal(creatorCareLine(now - DAY, now), 'Its creator looked after it yesterday.')
+  assert.equal(creatorCareLine(now - 3 * DAY, now), 'Its creator last looked after it 3 days ago.')
+})
