@@ -30,6 +30,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { Keypair, LAMPORTS_PER_SOL, PublicKey } from '@solana/web3.js'
 import {
   acquireDeployLock,
+  getRedis,
   DEPLOY_LOCK_TTL_SECONDS,
   getPendingDeploy,
   getProductMirror,
@@ -48,6 +49,7 @@ import { pumpFunCoinUrl } from '@/lib/mint-address'
 import { BETA_FREE_LAUNCHES, chargedFeeLamports, getTreasury } from '@/lib/launch-fee'
 import { getSbornBalance } from '@/lib/sborn-balance'
 import { isSbornHolder } from '@/lib/sborn'
+import { clientIp, hitRateLimit, visitorKey } from '@/lib/rate-limit'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -62,6 +64,10 @@ interface Body {
 
 // Hard cap so a fat-fingered "500" cannot drain a wallet.
 const MAX_DEV_BUY_SOL = 5
+// The route needs no signature (the wallet signs the transaction itself), so
+// cap calls per visitor: each one holds the slug's deploy for up to ~90 s.
+const PREPARES_PER_HOUR = 30
+const HOUR_MS = 60 * 60 * 1000
 
 function bad(error: string, status = 400, extra?: Record<string, unknown>) {
   return NextResponse.json({ error, ...extra }, { status })
@@ -95,6 +101,14 @@ export async function POST(req: NextRequest) {
     user = new PublicKey(userPubkey)
   } catch {
     return bad('invalid-pubkey')
+  }
+
+  try {
+    const hits = await hitRateLimit(getRedis(), `pump-prepare:${visitorKey(clientIp(req))}`, PREPARES_PER_HOUR, HOUR_MS)
+    if (!hits.ok) return bad('too-many-tries', 429, { retryInMs: hits.retryInMs })
+  } catch (e) {
+    console.error('[pump] rate limit failed', errMsg(e))
+    return bad('redis-error', 502)
   }
 
   // One prepare per slug at a time, so two concurrent calls cannot both pass
