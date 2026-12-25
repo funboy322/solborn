@@ -574,3 +574,65 @@ export function bunting(g: Ctx, i: number, h: number, t: number) {
     px(g, x + 2, y + 3, 1, 1, c)
   }
 }
+
+/** Bulb colours for the holiday lights. */
+const BULBS = ['#ff5a5a', '#ffd84a', '#6fd36f', '#5aa8ff', '#ff9af0'] as const
+const BULB_OFF = '#6b5a4a'
+
+function bulb(g: Ctx, x: number, y: number, k: number, t: number, size: number) {
+  // Each bulb rests one beat in three, at its own time, so the string twinkles.
+  px(g, x, y, size, size, (t + k) % 3 === 0 ? BULB_OFF : BULBS[k % BULBS.length])
+}
+
+/** Where the eaves are, per house size: y above HOUSE_BASE and half the width. */
+const EAVES: Partial<Record<HouseTier, { up: number; half: number }>> = {
+  cabin: { up: 24, half: 27 },
+  house: { up: 30, half: 32 },
+  big: { up: 40, half: 36 },
+  manor: { up: 44, half: 38 },
+}
+
+/** A string of holiday lights on plot i's house. */
+export function lights(g: Ctx, i: number, tier: HouseTier, t: number, size = 2) {
+  const cx = plotCenter(i)
+  const base = HOUSE_BASE
+  if (tier === 'nest') {
+    for (let k = 0; k < 8; k++) bulb(g, cx - 15 + k * 4, base - 9 + (k % 2), k, t, size)
+    return
+  }
+  if (tier === 'tent') {
+    for (let r = 4, k = 0; r < 30; r += 5, k++) {
+      const half = Math.round((22 * (r + 1)) / 30)
+      bulb(g, cx - half - 1, base - 30 + r, k, t, size)
+      bulb(g, cx + half - 1, base - 30 + r, k + 3, t, size)
+    }
+    return
+  }
+  const e = EAVES[tier]
+  if (!e) return
+  const n = Math.floor((e.half * 2) / 5)
+  for (let k = 0; k <= n; k++) {
+    const x = cx - e.half + k * 5
+    const sag = Math.round(Math.sin((Math.PI * (k % 4)) / 4) * 2)
+    px(g, x, base - e.up + sag, 5, 1, '#3a2a1c')
+    bulb(g, x, base - e.up + sag + 1, k, t, size)
+  }
+}
+
+/** Falling snow over the whole screen, in screen pixels. `ms` drives it; size is the flake's pixel. */
+export function snow(g: Ctx, w: number, h: number, ms: number, size = 2) {
+  // A cool frost over everything, then the flakes.
+  g.fillStyle = 'rgba(225,235,255,.16)'
+  g.fillRect(0, 0, w, h)
+  const n = Math.round((w * h) / 3200)
+  for (let k = 0; k < n; k++) {
+    const r1 = ((k * 2654435761) >>> 0) / 4294967296
+    const r2 = ((k * 40503 + 7919) % 1000) / 1000
+    const speed = 14 + r2 * 22
+    const y = (r1 * h + (ms / 1000) * speed) % (h + 8) - 4
+    const x = (r2 * w + Math.sin(ms / 1400 + k) * 6 + w) % w
+    const s = k % 4 === 0 ? size + 2 : size
+    px(g, Math.round(x) + 1, Math.round(y) + 1, s, s, 'rgba(60,80,120,.22)')
+    px(g, Math.round(x), Math.round(y), s, s, k % 3 === 0 ? 'rgba(255,255,255,.8)' : '#ffffff')
+  }
+}

@@ -47,6 +47,7 @@ import {
 import { dayOf } from '@/lib/pet/state'
 import { FLOWERS_DRAWN, NO_TRACES, flowerColor, tracesLine, type Traces } from '@/lib/village/traces'
 import { warmLine } from '@/lib/village/warm'
+import { isHolidays } from '@/lib/holidays'
 import { CandleGame } from '@/components/pet/CandleGame'
 import * as D from './draw'
 
@@ -231,6 +232,9 @@ export function VillageGame() {
     acornIcon.height = 9
     D.acorn(acornIcon.getContext('2d')!, 5, 7)
     const still = reducedMotion()
+    const festive = isHolidays(Date.now())
+    // Milliseconds for the snow; it stays put when motion is reduced.
+    let clock = 0
     let raf = 0
     let last = performance.now()
     let lastNear: number | null = null
@@ -260,11 +264,13 @@ export function VillageGame() {
         g.save()
         g.translate(s.x - plotCenter(0), s.y - HOUSE_BASE + 30)
         D.house(g, 0, { tier: houseTier(MAP_TIER[d.id]), variant: 1, beta: false, house: false }, t)
+        if (festive) D.lights(g, 0, houseTier(MAP_TIER[d.id]), t, 3)
         g.restore()
       }
       for (const [x, y, r] of [[30, 40, 14], [64, 30, 11], [210, 34, 12], [430, 30, 13], [610, 50, 15], [580, 30, 10], [26, 380, 13], [60, 400, 10], [612, 384, 14], [580, 404, 11], [322, 402, 10], [330, 330, 9]] as const) D.tree(g, x, y, r)
       screen.imageSmoothingEnabled = false
       screen.drawImage(scene, 0, 0)
+      if (festive) D.snow(screen, SCREEN_W, SCREEN_H, clock, 3)
       screen.font = LABEL_FONT
       screen.textAlign = 'center'
       screen.textBaseline = 'middle'
@@ -299,6 +305,7 @@ export function VillageGame() {
       }
       street.forEach((c, i) => c.decor && D.yard(g, i, c.decor, t, houseTier(c.stage)))
       street.forEach((c, i) => c.warm && D.bunting(g, i, D.TIER_HEIGHT[houseTier(c.stage)], t))
+      if (festive) street.forEach((c, i) => D.lights(g, i, houseTier(c.stage), t))
       street.forEach((c, i) => {
         const n = Math.min(tracesRef.current[c.slug]?.flowers ?? 0, FLOWERS_DRAWN)
         if (n > 0) D.guestFlowers(g, i, Array.from({ length: n }, (_, k) => flowerColor(c.slug, k, D.GUEST_FLOWERS)))
@@ -325,6 +332,7 @@ export function VillageGame() {
       const cam = cameraX(p.x, width)
       screen.imageSmoothingEnabled = false
       screen.drawImage(scene, cam, 0, VIEW_W, SCENE_H, 0, 0, SCREEN_W, SCREEN_H)
+      if (festive) D.snow(screen, SCREEN_W, SCREEN_H, clock, 3)
       screen.font = LABEL_FONT
       screen.textAlign = 'center'
       screen.textBaseline = 'middle'
@@ -354,6 +362,7 @@ export function VillageGame() {
     const tick = (now: number) => {
       const dt = Math.min(50, now - last)
       last = now
+      if (!still) clock = now
       const t = Math.floor(now / 550)
       if (view.kind === 'street') {
         const k = keys.current
