@@ -14,6 +14,7 @@
 
 import { NextRequest, NextResponse } from 'next/server'
 import { getRedis, isRedisConfigured } from '@/lib/redis'
+import { countStep } from '@/lib/funnel'
 import { clientIp, hitRateLimit } from '@/lib/rate-limit'
 import { generateJson } from '@/lib/ai/generate-json'
 import {
@@ -105,5 +106,6 @@ export async function POST(req: NextRequest) {
   if (!landing.ok) return bad(landing.error, 502)
   if (!thread.ok) return bad(thread.error, 502)
 
+  await countStep('kit')
   return NextResponse.json({ brief: brief.value, landing: landing.value, thread: thread.value })
 }

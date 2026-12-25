@@ -15,6 +15,7 @@
  */
 
 import { isHouseSlug } from '@/lib/house-coin'
+import { countStep } from '@/lib/funnel'
 import { NextRequest, NextResponse } from 'next/server'
 import {
   addWalletSlug,
@@ -144,5 +145,6 @@ export async function POST(req: NextRequest) {
     )
   }
 
+  await countStep('page')
   return NextResponse.json({ ok: true })
 }

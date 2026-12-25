@@ -44,6 +44,7 @@ import {
   type ProductMirror,
 } from '@/lib/redis'
 import { buildLaunchTransaction } from '@/lib/pump/build-launch'
+import { countStep } from '@/lib/funnel'
 import { accountOwner, serverConnection } from '@/lib/pump/server-rpc'
 import { decidePrepare, LOCK_RETRY_MS, type PrepareDecision } from '@/lib/pump/pending-deploy'
 import { pumpFunCoinUrl } from '@/lib/mint-address'
@@ -261,6 +262,7 @@ async function prepareLocked(
     return bad('lock-lost', 502)
   }
 
+  await countStep('sign')
   return NextResponse.json({
     txBase64: Buffer.from(built.tx.serialize()).toString('base64'),
     mintPubkey: mint.toBase58(),

@@ -42,6 +42,19 @@ export default function HomePage() {
         <WordCycle />
       </section>
 
+      <section className="-mt-[clamp(32px,4vw,64px)] mb-[clamp(40px,5vw,72px)] flex flex-wrap gap-x-8 gap-y-2 border-t border-[#DADADA] pt-5 text-sm leading-snug text-[#3A3A3A]">
+        <span className="text-[#555555]">(Before you launch)</span>
+        <span>You sign in your own wallet. We never see your keys.</span>
+        <span>The coin&apos;s mint key is used for one transaction and thrown away.</span>
+        <span>
+          Your coin gets a pet and a house in the{' '}
+          <Link href="/village" className="font-medium underline underline-offset-4">
+            village
+          </Link>
+          .
+        </span>
+      </section>
+
       <MyKits />
 
       <section id="how" className="border-t-[1.5px] border-[#0A0A0A] pb-[72px] pt-10">
