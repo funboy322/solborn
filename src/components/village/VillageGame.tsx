@@ -233,6 +233,7 @@ export function VillageGame() {
     D.acorn(acornIcon.getContext('2d')!, 5, 7)
     const still = reducedMotion()
     const festive = isHolidays(Date.now())
+    D.setWinter(festive)
     // Milliseconds for the snow; it stays put when motion is reduced.
     let clock = 0
     let raf = 0
@@ -248,7 +249,7 @@ export function VillageGame() {
       D.pond(g, 324, 236, 56, 20, t)
       // Dirt paths between the districts.
       const order: DistrictId[] = ['eggs', 'hatchlings', 'growing', 'graduates', 'almost', 'eggs']
-      g.fillStyle = '#d9b67c'
+      g.fillStyle = D.pathColor()
       for (let k = 0; k < order.length - 1; k++) {
         const a = MAP_SPOTS[order[k]]
         const b = MAP_SPOTS[order[k + 1]]

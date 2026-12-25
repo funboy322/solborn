@@ -61,13 +61,26 @@ export function seedOf(text: string): number {
   return h
 }
 
+/** Winter: snow on the ground, ice on the pond, caps on trees and roofs. The game turns it on for the holidays. */
+let WINTER = false
+export function setWinter(on: boolean) {
+  WINTER = on
+}
+const SNOW = '#f4f7fa'
+const SNOW_SHADE = '#dfe7ef'
+
+/** The dirt path colour on the map, snowy in winter. */
+export function pathColor(): string {
+  return WINTER ? '#e2d6c2' : PATH
+}
+
 function px(g: Ctx, x: number, y: number, w: number, h: number, c: string) {
   g.fillStyle = c
   g.fillRect(Math.floor(x), Math.floor(y), Math.floor(w), Math.floor(h))
 }
 
 export function grass(g: Ctx, width: number, district: DistrictId, seed: number, height = SCENE_H) {
-  const [base, dark, light] = GRASS[district]
+  const [base, dark, light] = WINTER ? [SNOW, SNOW_SHADE, '#ffffff'] : GRASS[district]
   px(g, 0, 0, width, height, base)
   const r = rng(seed)
   const area = (width * height) / SCENE_H
@@ -75,15 +88,17 @@ export function grass(g: Ctx, width: number, district: DistrictId, seed: number,
   for (let i = 0; i < area / 2.5; i++) {
     const a = r() * width
     const b = r() * height
-    px(g, a, b, 1, 2, dark)
-    px(g, a + 2, b, 1, 2, dark)
+    // In winter only a few blades of grass poke through the snow.
+    const blade = WINTER ? (i % 7 === 0 ? '#9cb39a' : dark) : dark
+    px(g, a, b, 1, 2, blade)
+    px(g, a + 2, b, 1, 2, blade)
     px(g, a + 1, b + 1, 1, 2, light)
   }
 }
 
 export function road(g: Ctx, width: number, seed: number, stone: boolean) {
-  const fill = stone ? '#c9c2b4' : PATH
-  const edge = stone ? '#9c958a' : PATH_EDGE
+  const fill = WINTER ? (stone ? '#d9d6cf' : '#e2d6c2') : stone ? '#c9c2b4' : PATH
+  const edge = WINTER ? '#c9bfae' : stone ? '#9c958a' : PATH_EDGE
   px(g, 0, ROAD_TOP, width, ROAD_BOTTOM - ROAD_TOP, fill)
   const r = rng(seed + 1)
   for (let i = 0; i < width; i += 2) {
@@ -94,7 +109,7 @@ export function road(g: Ctx, width: number, seed: number, stone: boolean) {
     for (let x = 0; x < width; x += 10)
       for (let y = ROAD_TOP + 3; y < ROAD_BOTTOM - 2; y += 7) px(g, x + ((y / 7) % 2) * 5, y, 8, 1, '#b4ad9f')
   } else {
-    for (let i = 0; i < width / 2; i++) px(g, r() * width, ROAD_TOP + 2 + r() * 22, 1, 1, '#c4a067')
+    for (let i = 0; i < width / 2; i++) px(g, r() * width, ROAD_TOP + 2 + r() * 22, 1, 1, WINTER ? (i % 2 ? '#ffffff' : '#cdbfa6') : '#c4a067')
   }
 }
 
@@ -112,10 +127,21 @@ export function tree(g: Ctx, x: number, y: number, rad: number, autumn = false) 
   px(g, x - 2, y, 5, 10, '#7a4b2a')
   px(g, x - 2, y, 1, 10, '#5a3620')
   px(g, x - 4, y + 9, 9, 2, 'rgba(0,0,0,.15)')
-  blob(g, x, y - rad + 3, rad, autumn ? ['#f0b54a', '#d98a2f', '#b5651f', '#7a3f14'] : ['#6fbf4f', '#4f9a3a', '#3a7a2e', '#24521f'])
+  const cy = y - rad + 3
+  blob(g, x, cy, rad, autumn ? ['#f0b54a', '#d98a2f', '#b5651f', '#7a3f14'] : ['#6fbf4f', '#4f9a3a', '#3a7a2e', '#24521f'])
+  if (!WINTER) return
+  for (let j = -rad + 1; j <= -Math.floor(rad / 3); j++)
+    for (let i = -rad + 1; i < rad; i++) {
+      const d = i * i + j * j
+      if (d > (rad - 1) * (rad - 1)) continue
+      // A wavy lower edge, so it reads as snow resting on leaves.
+      if (j > -rad / 2 && (i + 64) % 3 === 0) continue
+      px(g, x + i, cy + j, 1, 1, j < -rad + 3 ? '#ffffff' : SNOW_SHADE)
+    }
 }
 
 export function flowers(g: Ctx, width: number, seed: number, count: number, top = 158, band = 46) {
+  if (WINTER) return
   const r = rng(seed + 2)
   const cols = ['#ff7aa2', '#ffd84a', '#ffffff', '#b48cff']
   for (let i = 0; i < count; i++) {
@@ -134,7 +160,16 @@ export function flowers(g: Ctx, width: number, seed: number, count: number, top 
 export function pond(g: Ctx, cx: number, cy: number, rx: number, ry: number, t: number) {
   for (let j = -ry - 2; j <= ry + 2; j++)
     for (let i = -rx - 3; i <= rx + 3; i++)
-      if ((i * i) / ((rx + 3) * (rx + 3)) + (j * j) / ((ry + 2) * (ry + 2)) <= 1) px(g, cx + i, cy + j, 1, 1, PATH_EDGE)
+      if ((i * i) / ((rx + 3) * (rx + 3)) + (j * j) / ((ry + 2) * (ry + 2)) <= 1) px(g, cx + i, cy + j, 1, 1, WINTER ? SNOW_SHADE : PATH_EDGE)
+  if (WINTER) {
+    for (let j = -ry; j <= ry; j++)
+      for (let i = -rx; i <= rx; i++) {
+        const e = (i * i) / (rx * rx) + (j * j) / (ry * ry)
+        if (e <= 1) px(g, cx + i, cy + j, 1, 1, e > 0.8 ? '#8fbfdc' : j < -ry / 3 ? '#d6edf8' : '#c2e2f3')
+      }
+    for (let i = 0; i < 3; i++) px(g, cx - rx / 2 + i * (rx / 2.5), cy - 3 + (i % 2) * 6, 7 - i, 1, '#ffffff')
+    return
+  }
   for (let j = -ry; j <= ry; j++)
     for (let i = -rx; i <= rx; i++) {
       const e = (i * i) / (rx * rx) + (j * j) / (ry * ry)
@@ -177,7 +212,7 @@ export const TIER_HEIGHT: Record<HouseTier, number> = { nest: 22, tent: 36, cabi
 function roof(g: Ctx, cx: number, top: number, half0: number, rh: number, c1: string, c2: string) {
   for (let r = 0; r < rh; r++) {
     const half = Math.round((half0 * (r + 1)) / rh) + 1
-    px(g, cx - half, top + r, half * 2, 1, r % 4 === 3 ? c2 : c1)
+    px(g, cx - half, top + r, half * 2, 1, WINTER && r < 3 + (r % 2) ? (r === 0 ? '#ffffff' : SNOW) : r % 4 === 3 ? c2 : c1)
     px(g, cx - half, top + r, 1, 1, OUTLINE)
     px(g, cx + half - 1, top + r, 1, 1, OUTLINE)
   }
@@ -632,7 +667,7 @@ export function snow(g: Ctx, w: number, h: number, ms: number, size = 2) {
     const y = (r1 * h + (ms / 1000) * speed) % (h + 8) - 4
     const x = (r2 * w + Math.sin(ms / 1400 + k) * 6 + w) % w
     const s = k % 4 === 0 ? size + 2 : size
-    px(g, Math.round(x) + 1, Math.round(y) + 1, s, s, 'rgba(60,80,120,.22)')
+    px(g, Math.round(x) + 1, Math.round(y) + 1, s, s, 'rgba(60,80,120,.32)')
     px(g, Math.round(x), Math.round(y), s, s, k % 3 === 0 ? 'rgba(255,255,255,.8)' : '#ffffff')
   }
 }
