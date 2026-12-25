@@ -12,7 +12,8 @@ import { HOUSE_SLUG } from '@/lib/house-coin'
 import { SBORN_TOKEN_ADDRESS } from '@/lib/sborn'
 import type { PetStage } from '@/lib/pet/sprite'
 import { cleanDecor, decorKey, type HouseDecor } from './decor'
-import { recordMilestones } from './news-store'
+import { bornTimes, recordMilestones } from './news-store'
+import { isWarm } from './warm'
 
 export interface VillageCoin {
   slug: string
@@ -25,6 +26,8 @@ export interface VillageCoin {
   house: boolean
   /** How its creator dressed up the house. */
   decor: HouseDecor
+  /** Moved in less than a day ago: the house-warming is on. */
+  warm: boolean
 }
 
 export interface VillageSnapshot {
@@ -81,10 +84,14 @@ export async function villageSnapshot(): Promise<VillageSnapshot> {
       beta: beta.has(r.slug),
       house: r.slug === HOUSE_SLUG,
       decor: cleanDecor(decors[i]),
+      warm: false,
     }
   })
-  const snap = { coins, readAt: Date.now() }
+  const readAt = Date.now()
+  await recordMilestones(coins, readAt)
+  const born = await bornTimes()
+  for (const c of coins) c.warm = isWarm(born[c.slug], readAt)
+  const snap = { coins, readAt }
   await redis.set(CACHE_KEY, snap, { ex: CACHE_SECONDS }).catch(() => {})
-  await recordMilestones(coins, snap.readAt)
   return snap
 }

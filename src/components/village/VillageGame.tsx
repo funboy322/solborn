@@ -46,6 +46,7 @@ import {
 } from '@/lib/village/requests'
 import { dayOf } from '@/lib/pet/state'
 import { FLOWERS_DRAWN, NO_TRACES, flowerColor, tracesLine, type Traces } from '@/lib/village/traces'
+import { warmLine } from '@/lib/village/warm'
 import { CandleGame } from '@/components/pet/CandleGame'
 import * as D from './draw'
 
@@ -297,6 +298,7 @@ export function VillageGame() {
         D.signpost(g, i, !c)
       }
       street.forEach((c, i) => c.decor && D.yard(g, i, c.decor, t, houseTier(c.stage)))
+      street.forEach((c, i) => c.warm && D.bunting(g, i, D.TIER_HEIGHT[houseTier(c.stage)], t))
       street.forEach((c, i) => {
         const n = Math.min(tracesRef.current[c.slug]?.flowers ?? 0, FLOWERS_DRAWN)
         if (n > 0) D.guestFlowers(g, i, Array.from({ length: n }, (_, k) => flowerColor(c.slug, k, D.GUEST_FLOWERS)))
@@ -372,7 +374,7 @@ export function VillageGame() {
           const c = n !== null ? street[n] : undefined
           if (c && !visited.current.has(c.slug)) {
             visited.current.add(c.slug)
-            void guest('visit', c.slug)
+            void guest('visit', c.slug, c.ticker)
           }
         }
         if (visitOnArrive.current && !target.current) visitOnArrive.current = false
@@ -471,7 +473,7 @@ export function VillageGame() {
   }
 
   /** Tell the village you came by, or left a flower. */
-  async function guest(action: 'visit' | 'flower', slug: string): Promise<{ ok: boolean; error?: string; added?: boolean }> {
+  async function guest(action: 'visit' | 'flower', slug: string, ticker: string): Promise<{ ok: boolean; error?: string; added?: boolean }> {
     try {
       const res = await fetch('/api/village/guest', {
         method: 'POST',
@@ -480,6 +482,8 @@ export function VillageGame() {
       })
       const r = await res.json().catch(() => ({}))
       if (r.traces) setTraces((all) => ({ ...all, [slug]: r.traces }))
+      if (r.me) setVme(r.me)
+      if (r.warm) setNote(`Welcome to the house-warming at $${ticker}. +${r.warm} acorn, on top of today’s.`)
       return { ok: res.ok, error: r.error, added: r.added }
     } catch {
       return { ok: false }
@@ -489,7 +493,7 @@ export function VillageGame() {
   async function leaveFlower(c: VillageCoin) {
     if (busy) return
     setBusy(true)
-    const r = await guest('flower', c.slug)
+    const r = await guest('flower', c.slug, c.ticker)
     setBusy(false)
     if (!r.ok) {
       setNote(r.error === 'no-pet' ? ERRORS['no-pet-flower'] : r.error === 'rate-limited' ? ERRORS['rate-limited'] : 'Couldn’t reach the village. Try again.')
@@ -606,6 +610,7 @@ export function VillageGame() {
               <p className="text-[clamp(28px,3vw,40px)] font-black tracking-[-0.02em]">${nearCoin.ticker}</p>
               <p className="mt-1 text-lg text-[#3A3A3A]">{nearCoin.stageText}</p>
               <p className="mt-1 text-sm text-[#555555]">{tracesLine(traces[nearCoin.slug] ?? NO_TRACES)}</p>
+              {nearCoin.warm && <p className="mt-1 text-sm font-medium text-[#0A0A0A]">{warmLine(nearCoin.ticker)}</p>}
               <div className="mt-5 flex flex-wrap gap-3">
                 <button type="button" className={accentButton} disabled={busy} onClick={() => void petIt(nearCoin)}>
                   Pet

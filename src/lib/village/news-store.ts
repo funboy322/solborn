@@ -6,6 +6,8 @@
  *   vnews:ed:<day>     a finished day's edition, frozen while its Most loved
  *                      board and flowers (kept two days) still exist
  *   vnews:since        the day the Post started; nothing before it was seen
+ *   vborn              hash slug → when a coin moved in (after the Post started),
+ *                      for the house-warming
  *
  * The very first run only fills vbest: coins that were already in the village
  * are not news.
@@ -26,10 +28,16 @@ const BEST = 'vbest'
 const eventsKey = (day: number) => `vnews:${day}`
 const editionKey = (day: number) => `vnews:ed:${day}`
 const SINCE = 'vnews:since'
+const BORN = 'vborn'
 
 /** Today's UTC day number. */
 export function todayDay(): number {
   return dayOf(Date.now())
+}
+
+/** slug → when it moved in, for coins that moved in after the Post started. */
+export async function bornTimes(): Promise<Record<string, unknown>> {
+  return (await getRedis().hgetall<Record<string, unknown>>(BORN).catch(() => null)) ?? {}
 }
 
 /** The first day the Post covers, or null before it has started. */
@@ -50,6 +58,8 @@ export async function recordMilestones(coins: readonly VillageCoin[], now = Date
     await redis.hset(BEST, updates)
     if (first) await redis.set(SINCE, dayOf(now), { nx: true })
     if (first || events.length === 0) return
+    const born = Object.fromEntries(events.filter((e) => e.from === null).map((e) => [e.slug, e.at]))
+    if (Object.keys(born).length > 0) await redis.hset(BORN, born)
     const key = eventsKey(dayOf(now))
     await redis.rpush(key, ...events.map((e) => JSON.stringify(e)))
     await redis.expire(key, KEEP)

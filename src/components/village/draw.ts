@@ -555,3 +555,22 @@ export function guestFlowers(g: Ctx, i: number, colors: readonly string[]) {
     px(g, x + 3, y + 1, 1, 1, OUTLINE)
   })
 }
+
+/** Flag colours for a house-warming. */
+export const BUNTING = ['#e4572e', '#ffd84a', '#4a90d9', '#5bb35b', '#d65db1'] as const
+
+/** House-warming flags strung over plot i's house, `h` tall; they flutter with t. */
+export function bunting(g: Ctx, i: number, h: number, t: number) {
+  const cx = plotCenter(i)
+  const y0 = HOUSE_BASE - h - 7
+  for (let k = 0; k < 7; k++) {
+    const x = cx - 17 + k * 5
+    const y = y0 + Math.round(Math.sin((Math.PI * (k + 0.5)) / 7) * 3)
+    px(g, x, y, 5, 1, '#5a3a20')
+    const c = BUNTING[(i + k) % BUNTING.length]
+    const flap = (t + k) % 2
+    px(g, x + 1, y + 1, 3, 1, c)
+    px(g, x + 1 + flap, y + 2, 2 - flap, 1, c)
+    px(g, x + 2, y + 3, 1, 1, c)
+  }
+}
