@@ -12,6 +12,7 @@ import { HOUSE_SLUG } from '@/lib/house-coin'
 import { SBORN_TOKEN_ADDRESS } from '@/lib/sborn'
 import type { PetStage } from '@/lib/pet/sprite'
 import { cleanDecor, decorKey, type HouseDecor } from './decor'
+import { recordMilestones } from './news-store'
 
 export interface VillageCoin {
   slug: string
@@ -84,5 +85,6 @@ export async function villageSnapshot(): Promise<VillageSnapshot> {
   })
   const snap = { coins, readAt: Date.now() }
   await redis.set(CACHE_KEY, snap, { ex: CACHE_SECONDS }).catch(() => {})
+  await recordMilestones(coins, snap.readAt)
   return snap
 }

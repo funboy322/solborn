@@ -538,6 +538,11 @@ export function VillageGame() {
       </section>
 
       <div className="mb-6 flex flex-wrap items-center gap-2">
+        {view.kind === 'map' && (
+          <Link href="/village/news" className={pillButton + ' no-underline'}>
+            Today&apos;s Village Post
+          </Link>
+        )}
         {view.kind === 'street' && (
           <button type="button" className={pillButton} onClick={() => setView({ kind: 'map' })}>
             Map
