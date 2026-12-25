@@ -21,13 +21,18 @@ function shortAddress(address: string) {
   return `${address.slice(0, 4)}…${address.slice(-4)}`
 }
 
+const MWA = 'Mobile Wallet Adapter'
+/** On Android, MWA is the phone's own wallet app; say that instead of the protocol name. */
+const label = (w: Wallet) => (w.adapter.name === MWA ? 'Wallet app on this phone' : w.adapter.name)
+
 const usable = (w: Wallet) => w.readyState === WalletReadyState.Installed || w.readyState === WalletReadyState.Loadable
 
-/** Installed extensions first, then web wallets, then ones to install; Phantom first among equals. */
+/** The phone's wallet app first, then installed extensions, web wallets, ones to install; Phantom first among equals. */
 function sortWallets(list: Wallet[]): Wallet[] {
   const tier = (w: Wallet) =>
     w.readyState === WalletReadyState.Installed ? 0 : w.readyState === WalletReadyState.Loadable ? 2 : 4
-  const rank = (w: Wallet) => tier(w) + (w.adapter.name === 'Phantom' ? 0 : 1)
+  const rank = (w: Wallet) =>
+    w.adapter.name === MWA && usable(w) ? -1 : tier(w) + (w.adapter.name === 'Phantom' ? 0 : 1)
   return [...list].sort((a, b) => rank(a) - rank(b) || a.adapter.name.localeCompare(b.adapter.name))
 }
 
@@ -87,18 +92,18 @@ function WalletMenu() {
       {open && (
         <div
           role="menu"
-          className="absolute right-0 top-[calc(100%+8px)] z-50 w-[280px] border-[1.5px] border-[#0A0A0A] bg-white p-2 text-left"
+          className="absolute right-0 top-[calc(100%+8px)] z-50 w-[280px] border-[1.5px] border-[#0A0A0A] bg-white p-2 text-left max-sm:fixed max-sm:inset-x-3 max-sm:bottom-3 max-sm:top-auto max-sm:w-auto max-sm:pb-[max(8px,env(safe-area-inset-bottom))]"
         >
           <p className="px-3 pb-2 pt-1 text-sm text-[#555555]">(Solana wallets)</p>
           {list.map((w) => {
             const ready = usable(w)
-            const row = 'flex w-full items-center gap-3 px-3 py-2.5 text-base no-underline hover:bg-[#F2F2F2]'
+            const row = 'flex w-full items-center gap-3 px-3 py-2.5 max-sm:py-3.5 text-base no-underline hover:bg-[#F2F2F2]'
             const inner = (
               <>
                 {/* Icons are data URIs the wallets ship themselves. */}
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={w.adapter.icon} alt="" width={24} height={24} className="h-6 w-6 flex-none" />
-                <span className="flex-1 text-left font-bold">{w.adapter.name}</span>
+                <span className="flex-1 text-left font-bold">{label(w)}</span>
                 <span className="text-sm text-[#555555]">
                   {w.readyState === WalletReadyState.Installed ? 'Detected' : ready ? 'Web' : 'Get it'}
                 </span>

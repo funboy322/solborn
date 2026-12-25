@@ -60,41 +60,30 @@ release:
   catalog:
     en-US:
       name: 'SolBorn'
-      short_description: 'AI co-founder on Solana'    # ≤30 chars (portal cap)
+      short_description: 'Memecoin launch kit + pets'    # ≤30 chars (portal cap)
       long_description: |
-        SolBorn is an AI co-founder for Solana builders who have ideas but no partner.
+        SolBorn turns one line about your meme into a coin that is live on pump.fun.
 
-        Most AI agents wait for you to prompt them. SolBorn does the opposite. The agent interviews you about your background, your skills, what frustrates you, what you would build. Four conversation stages — Baby, Toddler, Teen, Adult. Each stage is a different agent with different tone and different on-chain abilities.
+        Write the idea in a sentence. SolBorn writes the name, ticker, lore and picture, builds the coin its own page at ticker.solborn.xyz, and drafts the launch thread for X. You deploy on pump.fun from the same screen.
 
-        At Adult, the agent ships your startup as three on-chain artifacts to your wallet:
+        Your keys stay yours. You sign in your own wallet app through Mobile Wallet Adapter. The coin's mint key is used for one transaction and thrown away.
 
-        - Agent Passport NFT (co-founder identity, signed at birth)
-        - Product brief (generated from your interview)
-        - Launch Certificate NFT (project metadata, verifiable on Solana Explorer)
+        Every coin gets a pixel pet and a house in the village:
+        - The pet grows as the bonding curve sells (25%, 50%, 75%) and gets a crown when the coin graduates to PumpSwap.
+        - It gets hungry when trading stops. Anyone can pet it, no wallet needed.
+        - Houses move to the next district on their own as the curve fills.
 
-        All three are Metaplex Core assets on Solana devnet. Visible in Phantom and Magic Eden.
+        Also inside: a daily Most loved board, and "Who goes further?", a free game where you call which of two live coins sells more of its curve in 24 hours. Points only, no money.
 
-        Two ways to use it:
+        Open beta: launches are free while we test (you pay only pump.fun's own fee and your dev-buy). After the beta the fee is 0.05 SOL, half for wallets holding 1,000,000 $SBORN.
 
-        - Connect Phantom (default for crypto-native users)
-        - Sign in with email through Privy (embedded Solana wallet provisioned automatically — no seed phrase, no extension)
-
-        Both flows produce the same NFTs.
-
-        Honest disclosure:
-        - Devnet only for now. Mainnet ships with a security audit.
-        - Solo founder, three weeks of build, 83 commits, open source.
-        - $SBORN token on pump.fun: standard bonding curve launch, no pre-mine, no team allocation, dev tokens locked until end of 2026. The token is not a precondition for using SolBorn.
-
-        Try the demo path: append ?demo=1 to any URL on solborn.xyz for fast progression through the four stages.
+        Memecoins are extremely high risk and most go to zero. Nothing in SolBorn is financial advice.
 
       new_in_version: |
-        First Solana dApp Store release.
-
-        Web app live on solborn.xyz since April 16, 2026. This mobile release wraps the same product as a Trusted Web Activity. Native MWA and Seed Vault integration are planned for the next release.
+        First dApp Store release. Sign in with any wallet app on your phone through Mobile Wallet Adapter, and walk the village by tapping.
 
       saga_features: |
-        Built for Saga and Seeker. Sign Passport and Launch Certificate mints natively through Phantom mobile. Solana devnet flows fully supported. Future release adds Seed Vault custody for the Passport private key and Mobile Wallet Adapter Local for in-app signing.
+        Signing goes through Mobile Wallet Adapter, so it works with the wallet you already use on Seeker or Saga. No browser extension, no seed phrase typed into the app.
 
       sentiment: |
-        For solo Solana builders who have ideas but no co-founder. The agent does what a real partner would do: asks the awkward questions, finds the angle, turns a conversation into a product brief instead of another empty Notion doc.
+        For people who launch memecoins on pump.fun and want more than a contract address: a page, a story, and a pet that people come back to.

@@ -545,9 +545,19 @@ export function VillageGame() {
           {district ? district.name : 'The village'}
         </h1>
         <p className="mt-6 max-w-[640px] text-lg leading-snug text-[#3A3A3A]">
-          {district
-            ? `${district.rule}. Walk with the arrow keys or WASD, or tap where to go. Stand by a house and press E to pet its pet.`
-            : 'Every coin launched here has a house. Coins move to the next district on their own as their curve sells. Pick a district to walk in.'}
+          {district ? (
+            <>
+              {district.rule}.{' '}
+              <span className="pointer-coarse:hidden">
+                Walk with the arrow keys or WASD, or click where to go. Stand by a house and press E to pet its pet.
+              </span>
+              <span className="hidden pointer-coarse:inline">
+                Tap where to go, or tap a house to walk to it. Its pet and buttons show up below the street.
+              </span>
+            </>
+          ) : (
+            'Every coin launched here has a house. Coins move to the next district on their own as their curve sells. Pick a district to walk in.'
+          )}
         </p>
       </section>
 
