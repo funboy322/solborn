@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { KitShell } from '@/components/kit/KitShell'
 import { SiteHeader } from '@/components/kit/SiteHeader'
 import { SiteFooter } from '@/components/kit/SiteFooter'
+import { PetGrowth } from '@/components/kit/PetGrowth'
 import { IdeaForm } from '@/components/kit/IdeaForm'
 import { WordCycle } from '@/components/kit/WordCycle'
 import { MyKits } from '@/components/kit/MyKits'
@@ -46,14 +47,9 @@ export default function HomePage() {
         <span className="text-[#555555]">(Before you launch)</span>
         <span>You sign in your own wallet. We never see your keys.</span>
         <span>The coin&apos;s mint key is used for one transaction and thrown away.</span>
-        <span>
-          Your coin gets a pet and a house in the{' '}
-          <Link href="/village" className="font-medium underline underline-offset-4">
-            village
-          </Link>
-          .
-        </span>
       </section>
+
+      <PetGrowth />
 
       <MyKits />
 

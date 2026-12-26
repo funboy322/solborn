@@ -197,6 +197,11 @@ export function PublishPanel({ kit }: { kit: Kit }) {
               <p className="text-[13px] text-[#EEF2FF]">Add a name and a 2–10 character ticker first.</p>
             )}
             {claimed && stale && <p className="text-[13px] text-[#EEF2FF]">Republish your edits before deploying.</p>}
+            <ul className="m-0 flex list-none flex-col gap-1.5 border-t border-[#EEF2FF]/40 p-0 pt-4 text-[13px] leading-snug text-[#EEF2FF]">
+              <li>You sign in your own wallet. SolBorn never sees your keys.</li>
+              <li>The coin&apos;s mint key is made for this one transaction and thrown away.</li>
+              <li>Once it&apos;s live, the coin&apos;s pet hatches and its house goes up in the village.</li>
+            </ul>
           </div>
         )}
       </div>
