@@ -5,6 +5,7 @@
  */
 
 import type { Metadata } from 'next'
+import { shareMeta } from '@/lib/share'
 import { KitShell } from '@/components/kit/KitShell'
 import { SiteHeader } from '@/components/kit/SiteHeader'
 import { SiteFooter } from '@/components/kit/SiteFooter'
@@ -14,6 +15,7 @@ export const metadata: Metadata = {
   title: 'Who goes further?',
   description: 'Two pump.fun coins, 24 hours. Call the one that sells more of its bonding curve. Points only, no wallet.',
   alternates: { canonical: '/race' },
+  ...shareMeta('/race', 'race', 'Who goes further?', 'Two pump.fun coins, 24 hours. Call the one that sells more of its curve. Points only, no wallet.'),
 }
 
 export default function RacePage() {

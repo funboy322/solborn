@@ -7,7 +7,8 @@ export default function robots(): MetadataRoute.Robots {
     rules: [
       {
         userAgent: '*',
-        allow: '/',
+        // Share cards and coin pictures: X and Telegram skip a picture robots.txt forbids.
+        allow: ['/', '/api/og/', '/api/coin-image/'],
         disallow: ['/api/'],
       },
     ],

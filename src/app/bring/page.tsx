@@ -1,6 +1,7 @@
 /** /bring — a pet, a page and a house for a coin already on pump.fun. */
 
 import type { Metadata } from 'next'
+import { shareMeta } from '@/lib/share'
 import { KitShell } from '@/components/kit/KitShell'
 import { SiteHeader } from '@/components/kit/SiteHeader'
 import { SiteFooter } from '@/components/kit/SiteFooter'
@@ -11,6 +12,7 @@ export const metadata: Metadata = {
   description:
     'Already launched on pump.fun? Sign one message with the creator wallet and your coin gets a pet, its own page and a house in the village. Free, no transaction.',
   alternates: { canonical: '/bring' },
+  ...shareMeta('/bring', 'bring', 'Bring your coin to SolBorn', 'Already on pump.fun? Sign one message with the creator wallet and your coin gets a pet, a page and a house.'),
 }
 
 export default function BringPage() {
