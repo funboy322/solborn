@@ -642,7 +642,11 @@ export function VillageGame() {
                   Coin page
                 </a>
               </div>
-              <p className="mt-3 text-sm text-[#555555]">{note ?? 'Each pet counts toward today’s Most loved board. Press E to pet.'}</p>
+              <p className="mt-3 text-sm text-[#555555]">{note ?? (
+                  <>
+                    Each pet counts toward today’s Most loved board.<span className="pointer-coarse:hidden"> Press E to pet.</span>
+                  </>
+                )}</p>
               <RequestBlock
                 coin={nearCoin}
                 ask={asks.get(nearCoin.slug) ?? null}
