@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useKitStore, useKitsHydrated } from '@/lib/kit-store'
 import { CoinPicture } from './CoinPicture'
 import { KitFields } from './KitFields'
+import { LaunchBar } from './LaunchBar'
 import { PublishPanel } from './PublishPanel'
 import { ThreadEditor } from './ThreadEditor'
 
@@ -46,6 +47,7 @@ export function KitEditorScreen({ id }: { id: string }) {
           <PublishPanel kit={kit} />
         </div>
       </div>
+      {!kit.contractAddress && <LaunchBar ticker={kit.brief.ticker} />}
     </div>
   )
 }

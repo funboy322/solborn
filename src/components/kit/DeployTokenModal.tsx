@@ -30,7 +30,7 @@ import { useSolanaSigner } from '@/lib/hooks/useSolanaSigner'
 import { SUBDOMAIN_AUTH_TTL_MS, signSubdomainAuth, type SubdomainAuth } from '@/lib/subdomain-auth'
 import { BETA_FREE_LAUNCHES, chargedFeeSol, launchFeeSol } from '@/lib/launch-fee'
 import { useSbornHolder } from '@/lib/hooks/useSbornHolder'
-import { kitErrorMessage } from '@/lib/kit-api'
+import { kitErrorMessage, postJson } from '@/lib/kit-api'
 import { isMintAddress } from '@/lib/mint-address'
 import { hasValidSignature } from '@/lib/pump/verify-signature'
 import type { ProductMirror } from '@/lib/redis'
@@ -39,6 +39,10 @@ import type { GeneratedProject } from '@/lib/types'
 interface DeployTokenModalProps {
   project: GeneratedProject
   subdomain: string
+  /** False when the address still has to be claimed; the deploy claims it first. */
+  claimed: boolean
+  /** The address now belongs to the wallet. saved is false when its page did not save. */
+  onClaimed: (saved: boolean) => void
   /** Public mirror to write for a given project state, before and after the deploy. */
   mirrorFor: (project: GeneratedProject) => ProductMirror
   onClose: () => void
@@ -81,6 +85,8 @@ export function DeployTokenModal({
   mirrorFor,
   project,
   subdomain,
+  claimed,
+  onClaimed,
   onClose,
   onSuccess,
 }: DeployTokenModalProps) {
@@ -107,9 +113,9 @@ export function DeployTokenModal({
     // The server reads name+ticker+description from the Redis mirror. If the
     // owner edited any of those since the last Republish, the mirror is stale
     // and prepare-create would either fail (ticker-missing) or bake the OLD
-    // metadata into the mint. Sync first, ignore sync errors (best-effort).
-    // One wallet signature (valid for 5 min) authorises the sync, the
-    // prepare-create call and the sync after the deploy. prepare-create
+    // metadata into the mint. So save the page first, and stop if that fails.
+    // One wallet signature (valid for 5 min) authorises the claim, the sync,
+    // the prepare-create call and the sync after the deploy. prepare-create
     // refuses to build a transaction without it, so a declined signature stops here.
     let syncAuth: SubdomainAuth
     try {
@@ -120,19 +126,26 @@ export function DeployTokenModal({
       return
     }
 
-    try {
-      await fetch('/api/subdomain/sync', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          subdomain,
-          ownerWallet: signer.walletAddress,
-          mirror: mirrorFor(project),
-          auth: syncAuth,
-        }),
-      })
-    } catch (e) {
-      console.warn('[deploy] pre-deploy mirror sync failed, continuing', e)
+    const page = { subdomain, ownerWallet: signer.walletAddress, mirror: mirrorFor(project), auth: syncAuth }
+    let saved = false
+    if (!claimed) {
+      const res = await postJson('/api/subdomain/claim', page)
+      if (!res.ok && res.error !== 'mirror-write-failed') {
+        setState({ kind: 'error', message: `${kitErrorMessage(res.error, res.retryInMs)} Nothing was charged.` })
+        return
+      }
+      saved = res.ok
+      onClaimed(saved)
+    }
+    if (!saved) {
+      const res = await postJson('/api/subdomain/sync', page)
+      if (!res.ok) {
+        setState({
+          kind: 'error',
+          message: `Your coin page did not save, so the launch stopped. ${kitErrorMessage(res.error, res.retryInMs)} Nothing was charged.`,
+        })
+        return
+      }
     }
 
     let prepared: {
@@ -412,7 +425,7 @@ export function DeployTokenModal({
               </dl>
 
               <p className="m-0 text-xs leading-relaxed text-[#555555]">
-                Your wallet usually asks twice: first a free message so your coin page can show the address,
+                Your wallet usually asks twice: first a free message that saves your coin page,
                 then the transaction. We never see your keys. The coin&apos;s mint key is made for
                 this one transaction and thrown away, so the coin can only be created by this exact
                 transaction.

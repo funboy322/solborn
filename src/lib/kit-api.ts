@@ -32,7 +32,7 @@ async function request<T>(url: string, init?: RequestInit): Promise<ApiResult<T>
   }
 }
 
-const postJson = <T>(url: string, body: unknown) =>
+export const postJson = <T>(url: string, body: unknown) =>
   request<T>(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

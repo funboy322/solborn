@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { generateKeyPairSync, sign } from 'node:crypto'
 import { PublicKey } from '@solana/web3.js'
 import { buildSubdomainAuthMessage, signSubdomainAuth } from '@/lib/subdomain-auth'
+import { claimAuthError } from '@/lib/claim-auth'
 import { verifySubdomainAuth } from '@/lib/subdomain-auth-server'
 
 function makeWallet() {
@@ -42,4 +43,18 @@ test('rejects missing, garbage and expired signatures', async () => {
     verifySubdomainAuth('sync', 'harmonia', a.walletAddress, { issuedAt: old, signature }),
     'auth-expired',
   )
+})
+
+test('a claim accepts the claim or the launch signature, only for that slug and wallet', async () => {
+  const a = makeWallet()
+  const b = makeWallet()
+  for (const action of ['claim', 'sync'] as const) {
+    const auth = await signSubdomainAuth(a, action, 'harmonia')
+    assert.equal(claimAuthError('harmonia', a.walletAddress, auth), null)
+    assert.equal(claimAuthError('evil', a.walletAddress, auth), 'auth-invalid')
+    assert.equal(claimAuthError('harmonia', b.walletAddress, auth), 'auth-invalid')
+    const old = { ...auth, issuedAt: Date.now() - 6 * 60_000 }
+    assert.equal(claimAuthError('harmonia', a.walletAddress, old), 'auth-expired')
+  }
+  assert.equal(claimAuthError('harmonia', a.walletAddress, undefined), 'auth-missing')
 })

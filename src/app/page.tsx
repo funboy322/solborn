@@ -19,7 +19,7 @@ const WHAT_YOU_GET = [
   { title: 'Lore', body: 'Three short paragraphs of backstory your community can repeat.' },
   { title: 'ticker.solborn.xyz', body: 'A one-page site with lore, how to buy, FAQ and the contract address.' },
   { title: 'Launch thread', body: 'Seven posts for X, ready to copy.' },
-  { title: 'One-click deploy', body: 'Signed in your own wallet. The mint key never leaves your browser.' },
+  { title: 'One-click deploy', body: 'Signed in your own wallet. The mint key is used once and thrown away.' },
 ]
 
 export default function HomePage() {

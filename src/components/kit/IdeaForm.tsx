@@ -1,5 +1,6 @@
 'use client'
 
+import { countOnce } from '@/lib/funnel-client'
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { generateKit, kitErrorMessage } from '@/lib/kit-api'
@@ -15,14 +16,7 @@ export function IdeaForm() {
 
   // One visit per browser per day for the launch funnel. Only a count is sent.
   useEffect(() => {
-    try {
-      const today = new Date().toISOString().slice(0, 10)
-      if (localStorage.getItem('sb-visit') === today) return
-      localStorage.setItem('sb-visit', today)
-      void fetch('/api/funnel', { method: 'POST', keepalive: true }).catch(() => {})
-    } catch {
-      // Private mode without storage: skip counting.
-    }
+    countOnce('visit')
   }, [])
 
   async function onSubmit(e: React.FormEvent) {

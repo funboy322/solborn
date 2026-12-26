@@ -1,0 +1,11 @@
+/** Steps of the launch funnel, in order. Client-safe. */
+export const FUNNEL_STEPS = ['visit', 'kit', 'wallet', 'open', 'page', 'sign', 'launched'] as const
+export type FunnelStep = (typeof FUNNEL_STEPS)[number]
+
+/** Steps only the browser can see. The rest are counted by the server routes that do the work. */
+export const BROWSER_STEPS = ['visit', 'wallet', 'open'] as const
+export type BrowserStep = (typeof BROWSER_STEPS)[number]
+
+export function isBrowserStep(x: unknown): x is BrowserStep {
+  return typeof x === 'string' && (BROWSER_STEPS as readonly string[]).includes(x)
+}

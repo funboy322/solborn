@@ -10,7 +10,7 @@
  * never leaves stale public data.
  *
  * Wallet check: the caller must send `auth` — a wallet signature over
- * (action, slug, wallet, issuedAt) — verified by verifySubdomainAuth. The
+ * (action, slug, wallet, issuedAt) — verified by claimAuthError. The
  * owner wallet is public on-chain, so a bare address proves nothing.
  */
 
@@ -29,7 +29,7 @@ import {
 } from '@/lib/redis'
 import { isValidMirror, keepDeployedFacts, mirrorTooLarge, stripDeployFacts } from '@/lib/mirror-merge'
 import { getSbornBalance } from '@/lib/sborn-balance'
-import { verifySubdomainAuth } from '@/lib/subdomain-auth-server'
+import { claimAuthError } from '@/lib/claim-auth'
 import type { SubdomainAuth } from '@/lib/subdomain-auth'
 import { isSbornHolder } from '@/lib/sborn'
 import { clientIp, hitRateLimit, visitorKey } from '@/lib/rate-limit'
@@ -81,7 +81,7 @@ export async function POST(req: NextRequest) {
   if (!isValidMirror(mirror)) return bad('invalid-mirror')
 
   // Prove the caller controls ownerWallet before anything is written.
-  const authError = verifySubdomainAuth('claim', slug, ownerWallet, body.auth)
+  const authError = claimAuthError(slug, ownerWallet, body.auth)
   if (authError) return bad(authError, 401)
 
   try {

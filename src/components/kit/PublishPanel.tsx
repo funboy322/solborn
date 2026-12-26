@@ -1,13 +1,15 @@
 'use client'
 
 /**
- * Wallet → page address → deploy → live. Every step that writes anything
- * asks the wallet to sign first.
+ * Wallet → page address → launch → live. Launching claims the address on the
+ * way; saving the page without launching is optional. Every step that writes
+ * anything asks the wallet to sign first.
  */
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useSolanaSigner } from '@/lib/hooks/useSolanaSigner'
 import { claimKit, kitErrorMessage, syncKit } from '@/lib/kit-api'
+import { countOnce } from '@/lib/funnel-client'
 import { useKitStore } from '@/lib/kit-store'
 import { coinPageUrl, kitMirror, kitProject, suggestSubdomain, threadAsText, type Kit } from '@/lib/kit'
 import { BETA_FREE_LAUNCHES, LAUNCH_FEE_SOL } from '@/lib/launch-fee'
@@ -38,6 +40,14 @@ export function PublishPanel({ kit }: { kit: Kit }) {
   const stale = claimed && kit.updatedAt > (kit.syncedAt ?? 0)
   const pageUrl = kit.subdomain ? coinPageUrl(kit.subdomain) : null
   const briefOk = /^[A-Z0-9]{2,10}$/.test(kit.brief.ticker) && kit.brief.name.trim().length > 0
+
+  const slugOk = claimed || slug.length >= 3
+  const address = kit.subdomain ?? slug
+
+  // Launch funnel: a wallet was connected on a kit that isn't live yet.
+  useEffect(() => {
+    if (wallet && !live) countOnce('wallet')
+  }, [wallet, live])
 
   async function claim() {
     setBusy('claim')
@@ -97,7 +107,7 @@ export function PublishPanel({ kit }: { kit: Kit }) {
   }
 
   return (
-    <aside className="flex flex-col gap-8 border-t-[1.5px] border-[#0A0A0A] pt-10" aria-label="Publish">
+    <aside id="launch" className="scroll-mt-4 flex flex-col gap-8 border-t-[1.5px] border-[#0A0A0A] pt-10" aria-label="Publish">
       <div className="flex flex-col gap-3">
         <h2 className={stepTitle}>(1) Wallet</h2>
         <ConnectWallet />
@@ -140,26 +150,23 @@ export function PublishPanel({ kit }: { kit: Kit }) {
               <span className="text-lg text-[#555555]">.solborn.xyz</span>
             </div>
             <p className="text-[13px] leading-snug text-[#555555]">
-              Checked against coins already launched on SolBorn. Claiming asks your wallet to sign a
-              message; it costs nothing.
+              Your coin&apos;s own page. It is saved when you launch. Want to share it before that? Save it
+              now: your wallet signs a free message.
             </p>
-            {!briefOk && (
-              <p className="text-[13px] leading-snug text-[#555555]">Add a name and a 2–10 character ticker first.</p>
-            )}
             <button
               type="button"
               className={outlineButton}
-              disabled={!wallet || busy !== null || !briefOk}
+              disabled={!wallet || busy !== null || !briefOk || !slugOk}
               onClick={() => void claim()}
             >
-              {busy === 'claim' ? 'Waiting for the wallet…' : 'Claim this address'}
+              {busy === 'claim' ? 'Waiting for the wallet…' : 'Save the page only'}
             </button>
           </>
         )}
       </div>
 
       <div className="flex flex-col gap-3">
-        <h2 className={stepTitle}>(3) Deploy</h2>
+        <h2 className={stepTitle}>(3) Launch</h2>
         {live ? (
           <div className="flex flex-col gap-3">
             <div className="flex min-h-[60px] items-center justify-between gap-4 bg-[#1F4BFF] pl-5 text-white">
@@ -180,23 +187,27 @@ export function PublishPanel({ kit }: { kit: Kit }) {
           <div className="flex flex-col gap-4 bg-[#1F4BFF] p-6 text-white">
             <p className="text-[15px] leading-snug">
               {BETA_FREE_LAUNCHES
-                ? 'One mainnet transaction: the coin on pump.fun and your optional dev-buy. No SolBorn fee during beta.'
-                : `One mainnet transaction: the coin on pump.fun, your optional dev-buy and the ${LAUNCH_FEE_SOL} SOL SolBorn fee.`}{' '}
-              Your wallet shows every amount before you sign.
+                ? 'About 0.02 SOL to pump.fun, plus a dev-buy if you want one. SolBorn is free during beta.'
+                : `About 0.02 SOL to pump.fun, the ${LAUNCH_FEE_SOL} SOL SolBorn fee, and a dev-buy if you want one.`}{' '}
+              You see the total before you sign.
             </p>
             <button
               type="button"
               className="min-h-[52px] bg-[#0A0A0A] font-bold text-white disabled:opacity-60"
-              disabled={!claimed || !wallet || wrongWallet || !briefOk || stale}
-              onClick={() => setDeployOpen(true)}
+              disabled={!wallet || wrongWallet || !briefOk || !slugOk || busy !== null}
+              onClick={() => {
+                countOnce('open')
+                setError(null)
+                setDeployOpen(true)
+              }}
             >
-              Deploy on pump.fun
+              {kit.brief.ticker ? `Launch $${kit.brief.ticker} on pump.fun` : 'Launch on pump.fun'}
             </button>
-            {!claimed && <p className="text-[13px] text-[#EEF2FF]">Claim an address first.</p>}
-            {claimed && !briefOk && (
+            {!wallet && <p className="text-[13px] text-[#EEF2FF]">Connect a wallet first (step 1).</p>}
+            {!briefOk && (
               <p className="text-[13px] text-[#EEF2FF]">Add a name and a 2–10 character ticker first.</p>
             )}
-            {claimed && stale && <p className="text-[13px] text-[#EEF2FF]">Republish your edits before deploying.</p>}
+            {!slugOk && <p className="text-[13px] text-[#EEF2FF]">The page address needs at least 3 characters.</p>}
             <ul className="m-0 flex list-none flex-col gap-1.5 border-t border-[#EEF2FF]/40 p-0 pt-4 text-[13px] leading-snug text-[#EEF2FF]">
               <li>You sign in your own wallet. SolBorn never sees your keys.</li>
               <li>The coin&apos;s mint key is made for this one transaction and thrown away.</li>
@@ -222,10 +233,18 @@ export function PublishPanel({ kit }: { kit: Kit }) {
         </button>
       )}
 
-      {deployOpen && kit.subdomain && !wrongWallet && (
+      {deployOpen && !wrongWallet && (
         <DeployTokenModal
-          project={kitProject(kit)}
-          subdomain={kit.subdomain}
+          project={kitProject({ ...kit, subdomain: address })}
+          subdomain={address}
+          claimed={claimed}
+          onClaimed={(saved) =>
+            setKitState(kit.id, {
+              subdomain: address,
+              ownerWallet: wallet ?? undefined,
+              syncedAt: saved ? Date.now() : 0,
+            })
+          }
           mirrorFor={(p) => ({ ...kitMirror(kit, wallet ?? ''), project: p })}
           onClose={() => setDeployOpen(false)}
           onSuccess={(mintAddress, pumpFunUrl, synced) =>
