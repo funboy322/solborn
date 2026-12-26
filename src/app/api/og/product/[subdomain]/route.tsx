@@ -9,7 +9,7 @@ import { getProductMirror, isRedisConfigured } from '@/lib/redis'
 import { houseMirror } from '@/lib/house-coin'
 import { isMintAddress } from '@/lib/mint-address'
 import { OG_FONT_FAMILY, ogFonts } from '@/lib/og-font'
-import { isImageId } from '@/lib/coin-image'
+import { imageMime, isImageId } from '@/lib/coin-image'
 import { imageBackend, loadCoinImage } from '@/lib/coin-image-store'
 
 export const runtime = 'nodejs'
@@ -45,7 +45,9 @@ async function pictureDataUrl(imageId: unknown): Promise<string | null> {
   if (!isImageId(imageId)) return null
   const backend = await imageBackend()
   const bytes = backend ? await loadCoinImage(backend, imageId).catch(() => null) : null
-  return bytes ? `data:image/jpeg;base64,${Buffer.from(bytes).toString('base64')}` : null
+  const mime = bytes && imageMime(new Uint8Array(bytes))
+  // The card renderer can't read WebP: such a coin gets the card without its picture.
+  return mime && mime !== 'image/webp' ? `data:${mime};base64,${Buffer.from(bytes).toString('base64')}` : null
 }
 
 function fallback() {

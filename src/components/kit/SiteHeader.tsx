@@ -10,7 +10,7 @@ export function SiteHeader() {
       {BETA_FREE_LAUNCHES && (
         <p className="m-0 border-b-[1.5px] border-[#0A0A0A] py-2.5 text-sm leading-snug">
           <span className="font-bold text-[#1F4BFF]">(Beta)</span> Launches are free while we test, and the first{' '}
-          {BETA_PET_SLOTS} coins get a blue pet for good. Some things may break.
+          {BETA_PET_SLOTS} coins launched here get a blue pet for good. Some things may break.
           <HolidayNote />
         </p>
       )}
@@ -23,6 +23,7 @@ export function SiteHeader() {
       </div>
       <nav aria-label="Main" className="flex flex-wrap items-center gap-x-7 gap-y-2">
         <Link href="/#kit" className="no-underline hover:text-[#555555]">Launch</Link>
+        <Link href="/bring" className="no-underline hover:text-[#555555]">Bring a coin</Link>
         <Link href="/discover" className="no-underline hover:text-[#555555]">Discover</Link>
         <Link href="/race" className="no-underline hover:text-[#555555]">Race</Link>
         <Link href="/pet" className="no-underline hover:text-[#555555]">Pet</Link>

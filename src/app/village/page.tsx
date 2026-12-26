@@ -6,7 +6,7 @@ import { VillageGame } from '@/components/village/VillageGame'
 
 export const metadata: Metadata = {
   title: 'The village',
-  description: 'A pixel village where every coin launched with SolBorn has a house that grows with its curve. Walk in with your pet.',
+  description: 'A pixel village where every coin on SolBorn has a house that grows with its curve. Walk in with your pet.',
 }
 
 export default function VillagePage() {

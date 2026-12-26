@@ -70,7 +70,7 @@ function coinView(base: CoinBase, t: CoinTamaState, now: number) {
   }
 }
 
-/** The coins this wallet launched here, with what their pets look like. */
+/** The coins this wallet launched here or brought, with what their pets look like. */
 async function coinBases(wallet: string, only?: string): Promise<CoinBase[]> {
   const all = (await getWalletSlugs(wallet)).sort()
   const slugs = (only ? all.filter((s) => s === only) : all).slice(0, MAX_COINS)
@@ -98,7 +98,7 @@ async function coinBases(wallet: string, only?: string): Promise<CoinBase[]> {
         stage,
         stageText: stageLabel(stage, s),
         variant: petVariant(c.slug),
-        beta: mint ? Boolean(await betaNumber(c.slug).catch(() => null)) : false,
+        beta: mint && !p.memecoinBrief?.brought ? Boolean(await betaNumber(c.slug).catch(() => null)) : false,
         launched: Boolean(mint),
       }
     }),

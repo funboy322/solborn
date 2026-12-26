@@ -25,6 +25,14 @@ export function newImageId(): string {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
 }
 
+/** The picture's type from its first bytes. Ours are JPEG; pictures copied from pump.fun may be PNG or WebP. Null for anything else. */
+export function imageMime(b: Uint8Array): 'image/jpeg' | 'image/png' | 'image/webp' | null {
+  if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'image/jpeg'
+  if (b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return 'image/png'
+  const text = (from: number) => String.fromCharCode(...b.subarray(from, from + 4))
+  return b.length > 12 && text(0) === 'RIFF' && text(8) === 'WEBP' ? 'image/webp' : null
+}
+
 /** Path the picture is served at. Absolute on the canonical host when `absolute` is set. */
 export function coinImagePath(id: string, absolute = false): string {
   return `${absolute ? 'https://solborn.xyz' : ''}/api/coin-image/${id}`

@@ -20,6 +20,12 @@ export function serverConnection(): Connection {
   })
 }
 
+/** The Helius URL when one is set up: token names come from its DAS methods, which plain RPC nodes lack. */
+export function heliusRpcUrl(): string | null {
+  const url = process.env.HELIUS_RPC_URL ?? process.env.NEXT_PUBLIC_HELIUS_RPC_MAINNET
+  return url && /api-key=/.test(url) ? url : null
+}
+
 /** Program that owns the account, or null when it does not exist. Throws on RPC errors. */
 export async function accountOwner(connection: Connection, address: string): Promise<string | null> {
   const info = await connection.getAccountInfo(new PublicKey(address))

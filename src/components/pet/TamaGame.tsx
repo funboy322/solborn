@@ -58,7 +58,7 @@ interface Coins {
 const short = (w: string) => `${w.slice(0, 4)}…${w.slice(-4)}`
 
 const ERRORS: Record<string, string> = {
-  'not-yours': 'Only the wallet that launched this coin can look after its pet.',
+  'not-yours': 'Only the wallet that created this coin can look after its pet.',
   'not-launched': 'It’s still an egg. It hatches when the coin launches.',
   'signed-out': 'Signed out. Sign in with your wallet again below.',
   asleep: 'It’s asleep. Wake it first.',
@@ -410,7 +410,11 @@ function YourCoins({ coins, onChange }: { coins: Coins; onChange: () => void }) 
           <>
             <p className="max-w-[640px] text-lg leading-snug">
               Launched a coin here? Sign in with the wallet you launched it from, and its pet becomes yours to feed, play
-              with and put to bed. Everyone else can only pet it.
+              with and put to bed. Everyone else can only pet it. Launched somewhere else?{' '}
+              <Link href="/bring" className="underline underline-offset-4">
+                Bring your coin
+              </Link>
+              .
             </p>
             <div className="mt-5 flex flex-wrap items-center gap-3">
               {signer.connected ? (
@@ -430,11 +434,15 @@ function YourCoins({ coins, onChange }: { coins: Coins; onChange: () => void }) 
             <p className="max-w-[640px] text-lg leading-snug">
               {coins.coins.length === 0 ? (
                 <>
-                  No coins launched from {short(coins.wallet)} yet.{' '}
+                  No coins from {short(coins.wallet)} here yet.{' '}
                   <Link href="/" className="underline underline-offset-4">
                     Launch one
                   </Link>{' '}
-                  and its pet shows up here.
+                  or{' '}
+                  <Link href="/bring" className="underline underline-offset-4">
+                    bring one from pump.fun
+                  </Link>
+                  , and its pet shows up here.
                 </>
               ) : (
                 <>

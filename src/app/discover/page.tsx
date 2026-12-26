@@ -83,7 +83,7 @@ export default async function DiscoverPage({ searchParams }: Props) {
       <section className="pb-14 pt-[clamp(56px,8vw,112px)]">
         <p className="mb-3 text-sm text-[#555555]">(Discover)</p>
         <h1 className="text-[clamp(48px,9vw,136px)] font-black uppercase leading-[0.88] tracking-[-0.05em]">
-          Launched with SolBorn
+          Coins on SolBorn
         </h1>
         {!page.unavailable && (
           <p className="mt-6 text-lg text-[#3A3A3A]">

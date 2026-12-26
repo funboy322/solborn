@@ -181,7 +181,9 @@ export function PublishPanel({ kit }: { kit: Kit }) {
                 Open on pump.fun
               </a>
             )}
-            <CopyButton text={threadAsText(kit.thread)} label="Copy the thread for X" className={outlineButton} />
+            {kit.thread.tweets.length > 0 && (
+              <CopyButton text={threadAsText(kit.thread)} label="Copy the thread for X" className={outlineButton} />
+            )}
           </div>
         ) : (
           <div className="flex flex-col gap-4 bg-[#1F4BFF] p-6 text-white">

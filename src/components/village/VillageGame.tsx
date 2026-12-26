@@ -556,7 +556,7 @@ export function VillageGame() {
               </span>
             </>
           ) : (
-            'Every coin launched here has a house. Coins move to the next district on their own as their curve sells. Pick a district to walk in.'
+            'Every coin on SolBorn has a house. Coins move to the next district on their own as their curve sells. Pick a district to walk in.'
           )}
         </p>
       </section>

@@ -1,7 +1,8 @@
 /**
  * Prints the launch funnel for the last 14 days: visits, kits written, wallets
  * connected on a kit, launch forms opened (both since 2026-12-26), coin
- * pages saved, launch transactions handed out to sign, and coins that went live.
+ * pages saved, launch transactions handed out to sign, coins that went live,
+ * and coins launched elsewhere that got a page through /bring.
  * Reads .env.local for the Redis credentials and prints no secrets.
  *   npx tsx scripts/funnel-report.mts
  */

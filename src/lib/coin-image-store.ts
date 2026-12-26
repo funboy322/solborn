@@ -6,6 +6,7 @@
  */
 
 import { getCloudflareContext } from '@opennextjs/cloudflare'
+import { imageMime } from '@/lib/coin-image'
 
 const MODEL = '@cf/black-forest-labs/flux-1-schnell'
 const GUARD_MODEL = '@cf/meta/llama-guard-3-8b'
@@ -60,19 +61,19 @@ const UPLOAD_CHECK = [
 ].join(' ')
 
 /**
- * True when the vision model calls an uploaded JPEG safe. Throws when it does
+ * True when the vision model calls a picture safe. Throws when it does
  * not answer, so the route refuses rather than keeps an unchecked picture.
  */
-export async function uploadIsSafe(backend: ImageBackend, jpeg: Uint8Array): Promise<boolean> {
+export async function uploadIsSafe(backend: ImageBackend, picture: Uint8Array): Promise<boolean> {
   let binary = ''
-  for (let i = 0; i < jpeg.length; i += 0x8000) binary += String.fromCharCode(...jpeg.subarray(i, i + 0x8000))
+  for (let i = 0; i < picture.length; i += 0x8000) binary += String.fromCharCode(...picture.subarray(i, i + 0x8000))
   const out = await backend.ai.run(VISION_MODEL, {
     messages: [
       {
         role: 'user',
         content: [
           { type: 'text', text: UPLOAD_CHECK },
-          { type: 'image_url', image_url: { url: `data:image/jpeg;base64,${btoa(binary)}` } },
+          { type: 'image_url', image_url: { url: `data:${imageMime(picture) ?? 'image/jpeg'};base64,${btoa(binary)}` } },
         ],
       },
     ],
@@ -98,7 +99,7 @@ export async function saveCoinImage(
   backend: ImageBackend,
   id: string,
   bytes: Uint8Array,
-  source: 'drawn' | 'upload' = 'drawn',
+  source: 'drawn' | 'upload' | 'pump.fun' = 'drawn',
 ): Promise<void> {
   await backend.kv.put(key(id), bytes, { metadata: { createdAt: Date.now(), source } })
 }

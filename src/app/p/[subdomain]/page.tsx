@@ -63,7 +63,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
           url: ogImage,
           width: 1200,
           height: 630,
-          alt: `${name} — launched with SolBorn`,
+          alt: `${name} on SolBorn`,
         },
       ],
     },
@@ -81,6 +81,12 @@ const WHO_MADE_IT = {
   question: 'Who made this coin?',
   answer:
     'An independent creator using SolBorn. SolBorn makes the page and the launch tools; it does not run or back the coin.',
+}
+
+const WHO_MADE_IT_BROUGHT = {
+  question: 'Who made this coin?',
+  answer:
+    'An independent creator, on pump.fun. They added this page by signing with the wallet pump.fun lists as the coin’s creator. SolBorn did not launch the coin and does not run or back it.',
 }
 
 function defaultSteps(ticker: string) {
@@ -209,7 +215,7 @@ export default async function PublicSubdomainPage({ params }: Props) {
     ca ? getCoinPageStats(ca) : Promise.resolve(null),
     ca ? getLastActivityAt(ca) : Promise.resolve(null),
     petCounts(subdomain),
-    ca && !isHouseSlug(subdomain) ? betaNumber(subdomain) : Promise.resolve(null),
+    ca && !isHouseSlug(subdomain) && !brief?.brought ? betaNumber(subdomain) : Promise.resolve(null),
     ca ? coinCareAt(subdomain) : Promise.resolve(null),
   ])
   const idleMs = idleSince(lastActivityAt)
@@ -221,6 +227,8 @@ export default async function PublicSubdomainPage({ params }: Props) {
   const lore = landingLore.length
     ? landingLore
     : [str(brief?.lore) || str(project.description)].filter((p): p is string => !!p)
+  // A coin whose creator wrote only a description shows it once, under the ticker.
+  const loreShown = lore.filter((p) => p !== subhead)
   const landingSteps = Array.isArray(landing?.howToBuy)
     ? landing.howToBuy
         .filter((s) => str(s?.title) && str(s?.body))
@@ -230,7 +238,7 @@ export default async function PublicSubdomainPage({ params }: Props) {
   const landingFaq = Array.isArray(landing?.faq)
     ? landing.faq.filter((i) => str(i?.question) && str(i?.answer))
     : []
-  const faq = [...landingFaq, isHouseSlug(subdomain) ? HOUSE_WHO_MADE_IT : WHO_MADE_IT]
+  const faq = [...landingFaq, isHouseSlug(subdomain) ? HOUSE_WHO_MADE_IT : brief?.brought ? WHO_MADE_IT_BROUGHT : WHO_MADE_IT]
   const extraRisk = str(landing?.riskDisclosure)
   const pageUrl = `https://${subdomain}.solborn.xyz`
   const shareHref = `https://x.com/intent/tweet?text=${encodeURIComponent(
@@ -337,11 +345,11 @@ export default async function PublicSubdomainPage({ params }: Props) {
         </div>
       </section>
 
-      {lore.length > 0 && (
+      {loreShown.length > 0 && (
         <section className="flex flex-wrap gap-x-16 gap-y-6 border-t-[1.5px] border-[#0A0A0A] pb-20 pt-10">
           <h2 className={`flex-[1_1_200px] ${sectionLabel}`}>(Lore)</h2>
           <div className="flex min-w-0 max-w-[820px] flex-[999_1_560px] flex-col gap-6 text-[clamp(20px,1.9vw,26px)] leading-[1.4] tracking-[-0.01em]">
-            {lore.map((p, i) => (
+            {loreShown.map((p, i) => (
               <p key={i} className="m-0">{p}</p>
             ))}
           </div>
