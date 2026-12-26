@@ -10,3 +10,9 @@ assets/banner.png
 
 # Screenshots are captured per device and replaced often.
 assets/screenshot-*.png
+
+# Keystore passwords for the APK signing key.
+signing.env
+# Generated Android project; only the manifest is kept.
+twa/*
+!twa/twa-manifest.json
