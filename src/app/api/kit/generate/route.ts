@@ -46,6 +46,12 @@ function bad(error: string, status = 400, extra: Record<string, unknown> = {}) {
   return NextResponse.json({ error, ...extra }, { status })
 }
 
+/** Counted, so a broken generator shows up in the funnel report. */
+async function kitFailed(error: string) {
+  await countStep('kitfail')
+  return bad(error, 502)
+}
+
 const landingFor = (brief: KitBrief) =>
   generateJson(buildLandingPrompt(projectFromBrief(brief), KIT_VOICE), (raw) =>
     normaliseLanding(raw, ''),
@@ -100,11 +106,11 @@ export async function POST(req: NextRequest) {
   }
 
   const brief = await generateJson(buildKitBriefPrompt(idea), normaliseKitBrief, 600)
-  if (!brief.ok) return bad(brief.error, 502)
+  if (!brief.ok) return kitFailed(brief.error)
 
   const [landing, thread] = await Promise.all([landingFor(brief.value), threadFor(brief.value)])
-  if (!landing.ok) return bad(landing.error, 502)
-  if (!thread.ok) return bad(thread.error, 502)
+  if (!landing.ok) return kitFailed(landing.error)
+  if (!thread.ok) return kitFailed(thread.error)
 
   await countStep('kit')
   return NextResponse.json({ brief: brief.value, landing: landing.value, thread: thread.value })
