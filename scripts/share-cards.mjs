@@ -15,9 +15,9 @@ const village = `data:image/png;base64,${readFileSync(process.argv[2]).toString(
 
 const top = (right) => `<header><b>SOLBORN</b><span>${right}</span></header>`
 const cards = {
-  home: `${top('Solana · pump.fun')}<h1 style="font-size:132px">Launch a coin.<br>It gets a pet.</h1>
-    <div class="row">${[0, 1, 2, 3, 4, 5].map((s) => pet(s, 7, 9)).join('')}</div>`,
-  bring: `<style>body{background:#1F4BFF;color:#fff}header span{color:#fff}</style>${top('Already on pump.fun?')}
+  home: `<style>body{background:#6B2FD9;color:#fff}header span{color:#fff}</style>${top('Solana · pump.fun')}<h1 style="font-size:132px">Launch a coin.<br>It gets a pet.</h1>
+    <div class="row" style="left:0;right:0;bottom:0;padding:16px 64px 20px;background:#fff">${[0, 1, 2, 3, 4, 5].map((s) => pet(s, 7, 9)).join('')}</div>`,
+  bring: `<style>body{background:#6B2FD9;color:#fff}header span{color:#fff}</style>${top('Already on pump.fun?')}
     <h1 style="font-size:168px;position:absolute;left:56px;bottom:48px">Bring<br>your<br>coin</h1>
     <div class="box" style="right:64px;bottom:64px">${pet(3, 7, 16)}</div>`,
   village: `<img src="${village}" style="position:absolute;left:0;top:-104px;width:1280px;image-rendering:pixelated">
@@ -42,6 +42,6 @@ const page = await browser.newPage({ viewport: { width: 1200, height: 630 }, dev
 for (const [name, html] of Object.entries(cards)) {
   await page.setContent(`<style>${css}</style>${html}`, { waitUntil: 'load' })
   await page.evaluate(() => document.fonts.ready.then(() => undefined))
-  await page.screenshot({ path: `public/og/${name}.png` })
+  await page.screenshot({ path: `public/og/${name}-2.png` })
 }
 await browser.close()

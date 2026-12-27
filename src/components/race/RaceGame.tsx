@@ -263,7 +263,7 @@ function CoinCard({
   const progress = coin.progressPct ?? 0
   return (
     <div
-      className={`flex flex-col gap-4 border-[1.5px] p-5 ${mine ? 'border-[#1F4BFF]' : 'border-[#0A0A0A]'} ${other ? 'opacity-45' : ''}`}
+      className={`flex flex-col gap-4 border-[1.5px] p-5 ${mine ? 'border-[#6B2FD9]' : 'border-[#0A0A0A]'} ${other ? 'opacity-45' : ''}`}
     >
       <div className="flex items-baseline justify-between gap-4">
         <span className="text-[clamp(32px,4vw,56px)] font-extrabold leading-none tracking-[-0.03em] [overflow-wrap:anywhere]">
@@ -290,7 +290,7 @@ function CoinCard({
           aria-valuenow={Math.round(progress)}
           className="h-2 bg-[#F2F2F2]"
         >
-          <div className="h-full bg-[#1F4BFF]" style={{ width: `${Math.min(100, progress)}%` }} />
+          <div className="h-full bg-[#6B2FD9]" style={{ width: `${Math.min(100, progress)}%` }} />
         </div>
         <p className="mt-2 text-sm text-[#555555]">
           {coin.progressPct === null ? 'Curve not read' : `${coin.progressPct.toFixed(1)}% of the curve sold`}
@@ -307,7 +307,7 @@ function CoinCard({
           {busy === `${pair.id}:${side}` ? 'Reading the curves…' : `$${coin.symbol} goes further`}
         </button>
       ) : (
-        <p className={`min-h-11 text-base font-bold ${mine ? 'text-[#1F4BFF]' : 'text-[#555555]'}`}>
+        <p className={`min-h-11 text-base font-bold ${mine ? 'text-[#6B2FD9]' : 'text-[#555555]'}`}>
           {mine ? 'Your call' : '\u00a0'}
         </p>
       )}
@@ -347,7 +347,7 @@ function CallRow({ pick, now }: { pick: PickView; now: number }) {
           {gain(mineStart, mineEnd)} <span className="text-[#555555]">vs</span> {gain(theirStart, theirEnd)}
         </span>
         <span
-          className={`w-28 text-right font-bold ${pick.outcome === 'won' ? 'text-[#1F4BFF]' : pick.outcome === 'lost' ? 'text-[#0A0A0A]' : 'text-[#555555]'}`}
+          className={`w-28 text-right font-bold ${pick.outcome === 'won' ? 'text-[#6B2FD9]' : pick.outcome === 'lost' ? 'text-[#0A0A0A]' : 'text-[#555555]'}`}
         >
           {status}
         </span>

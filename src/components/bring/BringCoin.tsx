@@ -79,7 +79,7 @@ export function BringCoin() {
     <div className="pb-24">
       <form
         onSubmit={(e) => void find(e)}
-        className="flex flex-wrap items-end gap-x-6 gap-y-4 bg-[#1F4BFF] p-7 text-white"
+        className="flex flex-wrap items-end gap-x-6 gap-y-4 bg-[#6B2FD9] p-7 text-white"
       >
         <div className="flex min-w-0 flex-[1_1_420px] flex-col gap-2">
           <label htmlFor="mint" className="text-sm font-medium">

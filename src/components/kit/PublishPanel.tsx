@@ -169,7 +169,7 @@ export function PublishPanel({ kit }: { kit: Kit }) {
         <h2 className={stepTitle}>(3) Launch</h2>
         {live ? (
           <div className="flex flex-col gap-3">
-            <div className="flex min-h-[60px] items-center justify-between gap-4 bg-[#1F4BFF] pl-5 text-white">
+            <div className="flex min-h-[60px] items-center justify-between gap-4 bg-[#6B2FD9] pl-5 text-white">
               <div className="min-w-0">
                 <div className="text-xs text-[#EEF2FF]">Contract address</div>
                 <div className="truncate font-bold">{kit.contractAddress}</div>
@@ -186,7 +186,7 @@ export function PublishPanel({ kit }: { kit: Kit }) {
             )}
           </div>
         ) : (
-          <div className="flex flex-col gap-4 bg-[#1F4BFF] p-6 text-white">
+          <div className="flex flex-col gap-4 bg-[#6B2FD9] p-6 text-white">
             <p className="text-[15px] leading-snug">
               {BETA_FREE_LAUNCHES
                 ? 'About 0.02 SOL to pump.fun, plus a dev-buy if you want one. SolBorn is free during beta.'

@@ -9,7 +9,7 @@ export function SiteHeader() {
     <>
       {BETA_FREE_LAUNCHES && (
         <p className="m-0 border-b-[1.5px] border-[#0A0A0A] py-2.5 text-sm leading-snug">
-          <span className="font-bold text-[#1F4BFF]">(Beta)</span> Launches are free while we test, and the first{' '}
+          <span className="font-bold text-[#6B2FD9]">(Beta)</span> Launches are free while we test, and the first{' '}
           {BETA_PET_SLOTS} coins launched here get a blue pet for good. Some things may break.
           <HolidayNote />
         </p>

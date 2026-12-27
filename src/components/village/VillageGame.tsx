@@ -729,7 +729,7 @@ export function VillageGame() {
         onKeyDown={(e) => onKey(e, true)}
         onKeyUp={(e) => onKey(e, false)}
         onBlur={() => keys.current.clear()}
-        className="block w-full max-w-[960px] cursor-pointer touch-none border-[1.5px] border-[#0A0A0A] [image-rendering:pixelated] focus:outline-none focus-visible:ring-4 focus-visible:ring-[#1F4BFF]"
+        className="block w-full max-w-[960px] cursor-pointer touch-none border-[1.5px] border-[#0A0A0A] [image-rendering:pixelated] focus:outline-none focus-visible:ring-4 focus-visible:ring-[#6B2FD9]"
         style={{ aspectRatio: `${SCREEN_W} / ${SCREEN_H}` }}
       />
       {!coins && <p className="mt-4 text-sm text-[#555555]">Walking into the village…</p>}
@@ -741,7 +741,7 @@ export function VillageGame() {
             <ul className="m-0 list-none p-0">
               {DISTRICTS.map((d) => (
                 <li key={d.id} className="flex flex-wrap items-baseline justify-between gap-x-8 gap-y-2 border-b border-[#DADADA] py-4">
-                  <button type="button" className="text-left text-[clamp(22px,2.4vw,30px)] font-black tracking-[-0.02em] hover:text-[#1F4BFF]" onClick={() => enter(d.id)}>
+                  <button type="button" className="text-left text-[clamp(22px,2.4vw,30px)] font-black tracking-[-0.02em] hover:text-[#6B2FD9]" onClick={() => enter(d.id)}>
                     {d.name}
                   </button>
                   <span className="text-[#555555]">

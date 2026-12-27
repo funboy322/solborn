@@ -81,7 +81,7 @@ export default async function PlayerPage({ params }: Props) {
                     <strong>${mine.symbol}</strong>
                     <span className="text-[#555555]"> over ${theirs.symbol}</span>
                   </span>
-                  <span className={`font-bold ${p.outcome === 'won' ? 'text-[#1F4BFF]' : 'text-[#555555]'}`}>
+                  <span className={`font-bold ${p.outcome === 'won' ? 'text-[#6B2FD9]' : 'text-[#555555]'}`}>
                     {p.outcome === 'won' ? 'Won' : p.outcome === 'lost' ? 'Lost' : 'Tie'}
                   </span>
                 </li>

@@ -158,7 +158,7 @@ function MarketSection({ stats }: { stats: CoinPageStats }) {
                   aria-valuemax={100}
                   aria-valuenow={Math.round(stats.progressPct)}
                 >
-                  <div className="h-full bg-[#1F4BFF]" style={{ width: `${Math.max(1, stats.progressPct)}%` }} />
+                  <div className="h-full bg-[#6B2FD9]" style={{ width: `${Math.max(1, stats.progressPct)}%` }} />
                 </div>
               </div>
               <p className={statNote}>Of the tokens on the bonding curve. At 100% the coin graduates to PumpSwap.</p>
@@ -269,7 +269,7 @@ export default async function PublicSubdomainPage({ params }: Props) {
             )}
             <div className="mt-12 flex flex-wrap items-stretch gap-3">
               {ca ? (
-                <div className="flex min-h-[60px] min-w-0 max-w-[620px] flex-[1_1_420px] items-center justify-between gap-4 bg-[#1F4BFF] pl-5 text-white">
+                <div className="flex min-h-[60px] min-w-0 max-w-[620px] flex-[1_1_420px] items-center justify-between gap-4 bg-[#6B2FD9] pl-5 text-white">
                   <div className="min-w-0">
                     <div className="text-xs text-[#EEF2FF]">Contract address</div>
                     <div className="truncate text-base font-bold">{ca}</div>

@@ -37,7 +37,7 @@ export async function GET() {
           </div>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 24, fontSize: 28 }}>
-          <div style={{ display: 'flex', width: 96, height: 12, background: '#1f4bff' }} />
+          <div style={{ display: 'flex', width: 96, height: 12, background: '#6b2fd9' }} />
           <span>{tagline}</span>
         </div>
       </div>

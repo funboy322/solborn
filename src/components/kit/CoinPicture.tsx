@@ -198,7 +198,7 @@ export function CoinPicture({ kit }: { kit: Kit }) {
                   disabled={busy}
                   onClick={() => editKit(kit.id, { imageId: id })}
                   className={`block h-16 w-16 overflow-hidden outline-offset-2 ${
-                    id === current ? 'outline outline-[1.5px] outline-[#1F4BFF]' : 'opacity-70 hover:opacity-100'
+                    id === current ? 'outline outline-[1.5px] outline-[#6B2FD9]' : 'opacity-70 hover:opacity-100'
                   }`}
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}

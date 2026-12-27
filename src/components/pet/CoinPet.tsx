@@ -96,7 +96,7 @@ export function CoinPet({
 
       <div className="min-w-[260px] flex-1">
         {beta !== null && (
-          <p className="mb-2 text-sm font-medium text-[#1F4BFF]">
+          <p className="mb-2 text-sm font-medium text-[#6B2FD9]">
             Beta pet {beta} of {betaSlots}. Only the first {betaSlots} coins get a blue one.
           </p>
         )}

@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* SolBorn launch kit: white page, ink text, one blue accent.
+/* SolBorn launch kit: white page, ink text, one purple accent.
    Page layout and type live in components/kit (KitShell, Inter Tight). */
 
 :root {
@@ -20,16 +20,16 @@ body {
 }
 
 /* In the base layer so Tailwind utilities (e.g. focus-visible:outline-white
-   on the blue form) still win. */
+   on the purple form) still win. */
 @layer base {
   :focus-visible {
-    outline: 3px solid #1f4bff;
+    outline: 3px solid #6b2fd9;
     outline-offset: 4px;
   }
 }
 
 ::selection {
-  background: #1f4bff;
+  background: #6b2fd9;
   color: #ffffff;
 }
 
@@ -44,7 +44,7 @@ body {
   }
 }
 
-/* The blue heart that floats up when a visitor pets a coin's pixel pet. */
+/* The purple heart that floats up when a visitor pets a coin's pixel pet. */
 @keyframes petHeart {
   from {
     transform: translate(-50%, 0);

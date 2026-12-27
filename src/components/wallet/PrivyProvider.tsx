@@ -24,7 +24,7 @@ export function PrivyProvider({ appId, children }: { appId: string; children: Re
         loginMethods: ['email', 'google', 'twitter', 'apple', 'wallet'],
         appearance: {
           theme: 'light',
-          accentColor: '#1F4BFF',
+          accentColor: '#6B2FD9',
           logo: 'https://solborn.xyz/logo.png',
           walletChainType: 'solana-only',
         },

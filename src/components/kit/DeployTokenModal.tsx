@@ -495,7 +495,7 @@ export function DeployTokenModal({
 
           {state.kind === 'already-live' && (
             <>
-              <div className="border-l-[3px] border-[#1F4BFF] pl-3">
+              <div className="border-l-[3px] border-[#6B2FD9] pl-3">
                 <p className="m-0 text-base font-extrabold">This coin is already live</p>
                 <p className="m-0 mt-1 break-all font-mono text-xs text-[#555555]">
                   {state.mintAddress}
@@ -522,7 +522,7 @@ export function DeployTokenModal({
 
           {state.kind === 'done' && (
             <>
-              <div className="border-l-[3px] border-[#1F4BFF] pl-3">
+              <div className="border-l-[3px] border-[#6B2FD9] pl-3">
                 <p className="m-0 text-base font-extrabold">${ticker} is live on pump.fun</p>
                 <p className="m-0 mt-1 break-all font-mono text-xs text-[#555555]">
                   {state.mintAddress}
@@ -622,7 +622,7 @@ function ProgressBlock({ state }: { state: FlowState }) {
       <div className="flex items-center gap-3">
         <span
           aria-hidden="true"
-          className="h-4 w-4 animate-spin rounded-full border-2 border-[#1F4BFF] border-t-transparent"
+          className="h-4 w-4 animate-spin rounded-full border-2 border-[#6B2FD9] border-t-transparent"
         />
         <p className="m-0 text-sm font-bold">{label}…</p>
       </div>

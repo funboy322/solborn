@@ -28,6 +28,8 @@ const WOOD_LIGHT = '#c98a52'
 const PATH = '#d9b67c'
 const PATH_EDGE = '#b8915a'
 const BLUE = '#3c6fd6'
+/** The site's accent, for the arrow over your own pet. */
+const MARKER = '#6b2fd9'
 
 const ROOFS: readonly [string, string][] = [
   ['#c2453a', '#8a2b25'],
@@ -411,10 +413,10 @@ export function bubble(g: Ctx, x: number, y: number) {
 
 /** A small marker over the player's own pet. */
 export function youMarker(g: Ctx, x: number, y: number) {
-  px(g, x - 3, y, 7, 2, BLUE)
-  px(g, x - 2, y + 2, 5, 1, BLUE)
-  px(g, x - 1, y + 3, 3, 1, BLUE)
-  px(g, x, y + 4, 1, 1, BLUE)
+  px(g, x - 3, y, 7, 2, MARKER)
+  px(g, x - 2, y + 2, 5, 1, MARKER)
+  px(g, x - 1, y + 3, 3, 1, MARKER)
+  px(g, x, y + 4, 1, 1, MARKER)
 }
 
 /** Where a tapped point should send the player, if it hits a house. */

@@ -1,10 +1,8 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { GRID, petPixels, type PetMood, type PetStage } from '@/lib/pet/sprite'
+import { GRID, petInk, petPixels, type PetMood, type PetStage } from '@/lib/pet/sprite'
 import { HAT_ART, artPixels } from '@/components/village/draw'
-
-const INK = { k: '#0A0A0A', b: '#1F4BFF', w: '#FFFFFF' } as const
 
 const HEART = ['.##.##.', '#######', '#######', '.#####.', '..###..', '...#...']
 
@@ -24,13 +22,14 @@ export function PetSprite({
   /** A village hat worn on its head. */
   hat?: string | null
 }) {
+  const ink = petInk(beta)
   const pixels = petPixels({ stage, mood, variant, frame, beta })
   const art = hat ? HAT_ART[hat] : undefined
   const worn = art ? artPixels(art, GRID / 2, Math.min(...pixels.map((p) => p.y)) + 2) : []
   return (
     <svg viewBox={`0 0 ${GRID} ${GRID}`} shapeRendering="crispEdges" className="block h-full w-full overflow-visible" aria-hidden>
       {pixels.map((p) => (
-        <rect key={`${p.x},${p.y}`} x={p.x} y={p.y} width={1} height={1} fill={INK[p.ink]} />
+        <rect key={`${p.x},${p.y}`} x={p.x} y={p.y} width={1} height={1} fill={ink[p.ink]} />
       ))}
       {worn.map((p, i) => (
         <rect key={`hat${i}`} x={p.x} y={p.y} width={1} height={1} fill={p.c} />
@@ -66,7 +65,7 @@ export function Hearts({ label, n }: { label: string; n: number }) {
 
 /**
  * The pet's square LCD screen: the sprite bobbing on a dotted ground line.
- * `jump` lifts it, `cheer` floats a blue heart over it.
+ * `jump` lifts it, `cheer` floats a heart over it.
  */
 export function PetScreen({
   stage,
@@ -108,7 +107,7 @@ export function PetScreen({
       </div>
       {cheer && (
         <div className="pointer-events-none absolute left-1/2 top-[6%] -translate-x-1/2 animate-[petHeart_1.2s_steps(4)_forwards]">
-          <Heart full color={beta ? '#0A0A0A' : '#1F4BFF'} size={4} />
+          <Heart full color={beta ? '#0A0A0A' : '#6B2FD9'} size={4} />
         </div>
       )}
     </div>

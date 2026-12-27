@@ -12,7 +12,7 @@ import { ogFonts, OG_FONT_FAMILY } from '../src/lib/og-font'
 import { petPixels, type PetLook, type PetStage } from '../src/lib/pet/sprite'
 
 const INK = '#0A0A0A'
-const BLUE = '#1F4BFF'
+const BLUE = '#6B2FD9'
 const GREY = '#555555'
 const RED = '#E23B3B'
 const RED_DARK = '#B82A2A'

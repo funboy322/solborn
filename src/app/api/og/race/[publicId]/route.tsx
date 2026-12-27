@@ -57,7 +57,7 @@ export async function GET(_req: Request, { params }: RouteProps) {
             {pet && <div style={{ display: 'flex', marginTop: 10, fontSize: 30, color: '#555555' }}>{pet.stageText}</div>}
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 24, fontSize: 26, fontWeight: 700 }}>
-            <div style={{ display: 'flex', width: 96, height: 12, background: '#1f4bff' }} />
+            <div style={{ display: 'flex', width: 96, height: 12, background: '#6b2fd9' }} />
             <span>Two pump.fun coins, 24 hours. Who goes further?</span>
           </div>
         </div>

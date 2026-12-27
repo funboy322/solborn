@@ -144,7 +144,7 @@ export async function GET(_req: Request, { params }: RouteProps) {
             )}
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 24, fontSize: 28, fontWeight: 700 }}>
-            <div style={{ display: 'flex', width: 96, height: 12, background: '#1f4bff' }} />
+            <div style={{ display: 'flex', width: 96, height: 12, background: '#6b2fd9' }} />
             <span>{graduated ? 'Graduated to PumpSwap' : live ? 'Live on pump.fun' : 'Not launched yet'}</span>
           </div>
         </div>

@@ -48,7 +48,7 @@ export function IdeaForm() {
         e.preventDefault()
         void write(idea)
       }}
-      className="flex max-w-[420px] flex-[1_1_340px] flex-col gap-4 bg-[#1F4BFF] p-7 text-white"
+      className="flex max-w-[420px] flex-[1_1_340px] flex-col gap-4 bg-[#6B2FD9] p-7 text-white"
     >
       <label htmlFor="idea" className="text-sm font-medium">
         Describe your meme in one line

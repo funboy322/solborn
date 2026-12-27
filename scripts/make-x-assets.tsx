@@ -15,7 +15,7 @@ import { ogFonts, OG_FONT_FAMILY } from '../src/lib/og-font'
 import { petPixels, petSvg, type PetLook, type PetStage } from '../src/lib/pet/sprite'
 
 const INK = '#0A0A0A'
-const BLUE = '#1F4BFF'
+const ACCENT = '#6B2FD9'
 const GREY = '#555555'
 
 function pet(look: Partial<PetLook> & { stage: PetStage }, size: number) {
@@ -24,7 +24,7 @@ function pet(look: Partial<PetLook> & { stage: PetStage }, size: number) {
 }
 
 const STAGES: { stage: PetStage; variant: number; mood: PetLook['mood']; label: string }[] = [
-  { stage: 0, variant: 2, mood: 'calm', label: 'Not launched' },
+  { stage: 0, variant: 2, mood: 'calm', label: 'Egg' },
   { stage: 1, variant: 0, mood: 'happy', label: 'Live' },
   { stage: 2, variant: 1, mood: 'happy', label: '25%' },
   { stage: 3, variant: 3, mood: 'happy', label: '50%' },
@@ -39,14 +39,27 @@ async function png(node: React.ReactElement, width: number, height: number, path
   console.log('Wrote', path)
 }
 
-/** The pet cropped to its own pixels, so it can be centred and scaled up. */
+/** The pet cropped to its own pixels, filled white so it stands on a coloured ground. */
 function croppedPet(look: PetLook, cell: number) {
   const px = petPixels(look)
   const minX = Math.min(...px.map((p) => p.x))
   const minY = Math.min(...px.map((p) => p.y))
   const w = Math.max(...px.map((p) => p.x)) - minX + 1
   const h = Math.max(...px.map((p) => p.y)) - minY + 1
-  const fill = { k: INK, b: BLUE, w: '#FFFFFF' }
+  const fill = { k: INK, b: '#FFFFFF', w: '#FFFFFF' }
+  // Whatever the outside can't reach is the pet's body.
+  const taken = new Set(px.map((p) => `${p.x},${p.y}`))
+  const outside = new Set<string>()
+  const queue: [number, number][] = [[minX - 1, minY - 1]]
+  while (queue.length) {
+    const [x, y] = queue.pop()!
+    const key = `${x},${y}`
+    if (x < minX - 1 || x > minX + w || y < minY - 1 || y > minY + h || taken.has(key) || outside.has(key)) continue
+    outside.add(key)
+    queue.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1])
+  }
+  for (let y = minY; y < minY + h; y++)
+    for (let x = minX; x < minX + w; x++) if (!taken.has(`${x},${y}`) && !outside.has(`${x},${y}`)) px.push({ x, y, ink: 'w' })
   const rects = px
     .map((p) => `<rect x="${(p.x - minX) * cell}" y="${(p.y - minY) * cell}" width="${cell}" height="${cell}" fill="${fill[p.ink]}"/>`)
     .join('')
@@ -58,7 +71,7 @@ function avatar() {
   // 19 px cells: the pet fills most of the circle X cuts out, clear of its edge.
   const p = croppedPet({ stage: 3, variant: 3, mood: 'happy', frame: 0 }, 19)
   return (
-    <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#FFFFFF' }}>
+    <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', background: ACCENT }}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={p.src} width={p.width} height={p.height} alt="" style={{ marginTop: 12 }} />
     </div>
@@ -78,7 +91,7 @@ function lineup(cell: number, gap: number, labelSize: number) {
         ))}
       </div>
       <div style={{ display: 'flex', height: 10, background: '#F2F2F2', marginTop: 4 }}>
-        <div style={{ display: 'flex', width: '100%', background: BLUE }} />
+        <div style={{ display: 'flex', width: '100%', background: ACCENT }} />
       </div>
       <div style={{ display: 'flex', gap, marginTop: 14 }}>
         {STAGES.map((s) => (
@@ -100,9 +113,9 @@ function header() {
         display: 'flex',
         justifyContent: 'space-between',
         alignItems: 'center',
-        padding: '0 72px 0 80px',
-        background: '#FFFFFF',
-        color: INK,
+        padding: '0 64px 0 80px',
+        background: ACCENT,
+        color: '#FFFFFF',
         fontFamily: OG_FONT_FAMILY,
       }}
     >
@@ -110,7 +123,7 @@ function header() {
         <div style={{ display: 'flex', fontSize: 92, fontWeight: 900, letterSpacing: -4, lineHeight: 0.9 }}>SOLBORN</div>
         <div style={{ display: 'flex', fontSize: 32, fontWeight: 700, marginTop: 18 }}>Memecoins that hatch.</div>
       </div>
-      {lineup(112, 14, 19)}
+      <div style={{ display: 'flex', background: '#FFFFFF', color: INK, padding: '28px 32px 24px' }}>{lineup(108, 10, 19)}</div>
     </div>
   )
 }
@@ -132,7 +145,7 @@ function post() {
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 30 }}>
         <span style={{ fontWeight: 800 }}>solborn.xyz</span>
-        <span style={{ color: BLUE, fontWeight: 700 }}>(Beta) Launches are free</span>
+        <span style={{ color: ACCENT, fontWeight: 700 }}>(Beta) Launches are free</span>
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', fontSize: 120, fontWeight: 900, letterSpacing: -5, lineHeight: 0.9 }}>
         <span>EVERY COIN</span>
