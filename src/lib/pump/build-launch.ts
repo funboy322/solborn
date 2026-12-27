@@ -1,8 +1,8 @@
 /**
  * Builds the unsigned pump.fun deploy transaction: create (or create plus
  * dev-buy) and SolBorn's fee transfer, in one v0 transaction paid by the user.
- * Only the mint's public key is used here; prepare-create adds the mint's
- * signature.
+ * Only the mint's public key is used here; the wallet signs first, then
+ * /api/pump/cosign adds the mint's signature.
  */
 
 import {

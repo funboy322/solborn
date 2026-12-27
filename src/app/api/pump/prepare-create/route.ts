@@ -12,10 +12,12 @@
  * deploy takes no fee. While BETA_FREE_LAUNCHES is on there is no fee
  * instruction at all and no treasury is needed.
  *
- * The mint keypair is generated here, signs the transaction once and is
- * dropped. Its signature covers the whole message, fee included, so that mint
- * can only ever be created by this exact transaction, and only until its
- * blockhash expires. The client adds the wallet signature and sends it.
+ * The transaction goes out unsigned: the wallet signs first (Phantom warns
+ * otherwise), then /api/pump/cosign adds the mint's signature. The mint
+ * keypair is generated here and kept in Redis for 3 minutes for that one
+ * signature. cosign refuses a transaction that no longer does what was built
+ * here, fee included. Before handing it out we simulate it, so a launch that
+ * would fail is caught before the wallet asks.
  *
  * Only the slug's owner may call it, with a wallet signature (`auth`, the
  * same 'sync' signature the modal uses to republish), and one call per slug runs at a time
@@ -25,6 +27,8 @@
  * call: if that mint exists on-chain as a token mint the route records it on
  * the mirror and answers 409 { error: 'already-deployed', mint, recorded };
  * if it could still land it answers 409 { error: 'deploy-pending', retryInMs }.
+ * It can't land while its mint key is unused, so a launch declined in the
+ * wallet can be tried again at once: its key is destroyed first.
  * Either way no second launch is built.
  */
 import { NextRequest, NextResponse } from 'next/server'
@@ -37,6 +41,7 @@ import {
   getProductMirror,
   getSubdomainOwner,
   isRedisConfigured,
+  launchStore,
   releaseDeployLock,
   setPendingDeployLocked,
   setProductMirrorLocked,
@@ -44,6 +49,7 @@ import {
   type ProductMirror,
 } from '@/lib/redis'
 import { buildLaunchTransaction } from '@/lib/pump/build-launch'
+import { simulationError } from '@/lib/pump/cosign'
 import { countStep } from '@/lib/funnel'
 import { accountOwner, serverConnection } from '@/lib/pump/server-rpc'
 import { decidePrepare, LOCK_RETRY_MS, type PrepareDecision } from '@/lib/pump/pending-deploy'
@@ -185,8 +191,17 @@ async function prepareLocked(
     case 'already-deployed':
       // The address is on the stored mirror, so the page already shows it.
       return bad('already-deployed', 409, decision.mint ? { mint: decision.mint, recorded: true } : undefined)
-    case 'pending':
-      return bad('deploy-pending', 409, { retryInMs: decision.retryInMs })
+    case 'pending': {
+      let unused = false
+      try {
+        const pending = await getPendingDeploy(subdomain)
+        unused = pending !== null && (await launchStore.takeKey(subdomain))?.mint === pending.mint
+      } catch (e) {
+        console.error('[pump] unused key check failed', errMsg(e))
+      }
+      if (!unused) return bad('deploy-pending', 409, { retryInMs: decision.retryInMs })
+      break
+    }
     case 'landed':
       return bad('already-deployed', 409, {
         mint: decision.mint,
@@ -211,8 +226,6 @@ async function prepareLocked(
   const holderDiscount = BETA_FREE_LAUNCHES ? false : isSbornHolder(await getSbornBalance(user.toBase58()))
   const feeLamports = chargedFeeLamports(holderDiscount)
 
-  // Generated here and dropped after signing: nobody holds the mint key, so
-  // this mint can only come from the transaction below.
   const mintKeypair = Keypair.generate()
   const mint = mintKeypair.publicKey
 
@@ -228,11 +241,22 @@ async function prepareLocked(
       devBuySol,
       fee: feeLamports > 0 && treasury ? { treasury, lamports: feeLamports } : null,
     })
-    built.tx.sign([mintKeypair])
   } catch (e) {
     console.error('[pump] build failed', e)
     return bad('sdk-failed', 502)
   }
+
+  // A launch that would fail on-chain also makes wallets warn. An RPC hiccup here blocks nothing.
+  try {
+    const { value } = await connection.simulateTransaction(built.tx, { sigVerify: false, commitment: 'confirmed' })
+    if (value.err) {
+      console.warn('[pump] simulation failed', JSON.stringify(value.err), value.logs?.slice(-4))
+      return bad(simulationError(value.err, value.logs), 422)
+    }
+  } catch (e) {
+    console.warn('[pump] simulation unavailable', errMsg(e))
+  }
+  const txBase64 = Buffer.from(built.tx.serialize()).toString('base64')
 
   // Early exit: if this call ran so long that the lock may have expired,
   // another prepare could be running too. Hand out nothing.
@@ -245,14 +269,22 @@ async function prepareLocked(
   // recognised by the next prepare-create and by the post-deploy sync, and a
   // deploy that may still land blocks a second one until its blockhash expires.
   // The write only happens while the lock is still ours; if it was lost, the
-  // transaction is dropped (its mint key is gone, so it can never land).
+  // transaction is dropped. The key goes in last: without the pending record
+  // there is nothing cosign could sign.
   let written: boolean
   try {
-    written = await setPendingDeployLocked(subdomain, lock, {
-      mint: mint.toBase58(),
-      lastValidBlockHeight: built.lastValidBlockHeight,
-      owner: user.toBase58(),
-    })
+    written =
+      (await setPendingDeployLocked(subdomain, lock, {
+        mint: mint.toBase58(),
+        lastValidBlockHeight: built.lastValidBlockHeight,
+        owner: user.toBase58(),
+      })) &&
+      (await launchStore.setKeyLocked(subdomain, lock, {
+        mint: mint.toBase58(),
+        owner: user.toBase58(),
+        secret: Buffer.from(mintKeypair.secretKey).toString('base64'),
+        tx: txBase64,
+      }))
   } catch (e) {
     console.error('[pump] recording pending mint failed', errMsg(e))
     return bad('redis-error', 502)
@@ -264,7 +296,7 @@ async function prepareLocked(
 
   await countStep('sign')
   return NextResponse.json({
-    txBase64: Buffer.from(built.tx.serialize()).toString('base64'),
+    txBase64,
     mintPubkey: mint.toBase58(),
     name,
     symbol,

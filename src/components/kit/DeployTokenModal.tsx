@@ -5,16 +5,17 @@
  *
  * Flow:
  *   1. Confirmation card. Explains: real mainnet tx, ~0.02 SOL, no reversal.
- *   2. Prepare: POST /api/pump/prepare-create. The server picks the mint and
- *      returns the tx already signed by the mint keypair.
- *   3. Sign: the user wallet adds the fee payer signature via useSolanaSigner
+ *   2. Prepare: POST /api/pump/prepare-create. The server picks the mint,
+ *      test-runs the tx and returns it unsigned.
+ *   3. Sign: the user wallet signs first via useSolanaSigner (Phantom warns
+ *      when it doesn't), then POST /api/pump/cosign adds the mint's signature.
  *   4. Broadcast + confirm on mainnet.
  *   5. On success:
  *        - report the mint to the caller (onSuccess), which saves it
  *        - sync to Redis mirror so <slug>.solborn.xyz updates
  *        - show link to pump.fun/coin/<mint>
  *
- * The server generates the mint keypair, signs for it and drops it; the
+ * The server generates the mint keypair, signs once and drops it; the
  * browser never holds a mint key.
  * If the tx fails after signing, no state changes anywhere.
  */
@@ -80,6 +81,25 @@ const CREATE_FEE_SOL = 0.02
 const CLIENT_RPC =
   (typeof process !== 'undefined' && process.env.NEXT_PUBLIC_HELIUS_RPC_MAINNET) ||
   clusterApiUrl('mainnet-beta')
+
+const toBase64 = (bytes: Uint8Array) => btoa(Array.from(bytes, (b) => String.fromCharCode(b)).join(''))
+const fromBase64 = (text: string) => VersionedTransaction.deserialize(Uint8Array.from(atob(text), (c) => c.charCodeAt(0)))
+
+/** Get the mint's signature. Asks twice when the answer is lost: the server repeats itself. */
+async function cosign(subdomain: string, tx: VersionedTransaction): Promise<{ tx: VersionedTransaction } | { message: string }> {
+  const body = JSON.stringify({ subdomain, txBase64: toBase64(tx.serialize()) })
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const res = await fetch('/api/pump/cosign', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body })
+      const answer = (await res.json()) as { txBase64?: string; error?: string }
+      if (res.ok && answer.txBase64) return { tx: fromBase64(answer.txBase64) }
+      return { message: kitErrorMessage(answer.error ?? `http-${res.status}`) }
+    } catch (e) {
+      console.warn('[deploy] cosign failed', e)
+    }
+  }
+  return { message: 'Couldn’t reach SolBorn to finish the launch. Nothing was sent or charged. Try again.' }
+}
 
 export function DeployTokenModal({
   mirrorFor,
@@ -199,11 +219,7 @@ export function DeployTokenModal({
 
     let signedTx: VersionedTransaction
     try {
-      const raw = Uint8Array.from(atob(prepared.txBase64), (c) => c.charCodeAt(0))
-      // The server generated the mint and already signed for it; the wallet
-      // adds the fee payer's signature and must keep the mint's.
-      const tx = VersionedTransaction.deserialize(raw)
-      signedTx = await signer.signTransaction(tx)
+      signedTx = await signer.signTransaction(fromBase64(prepared.txBase64))
     } catch (e) {
       setState({
         kind: 'error',
@@ -212,14 +228,19 @@ export function DeployTokenModal({
       return
     }
 
-    // The mint signature was made by the server over the exact message; if
-    // the wallet changed the message or dropped it, the deploy would fail.
-    if (!hasValidSignature(signedTx, prepared.mintPubkey)) {
-      setState({ kind: 'error', message: "Your wallet changed the transaction; it can't be sent." })
+    setState({ kind: 'broadcasting' })
+
+    // The mint signs what the wallet returned, which may carry safety checks the wallet added.
+    const cosigned = await cosign(subdomain, signedTx)
+    if ('message' in cosigned) {
+      setState({ kind: 'error', message: cosigned.message })
       return
     }
-
-    setState({ kind: 'broadcasting' })
+    signedTx = cosigned.tx
+    if (!hasValidSignature(signedTx, prepared.mintPubkey)) {
+      setState({ kind: 'error', message: 'The launch came back unsigned. Nothing was sent. Try again.' })
+      return
+    }
 
     const connection = new Connection(CLIENT_RPC, 'confirmed')
     let signature: string
