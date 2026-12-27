@@ -6,10 +6,11 @@ import type { PetMood, PetStage } from '@/lib/pet/sprite'
 import { COIN_SNACKS_PER_DAY, GAME_SNACK_SCORE, GAME_SNACKS_PER_DAY, RACE_SNACKS } from '@/lib/pet/tama'
 import { outlineButton, accentButton } from '@/components/kit/styles'
 import { ConnectWallet } from '@/components/kit/ConnectWallet'
-import { useSolanaSigner } from '@/lib/hooks/useSolanaSigner'
-import { signPetSignIn } from '@/lib/pet/wallet-signin'
+import { useWalletSignIn } from '@/lib/hooks/useWalletSignIn'
 import { Hearts, PetScreen } from './PetBits'
 import { CandleGame } from './CandleGame'
+import { OgHat } from './OgHat'
+import type { OgStatus } from '@/lib/village/og-hat'
 import { HouseEditor } from '@/components/village/HouseEditor'
 
 interface PetView {
@@ -86,6 +87,7 @@ export function TamaGame() {
   const [cheer, setCheer] = useState(false)
   const [coins, setCoins] = useState<Coins | null>(null)
   const [active, setActive] = useState<string>('me')
+  const [og, setOg] = useState<OgStatus | null>(null)
   const arrived = useRef(false)
 
   const loadCoins = useCallback(async () => {
@@ -94,6 +96,15 @@ export function TamaGame() {
       if (res.ok) setCoins(await res.json())
     } catch {
       // The coins section just stays hidden.
+    }
+  }, [])
+
+  const loadOg = useCallback(async () => {
+    try {
+      const res = await fetch('/api/village/og', { cache: 'no-store' })
+      if (res.ok) setOg(await res.json())
+    } catch {
+      // The hat section just stays hidden.
     }
   }, [])
 
@@ -115,6 +126,7 @@ export function TamaGame() {
     const first = setTimeout(() => {
       void load()
       void loadCoins()
+      void loadOg()
     }, 0)
     const t = setInterval(() => {
       void load()
@@ -124,7 +136,7 @@ export function TamaGame() {
       clearTimeout(first)
       clearInterval(t)
     }
-  }, [load, loadCoins])
+  }, [load, loadCoins, loadOg])
 
   // Coming from a coin page's "Made $X?" link: open that coin's tab when this
   // wallet is already signed in, else scroll down to the sign-in.
@@ -243,6 +255,7 @@ export function TamaGame() {
               variant={shown.variant}
               beta={shown.beta}
               cheer={cheer}
+              hat={coin ? null : og?.hat}
               label={`${shown.title}. ${shown.stageText}. ${shown.moodText}`}
               className="w-[clamp(260px,30vw,360px)]"
             />
@@ -287,12 +300,24 @@ export function TamaGame() {
         </div>
       </section>
 
+      {og && (
+        <OgHat
+          og={og}
+          onStatus={setOg}
+          onSignedIn={() => {
+            void loadOg()
+            void loadCoins()
+          }}
+        />
+      )}
+
       {coins && (
         <YourCoins
           coins={coins}
           onChange={() => {
             setActive('me')
             void loadCoins()
+            void loadOg()
           }}
         />
       )}
@@ -344,51 +369,7 @@ export function TamaGame() {
 
 /** Sign in with the wallet that launched your coins, to look after their pets above. */
 function YourCoins({ coins, onChange }: { coins: Coins; onChange: () => void }) {
-  const signer = useSolanaSigner()
-  const [busy, setBusy] = useState(false)
-  const [note, setNote] = useState<string | null>(null)
-
-  async function signIn() {
-    setBusy(true)
-    setNote(null)
-    let signed
-    try {
-      const challenge = await fetch('/api/tama/coins', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'challenge' }),
-      })
-      const { issuedAt } = (await challenge.json()) as { issuedAt?: number }
-      if (!challenge.ok || typeof issuedAt !== 'number') throw new Error('no challenge')
-      try {
-        signed = await signPetSignIn(signer, issuedAt)
-      } catch {
-        setNote('The wallet didn’t sign. Nothing was sent.')
-        return
-      }
-      const res = await fetch('/api/tama/coins', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'signin', ...signed }),
-      })
-      if (!res.ok) {
-        const code = ((await res.json().catch(() => ({}))) as { error?: string }).error
-        setNote(
-          code === 'auth-expired'
-            ? 'That took too long. Sign again.'
-            : code === 'auth-invalid'
-              ? 'Your wallet’s signature didn’t match this wallet. If it’s a Ledger or a multisig, try a regular wallet.'
-              : 'Couldn’t sign you in. Try again in a minute.',
-        )
-        return
-      }
-      onChange()
-    } catch {
-      setNote('Couldn’t reach SolBorn. Try again in a minute.')
-    } finally {
-      setBusy(false)
-    }
-  }
+  const { signer, busy, note, signIn } = useWalletSignIn(onChange)
 
   async function signOut() {
     await fetch('/api/tama/coins', {

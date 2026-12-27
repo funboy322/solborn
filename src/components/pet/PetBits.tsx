@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { GRID, petPixels, type PetMood, type PetStage } from '@/lib/pet/sprite'
+import { HAT_ART, artPixels } from '@/components/village/draw'
 
 const INK = { k: '#0A0A0A', b: '#1F4BFF', w: '#FFFFFF' } as const
 
@@ -13,17 +14,26 @@ export function PetSprite({
   variant,
   frame,
   beta = false,
+  hat = null,
 }: {
   stage: PetStage
   mood: PetMood
   variant: number
   frame: 0 | 1
   beta?: boolean
+  /** A village hat worn on its head. */
+  hat?: string | null
 }) {
+  const pixels = petPixels({ stage, mood, variant, frame, beta })
+  const art = hat ? HAT_ART[hat] : undefined
+  const worn = art ? artPixels(art, GRID / 2, Math.min(...pixels.map((p) => p.y)) + 2) : []
   return (
-    <svg viewBox={`0 0 ${GRID} ${GRID}`} shapeRendering="crispEdges" className="block h-full w-full" aria-hidden>
-      {petPixels({ stage, mood, variant, frame, beta }).map((p) => (
+    <svg viewBox={`0 0 ${GRID} ${GRID}`} shapeRendering="crispEdges" className="block h-full w-full overflow-visible" aria-hidden>
+      {pixels.map((p) => (
         <rect key={`${p.x},${p.y}`} x={p.x} y={p.y} width={1} height={1} fill={INK[p.ink]} />
+      ))}
+      {worn.map((p, i) => (
+        <rect key={`hat${i}`} x={p.x} y={p.y} width={1} height={1} fill={p.c} />
       ))}
     </svg>
   )
@@ -66,6 +76,7 @@ export function PetScreen({
   jump = false,
   cheer = false,
   beta = false,
+  hat = null,
   className = 'w-[clamp(200px,24vw,264px)]',
 }: {
   stage: PetStage
@@ -75,6 +86,7 @@ export function PetScreen({
   jump?: boolean
   cheer?: boolean
   beta?: boolean
+  hat?: string | null
   className?: string
 }) {
   const [frame, setFrame] = useState<0 | 1>(0)
@@ -92,7 +104,7 @@ export function PetScreen({
         role="img"
         aria-label={label}
       >
-        <PetSprite stage={stage} mood={mood} variant={variant} frame={frame} beta={beta} />
+        <PetSprite stage={stage} mood={mood} variant={variant} frame={frame} beta={beta} hat={hat} />
       </div>
       {cheer && (
         <div className="pointer-events-none absolute left-1/2 top-[6%] -translate-x-1/2 animate-[petHeart_1.2s_steps(4)_forwards]">

@@ -346,6 +346,7 @@ export function VillageGame() {
       const hat = mine?.hat ? D.HAT_ART[mine.hat] : null
       if (hat) D.art(g, hat, p.x, top + 2)
       D.youMarker(g, p.x, top - (hat ? hat.rows.length + 3 : 0) - 8)
+      const ogTag = mine?.hat === 'og' && mine.og ? `OG #${mine.og}` : null
       const carrying = mine?.carry ? asks.get(mine.carry) : null
       if (carrying) D.art(g, D.ITEM_ART[carrying.item], p.x + 12, p.y - 6)
       const cam = cameraX(p.x, width)
@@ -361,6 +362,15 @@ export function VillageGame() {
       for (let i = 0; i < plots; i++) {
         const r = D.signRect(i, !street[i])
         screen.fillText(street[i] ? `$${street[i].ticker}` : 'Your coin', (r.x + r.w / 2 - cam) * SCALE, (r.y + 5) * SCALE)
+      }
+      if (ogTag) {
+        const w = screen.measureText(ogTag).width + 12
+        const x = Math.round((p.x - cam) * SCALE)
+        const y = Math.round((p.y + 5) * SCALE)
+        screen.fillStyle = '#2b1d14'
+        screen.fillRect(x - w / 2, y - 8, w, 16)
+        screen.fillStyle = '#ffc83d'
+        screen.fillText(ogTag, x, y + 1)
       }
       const d = DISTRICTS.find((x) => x.id === view.district)!
       const title = streets.length > 1 ? `${d.name} · street ${view.street + 1} of ${streets.length}` : d.name

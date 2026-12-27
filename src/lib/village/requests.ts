@@ -89,6 +89,7 @@ export const HATS: readonly Hat[] = [
   { id: 'straw', name: 'Straw hat', price: 35 },
   { id: 'crown', name: 'Crown', price: 60 },
   { id: PARTY_HAT, name: 'Graduation cap', price: 0, gift: 'Only from a graduation party' },
+  { id: 'og', name: 'OG hat', price: 0, gift: 'First 10 players only, on /pet' },
 ]
 
 export function hatById(id: unknown): Hat | null {
@@ -107,6 +108,8 @@ export interface VillagePlayer {
   day: number
   hats: string[]
   hat: string | null
+  /** The number on their OG hat, when they have one. */
+  og?: number
 }
 
 export function freshPlayer(day: number): VillagePlayer {

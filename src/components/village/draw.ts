@@ -438,6 +438,10 @@ export const HAT_ART: Record<string, Art> = {
   party: { rows: ['...Y...', '...P...', '..PYP..', '..PPP..', '.PYPYP.', 'PPPPPPP'], colors: { Y: '#ffd84a', P: '#b48cff' } },
   straw: { rows: ['...SSSS...', '..SSSSSS..', '..RRRRRR..', 'SSSSSSSSSS'], colors: { S: '#e8c35a', R: '#e2453a' } },
   crown: { rows: ['Y.Y.Y.Y', 'YYYYYYY', 'YRYBYRY', 'YYYYYYY'], colors: { Y: '#ffd84a', R: '#e2453a', B: BLUE } },
+  og: {
+    rows: ['.GGGGGGGGG.', '.GKKKGKKKG.', '.GKGKGKGGG.', '.GKGKGKGKG.', '.GKKKGKKKG.', '.BBBBBBBBB.', 'GGGGGGGGGGG'],
+    colors: { G: '#ffc83d', K: '#2b1d14', B: '#e2453a' },
+  },
   grad: { rows: ['....K....', '..KKKKK..', 'KKKKKKKKK', '..DDDDD.Y', '..DDDDD.Y'], colors: { K: '#4a5590', D: '#343c6b', Y: '#ffd84a' } },
 }
 
@@ -450,23 +454,26 @@ export const ITEM_ART: Record<string, Art> = {
   bone: { rows: ['W.....W', 'WWWWWWW', 'W.....W'], colors: { W: '#fffaf0' } },
 }
 
-/** Draw pixel art centred on x with its bottom row at y. */
-export function art(g: Ctx, a: Art, x: number, y: number, outline = true) {
+/** The pixels of a piece of art centred on x with its bottom row at y, outline first. */
+export function artPixels(a: Art, x: number, y: number, outline = true): { x: number; y: number; c: string }[] {
   const w = Math.max(...a.rows.map((r) => r.length))
   const ox = Math.round(x - w / 2)
   const oy = y - a.rows.length + 1
-  if (outline)
-    a.rows.forEach((r, j) => {
-      for (let i = 0; i < r.length; i++) if (r[i] !== '.') {
-        px(g, ox + i - 1, oy + j, 1, 1, OUTLINE)
-        px(g, ox + i + 1, oy + j, 1, 1, OUTLINE)
-        px(g, ox + i, oy + j - 1, 1, 1, OUTLINE)
-        px(g, ox + i, oy + j + 1, 1, 1, OUTLINE)
-      }
-    })
+  const edge: { x: number; y: number; c: string }[] = []
+  const fill: { x: number; y: number; c: string }[] = []
   a.rows.forEach((r, j) => {
-    for (let i = 0; i < r.length; i++) if (r[i] !== '.') px(g, ox + i, oy + j, 1, 1, a.colors[r[i]] ?? OUTLINE)
+    for (let i = 0; i < r.length; i++) {
+      if (r[i] === '.') continue
+      fill.push({ x: ox + i, y: oy + j, c: a.colors[r[i]] ?? OUTLINE })
+      if (outline) for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) edge.push({ x: ox + i + dx, y: oy + j + dy, c: OUTLINE })
+    }
   })
+  return [...edge, ...fill]
+}
+
+/** Draw pixel art centred on x with its bottom row at y. */
+export function art(g: Ctx, a: Art, x: number, y: number, outline = true) {
+  for (const p of artPixels(a, x, y, outline)) px(g, p.x, p.y, 1, 1, p.c)
 }
 
 /** A small acorn, for the counter. */

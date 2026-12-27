@@ -22,6 +22,7 @@ function clean(raw: unknown, day: number): VillagePlayer {
       day: typeof r.day === 'number' ? r.day : day,
       hats: strings(r.hats),
       hat: typeof r.hat === 'string' ? r.hat : null,
+      ...(n(r.og) > 0 ? { og: n(r.og) } : {}),
     },
     day,
   )
