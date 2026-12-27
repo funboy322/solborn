@@ -2,7 +2,7 @@
  * /api/village/me — the player's village progress, for the player in the
  * race cookie (the same pet as /pet and the race).
  *
- *   GET  → { me }
+ *   GET  → { me, day, waves }
  *   POST { action: 'feed', slug }          give the coin's pet a snack
  *   POST { action: 'game', slug, score }   Candles for the coin's pet
  *   POST { action: 'pickup', slug }        pick up the coin's lost item
@@ -28,6 +28,8 @@ import { dayOf } from '@/lib/pet/state'
 import { refundSnack, spendSnack } from '@/lib/pet/tama-store'
 import { villageSnapshot } from '@/lib/village/snapshot'
 import { loadVillagePlayer, saveVillagePlayer } from '@/lib/village/player-store'
+import { wavesFor } from '@/lib/village/neighbours-store'
+import { NO_WAVES } from '@/lib/village/neighbours'
 import {
   ACORNS_PER_DAY,
   REQUEST_GAME_SCORE,
@@ -60,7 +62,8 @@ export async function GET(req: NextRequest) {
   if (!id) return err('no-pet', 401)
   try {
     const day = dayOf(Date.now())
-    return NextResponse.json({ me: view(await loadVillagePlayer(id, day)), day })
+    const [p, waves] = await Promise.all([loadVillagePlayer(id, day), wavesFor(id).catch(() => NO_WAVES)])
+    return NextResponse.json({ me: view(p), day, waves })
   } catch (e) {
     console.error('[village/me] read failed', e instanceof Error ? e.message : e)
     return err('village-unavailable', 503)

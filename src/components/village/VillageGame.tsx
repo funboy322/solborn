@@ -49,6 +49,7 @@ import { FLOWERS_DRAWN, NO_TRACES, flowerColor, tracesLine, type Traces } from '
 import { warmLine } from '@/lib/village/warm'
 import { PARTY_ACORNS, partyGuests, partyLine, partyPost } from '@/lib/village/graduation'
 import { isHolidays } from '@/lib/holidays'
+import { NO_WAVES, neighbourSpots, wavesLine, type Neighbour, type Waves } from '@/lib/village/neighbours'
 import { CandleGame } from '@/components/pet/CandleGame'
 import * as D from './draw'
 
@@ -117,6 +118,10 @@ export function VillageGame() {
   const [traces, setTraces] = useState<Record<string, Traces>>({})
   const [capFrom, setCapFrom] = useState<string | null>(null)
   const [flowered, setFlowered] = useState<Set<string>>(() => new Set())
+  const [neighbours, setNeighbours] = useState<Neighbour[]>([])
+  const [waves, setWaves] = useState<Waves>(NO_WAVES)
+  const [waved, setWaved] = useState<Set<string>>(() => new Set())
+  const [waveNote, setWaveNote] = useState<string | null>(null)
 
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const pos = useRef<Point>({ x: 24, y: 150 })
@@ -125,6 +130,8 @@ export function VillageGame() {
   const keys = useRef(new Set<string>())
   const pickingUp = useRef(false)
   const visited = useRef(new Set<string>())
+  // When each neighbour was last waved at (ms), for the hop and the heart.
+  const wavedAt = useRef(new Map<string, number>())
   const tracesRef = useRef(traces)
   useEffect(() => {
     tracesRef.current = traces
@@ -134,9 +141,10 @@ export function VillageGame() {
     let live = true
     fetch('/api/village', { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error('village'))))
-      .then((body: { coins: VillageCoin[]; traces?: Record<string, Traces> }) => {
+      .then((body: { coins: VillageCoin[]; traces?: Record<string, Traces>; neighbours?: Neighbour[] }) => {
         if (!live) return
         setCoins(body.coins)
+        setNeighbours(body.neighbours ?? [])
         setTraces(body.traces ?? {})
       })
       .catch(() => live && setFailed(true))
@@ -153,6 +161,7 @@ export function VillageGame() {
             if (live && v?.me) {
               setVme(v.me)
               setDay(v.day)
+              setWaves(v.waves ?? NO_WAVES)
             }
           })
       })
@@ -160,6 +169,22 @@ export function VillageGame() {
     return () => {
       live = false
     }
+  }, [])
+
+  // Others come and go while you walk around.
+  useEffect(() => {
+    const t = setInterval(() => {
+      if (document.hidden) return
+      fetch('/api/village', { cache: 'no-store' })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((body) => {
+          if (!body) return
+          setNeighbours(body.neighbours ?? [])
+          setTraces(body.traces ?? {})
+        })
+        .catch(() => {})
+    }, 60_000)
+    return () => clearInterval(t)
   }, [])
 
   // Flowers this browser left today, so the button can say so.
@@ -208,6 +233,16 @@ export function VillageGame() {
     }
     return out
   }, [asks, vme, view, street, width])
+  const spots = useMemo(() => {
+    const partying = new Set(street.filter((c) => c.party).map((c) => c.slug))
+    // A party's guests take the roadside, so neighbours stand further down there.
+    return neighbourSpots(neighbours, street.map((c) => c.slug)).map((s) => (partying.has(s.n.slug) ? { ...s, y: s.y + 18 } : s))
+  }, [neighbours, street])
+  const here = useMemo(() => neighbours.filter((n) => street.some((c) => c.slug === n.slug)), [neighbours, street])
+  const spotsRef = useRef(spots)
+  useEffect(() => {
+    spotsRef.current = spots
+  }, [spots])
   const itemsRef = useRef(items)
   const vmeRef = useRef(vme)
   useEffect(() => {
@@ -221,6 +256,7 @@ export function VillageGame() {
     target.current = null
     setNear(null)
     setNote(null)
+    setWaveNote(null)
     canvasRef.current?.focus()
   }, [])
 
@@ -340,6 +376,15 @@ export function VillageGame() {
         D.bubble(g, plotCenter(i) - 6, HOUSE_BASE - h - 18 - (frame && i === lastNear ? 1 : 0))
       })
       for (const it of itemsRef.current) D.art(g, D.ITEM_ART[it.item], it.x, it.y + (frame ? 0 : -1))
+      for (const { n, x, y } of spotsRef.current) {
+        const since = performance.now() - (wavedAt.current.get(n.id) ?? -1e9)
+        const cheering = since < 1600
+        const hop = !still && cheering && Math.floor(since / 200) % 2 === 0 ? 3 : 0
+        const top = D.pet(g, { stage: n.stage, mood: 'happy', variant: n.variant, beta: false }, x, y - hop, frame)
+        const worn = n.hat ? D.HAT_ART[n.hat] : null
+        if (worn) D.art(g, worn, x, top + 2)
+        if (cheering) D.art(g, D.WAVE_HEART, x, top - (worn ? worn.rows.length : 0) - 4 - (still ? 0 : Math.floor(since / 160)))
+      }
       const p = pos.current
       const look = me ? { stage: me.stage, mood: me.mood, variant: me.variant, beta: false } : { stage: 1 as const, mood: 'happy' as const, variant: 3, beta: false }
       const top = D.pet(g, look, p.x, p.y, frame)
@@ -363,15 +408,24 @@ export function VillageGame() {
         const r = D.signRect(i, !street[i])
         screen.fillText(street[i] ? `$${street[i].ticker}` : 'Your coin', (r.x + r.w / 2 - cam) * SCALE, (r.y + 5) * SCALE)
       }
-      if (ogTag) {
-        const w = screen.measureText(ogTag).width + 12
-        const x = Math.round((p.x - cam) * SCALE)
-        const y = Math.round((p.y + 5) * SCALE)
+      const tag = (text: string, at: Point, color: string) => {
+        const w = screen.measureText(text).width + 12
+        const x = Math.round((at.x - cam) * SCALE)
+        const y = Math.round((at.y + 5) * SCALE)
         screen.fillStyle = '#2b1d14'
         screen.fillRect(x - w / 2, y - 8, w, 16)
-        screen.fillStyle = '#ffc83d'
-        screen.fillText(ogTag, x, y + 1)
+        screen.fillStyle = color
+        screen.fillText(text, x, y + 1)
       }
+      // A neighbour's name shows when you stand next to it, its OG number always.
+      let closest: { n: Neighbour; x: number; y: number } | null = null
+      for (const s of spotsRef.current) {
+        if (s.n.og) tag(`OG #${s.n.og}`, s, '#ffc83d')
+        const far = Math.hypot(s.x - p.x, s.y - p.y)
+        if (far < 34 && (!closest || far < Math.hypot(closest.x - p.x, closest.y - p.y))) closest = s
+      }
+      if (closest) tag(closest.n.name, { x: closest.x, y: closest.y + 9 }, '#f4e6c8')
+      if (ogTag) tag(ogTag, p, '#ffc83d')
       const d = DISTRICTS.find((x) => x.id === view.district)!
       const title = streets.length > 1 ? `${d.name} · street ${view.street + 1} of ${streets.length}` : d.name
       screen.textAlign = 'left'
@@ -460,6 +514,11 @@ export function VillageGame() {
     const cam = cameraX(pos.current.x, width)
     const x = s.x / SCALE + cam
     const y = s.y / SCALE
+    const other = spots.find((o) => Math.abs(o.x - x) < 8 && y < o.y + 4 && y > o.y - 24)
+    if (other) {
+      void wave(other.n)
+      return
+    }
     const hit = D.houseHit(x, y, plots)
     target.current = hit !== null ? { x: plotCenter(hit), y: ROAD_TOP + 16 } : { x, y }
     visitOnArrive.current = hit !== null
@@ -538,6 +597,28 @@ export function VillageGame() {
     }
   }
 
+  /** Wave at another player's pet. They see it on their next visit. */
+  async function wave(n: Neighbour) {
+    wavedAt.current.set(n.id, performance.now())
+    if (waved.has(n.id)) return
+    try {
+      const res = await fetch('/api/village/wave', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ to: n.id }),
+      })
+      const r = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        setWaveNote(r.error === 'not-here' ? `${n.name} just left.` : (ERRORS[r.error] ?? 'Couldn’t reach the village. Try again.'))
+        return
+      }
+      setWaved((all) => new Set(all).add(n.id))
+      setWaveNote(r.added ? `You waved at ${n.name}. They’ll see it next time they come by.` : `You already waved at ${n.name} today.`)
+    } catch {
+      setWaveNote('Couldn’t reach the village. Try again.')
+    }
+  }
+
   async function leaveFlower(c: VillageCoin) {
     if (busy) return
     setBusy(true)
@@ -598,6 +679,8 @@ export function VillageGame() {
           )}
         </p>
       </section>
+
+      {wavesLine(waves) && <p className="mb-4 text-lg font-bold">{wavesLine(waves)}</p>}
 
       <div className="mb-6 flex flex-wrap items-center gap-2">
         {view.kind === 'map' &&
@@ -760,6 +843,9 @@ export function VillageGame() {
           )}
         </div>
       </section>
+      {view.kind === 'street' && coins && street.length > 0 && (
+        <Neighbours list={here} tickerOf={tickerOf} waved={waved} note={waveNote} onWave={(n) => void wave(n)} />
+      )}
     </>
   )
 }
@@ -813,6 +899,55 @@ function RequestBlock(props: {
         </div>
       )}
     </div>
+  )
+}
+
+const LISTED = 8
+
+/** The other pets on this street, with a wave for each. */
+function Neighbours(props: {
+  list: Neighbour[]
+  tickerOf: (slug: string) => string | null
+  waved: Set<string>
+  note: string | null
+  onWave: (n: Neighbour) => void
+}) {
+  const { list } = props
+  return (
+    <section className="flex flex-wrap gap-x-16 gap-y-6 border-t-[1.5px] border-[#0A0A0A] pb-16 pt-10">
+      <h2 className={`flex-[1_1_200px] ${sectionLabel}`}>(Neighbours)</h2>
+      <div className="min-w-0 flex-[999_1_560px]">
+      {list.length === 0 ? (
+        <p className="text-lg leading-snug text-[#555555]">Nobody else has walked down this street in the last day.</p>
+      ) : (
+        <>
+          <p className="text-lg leading-snug">
+            {list.length === 1 ? 'Another player’s pet stopped by' : `${list.length} other players’ pets stopped by`} in the last day.
+          </p>
+          <ul className="m-0 mt-3 list-none p-0">
+            {list.slice(0, LISTED).map((n) => (
+              <li key={n.id} className="flex items-center justify-between gap-4 border-b border-[#DADADA] py-2.5">
+                <span className="min-w-0">
+                  <span className="font-bold">{n.name}</span>
+                  {n.og && <span className="font-bold"> · OG #{n.og}</span>}
+                  <span className="text-[#555555]"> · by ${props.tickerOf(n.slug)}</span>
+                </span>
+                <button type="button" className={pillButton} disabled={props.waved.has(n.id)} aria-label={`Wave at ${n.name}`} onClick={() => props.onWave(n)}>
+                  {props.waved.has(n.id) ? 'Waved' : 'Wave'}
+                </button>
+              </li>
+            ))}
+          </ul>
+          {list.length > LISTED && <p className="mt-2 text-sm text-[#555555]">And {list.length - LISTED} more.</p>}
+        </>
+      )}
+      {props.note && (
+        <p role="status" className="mt-3 text-sm font-medium">
+          {props.note}
+        </p>
+      )}
+      </div>
+    </section>
   )
 }
 

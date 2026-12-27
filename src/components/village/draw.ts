@@ -424,6 +424,12 @@ export function houseHit(x: number, y: number, plots: number): number | null {
   return i >= 0 && i < plots && Math.abs(x - plotCenter(i)) < 34 ? i : null
 }
 
+/** Floats over a pet that was just waved at. */
+export const WAVE_HEART: Art = {
+  rows: ['HH.HH', 'HHHHH', '.HHH.', '..H..'],
+  colors: { H: '#e2453a' },
+}
+
 interface Art {
   rows: string[]
   colors: Record<string, string>

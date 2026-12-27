@@ -20,7 +20,7 @@ const flowerKey = (slug: string, day: number) => `vflower:${slug}:${day}`
 const guestsKey = (day: number) => `vguests:${day}`
 const flowersKey = (day: number) => `vflowers:${day}`
 
-async function guestId(visitor: string, day: number): Promise<string> {
+export async function guestId(visitor: string, day: number): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`solborn-guest:${day}:${visitor}`))
   return [...new Uint8Array(digest).slice(0, 8)].map((b) => b.toString(16).padStart(2, '0')).join('')
 }

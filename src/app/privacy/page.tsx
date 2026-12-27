@@ -79,6 +79,17 @@ export default function PrivacyPage() {
                 also how you see your kits on another device.
               </li>
               <li>
+                <strong>Walking in the village</strong> shows your pet to other visitors for a day: its
+                made-up name, its look and the last house it stopped at. No wallet or address is
+                shown. To count people and not clicks, we keep a scrambled form of your IP address
+                for two days.
+              </li>
+              <li>
+                <strong>An OG hat</strong> ties its number to your wallet address for good. We also
+                keep a scrambled form of your IP address with it, so one person can&apos;t take
+                several.
+              </li>
+              <li>
                 <strong>When you start a deploy</strong> we keep the new coin&apos;s address and
                 your wallet address for 7 days, so the same page cannot be launched twice.
               </li>

@@ -24,6 +24,7 @@ import { peekTama } from '@/lib/pet/tama-store'
 import { dayOf } from '@/lib/pet/state'
 import { villageSnapshot } from '@/lib/village/snapshot'
 import { addFlower, addGuest, tracesOf } from '@/lib/village/guests'
+import { markHere } from '@/lib/village/neighbours-store'
 import { loadVillagePlayer, saveVillagePlayer } from '@/lib/village/player-store'
 import { ACORNS_PER_DAY, partyGift } from '@/lib/village/requests'
 import { PARTY_ACORNS } from '@/lib/village/graduation'
@@ -126,6 +127,9 @@ export async function POST(req: NextRequest) {
     let bonus = null
     if (action === 'visit' && coin.party) bonus = await partyBonus(slug, secret, visitor)
     else if (action === 'visit' && added && coin.warm) bonus = await warmBonus(slug, secret)
+    // After the bonus, so a new party cap shows on the pet the others see.
+    if (action === 'visit' && isPlayerSecret(secret))
+      await markHere(await publicIdOf(secret), visitor, slug).catch((e) => console.error('[village/guest] neighbour', e instanceof Error ? e.message : e))
     return NextResponse.json({ traces: await tracesOf(slug, day), added, ...bonus })
   } catch (e) {
     console.error('[village/guest] write failed', e instanceof Error ? e.message : e)
