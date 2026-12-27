@@ -12,7 +12,8 @@ import { HOUSE_SLUG } from '@/lib/house-coin'
 import { SBORN_TOKEN_ADDRESS } from '@/lib/sborn'
 import type { PetStage } from '@/lib/pet/sprite'
 import { cleanDecor, decorKey, type HouseDecor } from './decor'
-import { bornTimes, recordMilestones } from './news-store'
+import { isParty } from './graduation'
+import { bornTimes, graduationTimes, recordMilestones } from './news-store'
 import { isWarm } from './warm'
 
 export interface VillageCoin {
@@ -28,6 +29,8 @@ export interface VillageCoin {
   decor: HouseDecor
   /** Moved in less than a day ago: the house-warming is on. */
   warm: boolean
+  /** Graduated less than a day ago: the party is on. */
+  party: boolean
 }
 
 export interface VillageSnapshot {
@@ -85,12 +88,16 @@ export async function villageSnapshot(): Promise<VillageSnapshot> {
       house: r.slug === HOUSE_SLUG,
       decor: cleanDecor(decors[i]),
       warm: false,
+      party: false,
     }
   })
   const readAt = Date.now()
   await recordMilestones(coins, readAt)
-  const born = await bornTimes()
-  for (const c of coins) c.warm = isWarm(born[c.slug], readAt)
+  const [born, grads] = await Promise.all([bornTimes(), graduationTimes()])
+  for (const c of coins) {
+    c.warm = isWarm(born[c.slug], readAt)
+    c.party = c.stage === 5 && isParty(grads[c.slug], readAt)
+  }
   const snap = { coins, readAt }
   await redis.set(CACHE_KEY, snap, { ex: CACHE_SECONDS }).catch(() => {})
   return snap

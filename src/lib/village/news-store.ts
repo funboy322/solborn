@@ -8,6 +8,7 @@
  *   vnews:since        the day the Post started; nothing before it was seen
  *   vborn              hash slug → when a coin moved in (after the Post started),
  *                      for the house-warming
+ *   vgrad              hash slug → when it graduated here, for the party
  *
  * The very first run only fills vbest: coins that were already in the village
  * are not news.
@@ -29,6 +30,7 @@ const eventsKey = (day: number) => `vnews:${day}`
 const editionKey = (day: number) => `vnews:ed:${day}`
 const SINCE = 'vnews:since'
 const BORN = 'vborn'
+const GRAD = 'vgrad'
 
 /** Today's UTC day number. */
 export function todayDay(): number {
@@ -38,6 +40,11 @@ export function todayDay(): number {
 /** slug → when it moved in, for coins that moved in after the Post started. */
 export async function bornTimes(): Promise<Record<string, unknown>> {
   return (await getRedis().hgetall<Record<string, unknown>>(BORN).catch(() => null)) ?? {}
+}
+
+/** slug → when it graduated while living in the village. */
+export async function graduationTimes(): Promise<Record<string, unknown>> {
+  return (await getRedis().hgetall<Record<string, unknown>>(GRAD).catch(() => null)) ?? {}
 }
 
 /** The first day the Post covers, or null before it has started. */
@@ -60,6 +67,9 @@ export async function recordMilestones(coins: readonly VillageCoin[], now = Date
     if (first || events.length === 0) return
     const born = Object.fromEntries(events.filter((e) => e.from === null).map((e) => [e.slug, e.at]))
     if (Object.keys(born).length > 0) await redis.hset(BORN, born)
+    // A coin that moved in already graduated has nothing to celebrate today.
+    const grads = Object.fromEntries(events.filter((e) => e.to === 'graduates' && e.from !== null).map((e) => [e.slug, e.at]))
+    if (Object.keys(grads).length > 0) await redis.hset(GRAD, grads)
     const key = eventsKey(dayOf(now))
     await redis.rpush(key, ...events.map((e) => JSON.stringify(e)))
     await redis.expire(key, KEEP)

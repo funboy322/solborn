@@ -11,6 +11,7 @@
  */
 
 import type { PetStage } from '@/lib/pet/sprite'
+import { PARTY_ACORNS, PARTY_HAT } from './graduation'
 
 export type RequestKind = 'feed' | 'game' | 'find'
 export type ItemId = 'hat' | 'scarf' | 'ball' | 'sock' | 'bone'
@@ -75,6 +76,8 @@ export interface Hat {
   id: string
   name: string
   price: number
+  /** Not for sale: where it comes from. */
+  gift?: string
 }
 
 export const HATS: readonly Hat[] = [
@@ -85,6 +88,7 @@ export const HATS: readonly Hat[] = [
   { id: 'party', name: 'Party hat', price: 25 },
   { id: 'straw', name: 'Straw hat', price: 35 },
   { id: 'crown', name: 'Crown', price: 60 },
+  { id: PARTY_HAT, name: 'Graduation cap', price: 0, gift: 'Only from a graduation party' },
 ]
 
 export function hatById(id: unknown): Hat | null {
@@ -143,10 +147,16 @@ export function pickUp(p: VillagePlayer, slug: string): VillagePlayer | { error:
 
 export function buyHat(p: VillagePlayer, id: string): VillagePlayer | { error: VillageError } {
   const hat = hatById(id)
-  if (!hat) return { error: 'no-hat' }
+  if (!hat || hat.gift) return { error: 'no-hat' }
   if (p.hats.includes(hat.id)) return { error: 'owned' }
   if (p.acorns < hat.price) return { error: 'too-few-acorns' }
   return { ...p, acorns: p.acorns - hat.price, hats: [...p.hats, hat.id], hat: hat.id }
+}
+
+/** What a guest takes home from a graduation party: acorns, and the cap on its head. */
+export function partyGift(p: VillagePlayer): VillagePlayer {
+  const hats = p.hats.includes(PARTY_HAT) ? p.hats : [...p.hats, PARTY_HAT]
+  return { ...p, acorns: p.acorns + PARTY_ACORNS, hats, hat: PARTY_HAT }
 }
 
 export function wearHat(p: VillagePlayer, id: string | null): VillagePlayer | { error: VillageError } {

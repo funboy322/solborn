@@ -47,6 +47,7 @@ import {
 import { dayOf } from '@/lib/pet/state'
 import { FLOWERS_DRAWN, NO_TRACES, flowerColor, tracesLine, type Traces } from '@/lib/village/traces'
 import { warmLine } from '@/lib/village/warm'
+import { PARTY_ACORNS, partyGuests, partyLine, partyPost } from '@/lib/village/graduation'
 import { isHolidays } from '@/lib/holidays'
 import { CandleGame } from '@/components/pet/CandleGame'
 import * as D from './draw'
@@ -114,6 +115,7 @@ export function VillageGame() {
   const [playing, setPlaying] = useState<VillageCoin | null>(null)
   const [shopNote, setShopNote] = useState<string | null>(null)
   const [traces, setTraces] = useState<Record<string, Traces>>({})
+  const [capFrom, setCapFrom] = useState<string | null>(null)
   const [flowered, setFlowered] = useState<Set<string>>(() => new Set())
 
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -170,6 +172,8 @@ export function VillageGame() {
       setFlowered(new Set())
     }
   }, [flowerKey])
+
+  const party = useMemo(() => (coins ?? []).filter((c) => c.party), [coins])
 
   const byDistrict = useMemo(() => {
     const out = Object.fromEntries(DISTRICTS.map((d) => [d.id, [] as VillageCoin[]])) as Record<DistrictId, VillageCoin[]>
@@ -271,6 +275,7 @@ export function VillageGame() {
       for (const [x, y, r] of [[30, 40, 14], [64, 30, 11], [210, 34, 12], [430, 30, 13], [610, 50, 15], [580, 30, 10], [26, 380, 13], [60, 400, 10], [612, 384, 14], [580, 404, 11], [322, 402, 10], [330, 330, 9]] as const) D.tree(g, x, y, r)
       screen.imageSmoothingEnabled = false
       screen.drawImage(scene, 0, 0)
+      if (party.length > 0) D.fireworks(screen, MAP_SPOTS.graduates.x, MAP_SPOTS.graduates.y + 40, still ? 500 : clock, 1.5)
       if (festive) D.snow(screen, SCREEN_W, SCREEN_H, clock, 3)
       screen.font = LABEL_FONT
       screen.textAlign = 'center'
@@ -305,7 +310,7 @@ export function VillageGame() {
         D.signpost(g, i, !c)
       }
       street.forEach((c, i) => c.decor && D.yard(g, i, c.decor, t, houseTier(c.stage)))
-      street.forEach((c, i) => c.warm && D.bunting(g, i, D.TIER_HEIGHT[houseTier(c.stage)], t))
+      street.forEach((c, i) => (c.warm || c.party) && D.bunting(g, i, D.TIER_HEIGHT[houseTier(c.stage)], t))
       if (festive) street.forEach((c, i) => D.lights(g, i, houseTier(c.stage), t))
       street.forEach((c, i) => {
         const n = Math.min(tracesRef.current[c.slug]?.flowers ?? 0, FLOWERS_DRAWN)
@@ -315,6 +320,19 @@ export function VillageGame() {
       street.forEach((c, i) =>
         D.pet(g, { stage: c.stage, mood: c.stage === 0 ? 'calm' : 'happy', variant: c.variant, beta: c.beta }, plotCenter(i) + 22, ROAD_TOP + 18, frame),
       )
+      // The neighbours come to a party and stand along the road in front of it, hopping.
+      street.forEach((c, i) => {
+        if (!c.party) return
+        const guests = partyGuests(coins, c.slug)
+        const row = (guests.length - 1) * 24
+        const from = Math.min(Math.max(18, plotCenter(i) - row / 2), width - 18 - row)
+        guests.forEach((n, k) => {
+          const x = from + k * 24
+          const y = 164 + (k % 2) * 6
+          const hop = still || (t + k) % 2 ? 0 : 2
+          D.pet(g, { stage: n.stage, mood: n.stage === 0 ? 'calm' : 'happy', variant: n.variant, beta: n.beta }, x, y - hop, ((t + k) % 2) as 0 | 1)
+        })
+      })
       const mine = vmeRef.current
       street.forEach((c, i) => {
         if (!asks.has(c.slug) || mine?.done.includes(c.slug)) return
@@ -334,6 +352,8 @@ export function VillageGame() {
       screen.imageSmoothingEnabled = false
       screen.drawImage(scene, cam, 0, VIEW_W, SCENE_H, 0, 0, SCREEN_W, SCREEN_H)
       if (festive) D.snow(screen, SCREEN_W, SCREEN_H, clock, 3)
+      street.forEach((c, i) => c.party && D.fireworks(screen, (plotCenter(i) - cam) * SCALE, HOUSE_BASE * SCALE, still ? 500 : clock, SCALE))
+      if (street.some((c) => c.party)) D.confetti(screen, SCREEN_W, SCREEN_H, clock)
       screen.font = LABEL_FONT
       screen.textAlign = 'center'
       screen.textBaseline = 'middle'
@@ -404,7 +424,14 @@ export function VillageGame() {
     }
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
-  }, [coins, view, width, plots, street, streets.length, byDistrict, me, asks, tickerOf])
+  }, [coins, view, width, plots, street, streets.length, byDistrict, me, asks, tickerOf, party])
+
+  function goToParty(c: VillageCoin) {
+    const all = streetsOf(byDistrict[districtOf(c.stage)])
+    const n = Math.max(0, all.findIndex((s) => s.includes(c)))
+    enter(districtOf(c.stage), n)
+    target.current = { x: plotCenter(all[n].indexOf(c)), y: ROAD_TOP + 16 }
+  }
 
   function toScene(e: React.PointerEvent<HTMLCanvasElement>): Point {
     const r = e.currentTarget.getBoundingClientRect()
@@ -493,6 +520,7 @@ export function VillageGame() {
       const r = await res.json().catch(() => ({}))
       if (r.traces) setTraces((all) => ({ ...all, [slug]: r.traces }))
       if (r.me) setVme(r.me)
+      if (r.party) setCapFrom(slug)
       if (r.warm) setNote(`Welcome to the house-warming at $${ticker}. +${r.warm} acorn, on top of today’s.`)
       return { ok: res.ok, error: r.error, added: r.added }
     } catch {
@@ -562,6 +590,12 @@ export function VillageGame() {
       </section>
 
       <div className="mb-6 flex flex-wrap items-center gap-2">
+        {view.kind === 'map' &&
+          party.slice(0, 3).map((c) => (
+            <button key={c.slug} type="button" className={pillButton + ' !bg-[#0A0A0A] !text-white'} onClick={() => goToParty(c)}>
+              ${c.ticker} graduated. Go to the party
+            </button>
+          ))}
         {view.kind === 'map' && (
           <Link href="/village/news" className={pillButton + ' no-underline'}>
             Today&apos;s Village Post
@@ -630,6 +664,21 @@ export function VillageGame() {
               <p className="text-[clamp(28px,3vw,40px)] font-black tracking-[-0.02em]">${nearCoin.ticker}</p>
               <p className="mt-1 text-lg text-[#3A3A3A]">{nearCoin.stageText}</p>
               <p className="mt-1 text-sm text-[#555555]">{tracesLine(traces[nearCoin.slug] ?? NO_TRACES)}</p>
+              {nearCoin.party && (
+                <p className="mt-1 max-w-[640px] text-sm font-medium text-[#0A0A0A]">
+                  {capFrom === nearCoin.slug
+                    ? `Thanks for coming to $${nearCoin.ticker}’s graduation party. Your pet is wearing a graduation cap. +${PARTY_ACORNS} acorns.`
+                    : partyLine(nearCoin.ticker)}{' '}
+                  <a
+                    href={`https://x.com/intent/post?text=${encodeURIComponent(partyPost(nearCoin.ticker))}&url=${encodeURIComponent(`https://${nearCoin.slug}.solborn.xyz`)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="underline underline-offset-4"
+                  >
+                    Share on X
+                  </a>
+                </p>
+              )}
               {nearCoin.warm && <p className="mt-1 text-sm font-medium text-[#0A0A0A]">{warmLine(nearCoin.ticker)}</p>}
               <div className="mt-5 flex flex-wrap gap-3">
                 <button type="button" className={accentButton} disabled={busy} onClick={() => void petIt(nearCoin)}>
@@ -793,7 +842,9 @@ function Shop(props: {
                 <HatIcon id={h.id} />
                 {h.name}
               </span>
-              {!me ? (
+              {h.gift && !owned ? (
+                <span className="text-[#555555]">{h.gift}</span>
+              ) : !me ? (
                 <span className="text-[#555555]">{h.price} acorns</span>
               ) : worn ? (
                 <button type="button" className={pillButton} onClick={() => props.onWear(null, h.name)}>

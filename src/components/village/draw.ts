@@ -438,6 +438,7 @@ export const HAT_ART: Record<string, Art> = {
   party: { rows: ['...Y...', '...P...', '..PYP..', '..PPP..', '.PYPYP.', 'PPPPPPP'], colors: { Y: '#ffd84a', P: '#b48cff' } },
   straw: { rows: ['...SSSS...', '..SSSSSS..', '..RRRRRR..', 'SSSSSSSSSS'], colors: { S: '#e8c35a', R: '#e2453a' } },
   crown: { rows: ['Y.Y.Y.Y', 'YYYYYYY', 'YRYBYRY', 'YYYYYYY'], colors: { Y: '#ffd84a', R: '#e2453a', B: BLUE } },
+  grad: { rows: ['....K....', '..KKKKK..', 'KKKKKKKKK', '..DDDDD.Y', '..DDDDD.Y'], colors: { K: '#4a5590', D: '#343c6b', Y: '#ffd84a' } },
 }
 
 /** Lost items lying on the road. */
@@ -669,5 +670,49 @@ export function snow(g: Ctx, w: number, h: number, ms: number, size = 2) {
     const s = k % 4 === 0 ? size + 2 : size
     px(g, Math.round(x) + 1, Math.round(y) + 1, s, s, 'rgba(60,80,120,.32)')
     px(g, Math.round(x), Math.round(y), s, s, k % 3 === 0 ? 'rgba(255,255,255,.8)' : '#ffffff')
+  }
+}
+
+/** Where bursts go off around a party house: offsets from its door, in scene pixels. */
+const BURSTS = [
+  [-33, -92],
+  [31, -78],
+  [-20, -58],
+  [36, -104],
+] as const
+const BURST_MS = 1700
+
+/** Fireworks around (cx, base), in the drawing's own pixels. Each burst opens, falls a little and fades. */
+export function fireworks(g: Ctx, cx: number, base: number, ms: number, k = 1) {
+  BURSTS.forEach(([dx, dy], b) => {
+    const at = ms + b * 430
+    const p = (at % BURST_MS) / BURST_MS
+    if (p > 0.85) return
+    const x0 = cx + dx * k
+    const y0 = base + dy * k
+    const r = (3 + 17 * Math.sqrt(p)) * k
+    const color = BUNTING[(b + Math.floor(at / BURST_MS)) % BUNTING.length]
+    for (let i = 0; i < 12; i++) {
+      const a = (i * Math.PI) / 6
+      const fall = p * p * 8 * k
+      const x = Math.round(x0 + Math.cos(a) * r)
+      const y = Math.round(y0 + Math.sin(a) * r + fall)
+      // Sparks go out one by one near the end.
+      if (p > 0.6 && (i * 7 + b) % 5 < (p - 0.6) * 20) continue
+      px(g, x, y, 3 * k, 3 * k, i % 2 ? '#ffb52e' : color)
+      if (p < 0.5) px(g, x0 + Math.cos(a) * r * 0.55, y0 + Math.sin(a) * r * 0.55 + fall, 2 * k, 2 * k, color)
+    }
+  })
+}
+
+/** Paper falling over the whole screen, in screen pixels. */
+export function confetti(g: Ctx, w: number, h: number, ms: number) {
+  for (let k = 0; k < 70; k++) {
+    const r1 = ((k * 2654435761) >>> 0) / 4294967296
+    const r2 = ((k * 40503 + 7919) % 1000) / 1000
+    const y = (r1 * h + (ms / 1000) * (22 + r2 * 26)) % (h + 12) - 6
+    const x = (r2 * w + Math.sin(ms / 700 + k) * 9 + w) % w
+    const flat = Math.floor(ms / 220 + k) % 2
+    px(g, x, y, flat ? 6 : 4, flat ? 3 : 6, BUNTING[k % BUNTING.length])
   }
 }

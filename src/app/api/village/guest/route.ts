@@ -5,8 +5,8 @@
  *   POST { action: 'visit', slug }         you walked up to the house
  *   POST { action: 'flower', slug }        you left it a flower (needs a pet)
  *   → { traces, added }, plus { warm, me } when a visit to a house in its
- *     house-warming day earned a player with a pet the bonus acorn
-
+ *     house-warming day earned a player with a pet the bonus acorn, or
+ *     { party, me } when it brought home a graduation cap
  *   errors: 'village-unavailable' | 'bad-request' | 'unknown-coin' | 'no-pet'
  *     | 'rate-limited'
  *
@@ -25,7 +25,8 @@ import { dayOf } from '@/lib/pet/state'
 import { villageSnapshot } from '@/lib/village/snapshot'
 import { addFlower, addGuest, tracesOf } from '@/lib/village/guests'
 import { loadVillagePlayer, saveVillagePlayer } from '@/lib/village/player-store'
-import { ACORNS_PER_DAY } from '@/lib/village/requests'
+import { ACORNS_PER_DAY, partyGift } from '@/lib/village/requests'
+import { PARTY_ACORNS } from '@/lib/village/graduation'
 import { WARM_ACORNS } from '@/lib/village/warm'
 import type { VillageCoin } from '@/lib/village/snapshot'
 
@@ -64,6 +65,33 @@ async function warmBonus(slug: string, secret: string | undefined) {
   return { warm: WARM_ACORNS, me: { ...next, cap: ACORNS_PER_DAY } }
 }
 
+/**
+ * A party guest with a pet takes home a cap and PARTY_ACORNS, once per party
+ * and once per network address. Not tied to being a new guest today: whoever
+ * came by before the graduation still gets it when they come back.
+ */
+async function partyBonus(slug: string, secret: string | undefined, visitor: string) {
+  if (!isPlayerSecret(secret)) return null
+  const id = await publicIdOf(secret)
+  if (!(await peekTama(id))) return null
+  const redis = getRedis()
+  // The same lock as /api/village/me, so neither write loses the other's.
+  const lock = `village:lock:${id}`
+  if ((await redis.set(lock, 1, { nx: true, px: 5000 })) !== 'OK') return null
+  try {
+    const seen = `vparty:${slug}`
+    const [pet, net] = await Promise.all([redis.sismember(seen, id), redis.sismember(seen, `net:${visitor}`)])
+    if (pet || net) return null
+    const next = partyGift(await loadVillagePlayer(id, dayOf(Date.now())))
+    await saveVillagePlayer(id, next)
+    await redis.sadd(seen, id, `net:${visitor}`)
+    await redis.expire(seen, 3 * 24 * 60 * 60)
+    return { party: PARTY_ACORNS, me: { ...next, cap: ACORNS_PER_DAY } }
+  } finally {
+    await redis.del(lock)
+  }
+}
+
 export async function GET(req: NextRequest) {
   if (!isRedisConfigured()) return err('village-unavailable', 503)
   const slug = req.nextUrl.searchParams.get('slug') ?? ''
@@ -95,7 +123,9 @@ export async function POST(req: NextRequest) {
     if (!coin) return err('unknown-coin', 404)
     const day = dayOf(Date.now())
     const added = action === 'visit' ? await addGuest(slug, visitor, day) : await addFlower(slug, visitor, day)
-    const bonus = action === 'visit' && added && coin.warm ? await warmBonus(slug, secret) : null
+    let bonus = null
+    if (action === 'visit' && coin.party) bonus = await partyBonus(slug, secret, visitor)
+    else if (action === 'visit' && added && coin.warm) bonus = await warmBonus(slug, secret)
     return NextResponse.json({ traces: await tracesOf(slug, day), added, ...bonus })
   } catch (e) {
     console.error('[village/guest] write failed', e instanceof Error ? e.message : e)

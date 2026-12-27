@@ -91,7 +91,9 @@ function safeParse(s: string): unknown {
   }
 }
 
-function storyText(t: string, to: DistrictId, isNew: boolean): string {
+/** `direct`: the coin came to the village at this stage, so it didn't get there today. */
+function storyText(t: string, to: DistrictId, isNew: boolean, direct: boolean): string {
+  if (direct && to !== 'eggs') return `${t} moved into the village${ALREADY[to]}.`
   switch (to) {
     case 'graduates':
       return `${t} graduated to PumpSwap. Its pet got the crown.`
@@ -104,6 +106,13 @@ function storyText(t: string, to: DistrictId, isNew: boolean): string {
     case 'eggs':
       return `${t} moved into Eggs. A new coin page, not launched yet.`
   }
+}
+
+const ALREADY: Record<Exclude<DistrictId, 'eggs'>, string> = {
+  hatchlings: ', live on pump.fun',
+  growing: ' with a quarter of its curve sold',
+  almost: ' with three quarters of its curve sold',
+  graduates: ', already on PumpSwap',
 }
 
 const HEADLINE: Record<DistrictId, (t: string) => string> = {
@@ -142,11 +151,14 @@ export function buildEdition(
     else seen.isNew = isNew
   }
   const top = [...furthest.values()].sort((a, b) => rank(b.e.to) - rank(a.e.to) || a.e.at - b.e.at)
+  const direct = (e: VillageEvent) => e.from === null && e.to !== 'eggs'
+  // What was reached that day leads; coins that arrived at that stage follow.
+  top.sort((a, b) => Number(direct(a.e)) - Number(direct(b.e)))
   const stories = top.map(({ e, isNew }) => ({
     slug: e.slug,
     ticker: tickerOf(e.ticker),
     to: e.to,
-    text: storyText(tickerOf(e.ticker), e.to, isNew),
+    text: storyText(tickerOf(e.ticker), e.to, isNew, direct(e)),
   }))
 
   const lovedTop = loved.filter((r) => r.count > 0).slice(0, 3).map((r) => ({ ...r, ticker: tickerOf(r.ticker) }))
@@ -156,9 +168,14 @@ export function buildEdition(
   let headline = 'A quiet day in the village'
   if (stories.length > 0) {
     const lead = stories[0]
-    const same = stories.filter((s) => s.to === lead.to).length
+    const reached = top.filter(({ e }) => !direct(e))
+    const same = reached.filter(({ e }) => e.to === lead.to).length
     headline =
-      same === 1
+      reached.length === 0
+        ? stories.length === 1
+          ? `${lead.ticker} moved into the village`
+          : `${stories.length} coins moved into the village`
+        : same === 1
         ? HEADLINE[lead.to](lead.ticker)
         : lead.to === 'eggs'
           ? `${same} ${PLURAL.eggs}`
