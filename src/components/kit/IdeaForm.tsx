@@ -7,6 +7,9 @@ import { generateKit, kitErrorMessage } from '@/lib/kit-api'
 import { newKitId } from '@/lib/kit'
 import { useKitStore } from '@/lib/kit-store'
 
+/** One click writes a real kit from these, so a visitor can see a result without inventing a meme. */
+const EXAMPLES = ['a raccoon who runs a night bank', 'a pigeon with a law degree', 'a sloth that always sells late']
+
 export function IdeaForm() {
   const router = useRouter()
   const saveKit = useKitStore((s) => s.saveKit)
@@ -19,9 +22,8 @@ export function IdeaForm() {
     countOnce('visit')
   }, [])
 
-  async function onSubmit(e: React.FormEvent) {
-    e.preventDefault()
-    const text = idea.trim()
+  async function write(line: string) {
+    const text = line.trim()
     if (text.length < 3) {
       setError(kitErrorMessage('idea-length'))
       return
@@ -42,7 +44,10 @@ export function IdeaForm() {
 
   return (
     <form
-      onSubmit={onSubmit}
+      onSubmit={(e) => {
+        e.preventDefault()
+        void write(idea)
+      }}
       className="flex max-w-[420px] flex-[1_1_340px] flex-col gap-4 bg-[#1F4BFF] p-7 text-white"
     >
       <label htmlFor="idea" className="text-sm font-medium">
@@ -67,6 +72,24 @@ export function IdeaForm() {
       <p role="status" aria-live="polite" className={`text-[13px] leading-snug ${error ? 'font-bold text-white' : 'text-[#EEF2FF]'}`}>
         {error ?? 'You pay only when you deploy.'}
       </p>
+      {!busy && (
+        <div className="flex flex-col items-start gap-1 border-t border-white/40 pt-4 text-sm">
+          <span>No idea yet? Try one:</span>
+          {EXAMPLES.map((line) => (
+            <button
+              key={line}
+              type="button"
+              onClick={() => {
+                setIdea(line)
+                void write(line)
+              }}
+              className="min-h-9 text-left font-bold underline underline-offset-4 focus-visible:outline-white pointer-coarse:min-h-11"
+            >
+              {line}
+            </button>
+          ))}
+        </div>
+      )}
     </form>
   )
 }

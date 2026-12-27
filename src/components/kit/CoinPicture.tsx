@@ -5,6 +5,7 @@ import { drawCoinPicture, kitErrorMessage, uploadCoinPicture } from '@/lib/kit-a
 import { useKitStore } from '@/lib/kit-store'
 import { IMAGE_LIMIT_PER_HOUR, UPLOAD_MAX_BYTES, UPLOAD_SIDE, coinImagePath } from '@/lib/coin-image'
 import type { Kit } from '@/lib/kit'
+import { KitPreview } from './KitPreview'
 import { Section } from './Section'
 import { accentButton, outlineButton } from './styles'
 
@@ -119,16 +120,39 @@ export function CoinPicture({ kit }: { kit: Kit }) {
 
   const current = kit.imageId
   return (
-    <Section
-      title="(Coin picture)"
-      note={
-        live
-          ? 'Locked: this is the picture your coin launched with.'
-          : 'pump.fun shows this picture next to your coin. Draw until one feels right, or upload your own.'
-      }
-      error={error}
-      action={
-        live ? undefined : (
+    <Section title="(Your coin's page)">
+      <KitPreview
+        kit={kit}
+        picture={
+          <div
+            className="relative flex aspect-square w-full items-center justify-center overflow-hidden bg-[#F2F2F2]"
+            aria-busy={busy}
+          >
+            {current ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={coinImagePath(current)}
+                alt={`Picture for $${kit.brief.ticker}`}
+                className={`h-full w-full object-cover transition-opacity duration-300 ${busy ? 'opacity-40' : ''}`}
+              />
+            ) : (
+              !busy && <span className="px-6 text-center text-sm text-[#555555]">No picture yet</span>
+            )}
+            {busy && (
+              <span className="absolute bottom-0 left-0 bg-[#0A0A0A] px-3 py-1.5 text-sm font-bold text-white">
+                {busyText === 'Checking' ? 'Checking your picture…' : `Drawing $${kit.brief.ticker}…`}
+              </span>
+            )}
+          </div>
+        }
+      />
+      <div className="flex flex-col gap-3">
+        <p className="m-0 max-w-[560px] text-sm leading-snug text-[#3A3A3A]">
+          {live
+            ? 'The picture is locked: it launched with your coin.'
+            : 'pump.fun shows the same picture. Draw until one feels right, or upload your own.'}
+        </p>
+        {!live && (
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
@@ -153,57 +177,38 @@ export function CoinPicture({ kit }: { kit: Kit }) {
               }}
             />
           </div>
-        )
-      }
-    >
-      <div className="flex flex-wrap items-end gap-6">
-        <div
-          className="relative flex aspect-square w-full max-w-[360px] items-center justify-center overflow-hidden bg-[#F2F2F2]"
-          aria-busy={busy}
-        >
-          {current ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={coinImagePath(current)}
-              alt={`Picture for $${kit.brief.ticker}`}
-              className={`h-full w-full object-cover transition-opacity duration-300 ${busy ? 'opacity-40' : ''}`}
-            />
-          ) : (
-            <span className="px-6 text-center text-[clamp(36px,6vw,64px)] font-black uppercase leading-none tracking-[-0.04em] [overflow-wrap:anywhere]">
-              {`$${kit.brief.ticker || '…'}`}
-            </span>
-          )}
-          {busy && (
-            <span className="absolute bottom-0 left-0 bg-[#0A0A0A] px-3 py-1.5 text-sm font-bold text-white">
-              {busyText === 'Checking' ? 'Checking your picture…' : `Drawing $${kit.brief.ticker}…`}
-            </span>
-          )}
-        </div>
-        {drawn.length > 1 && !live && (
-          <div className="flex flex-col gap-2">
-            <p className="m-0 text-sm text-[#555555]">Earlier pictures</p>
-            <ul className="flex flex-wrap gap-2">
-              {drawn.map((id) => (
-                <li key={id}>
-                  <button
-                    type="button"
-                    aria-label={id === current ? 'Picture in use' : 'Use this picture'}
-                    aria-pressed={id === current}
-                    disabled={busy}
-                    onClick={() => editKit(kit.id, { imageId: id })}
-                    className={`block h-16 w-16 overflow-hidden outline-offset-2 ${
-                      id === current ? 'outline outline-[1.5px] outline-[#1F4BFF]' : 'opacity-70 hover:opacity-100'
-                    }`}
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={coinImagePath(id)} alt="" className="h-full w-full object-cover" />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </div>
+        )}
+        {/* Beside the buttons that cause it, not at the top of the section. */}
+        {error && (
+          <p role="alert" className="m-0 text-sm font-bold text-[#B42318]">
+            {error}
+          </p>
         )}
       </div>
+      {drawn.length > 1 && !live && (
+        <div className="flex flex-col gap-2">
+          <p className="m-0 text-sm text-[#555555]">Earlier pictures</p>
+          <ul className="flex flex-wrap gap-2">
+            {drawn.map((id) => (
+              <li key={id}>
+                <button
+                  type="button"
+                  aria-label={id === current ? 'Picture in use' : 'Use this picture'}
+                  aria-pressed={id === current}
+                  disabled={busy}
+                  onClick={() => editKit(kit.id, { imageId: id })}
+                  className={`block h-16 w-16 overflow-hidden outline-offset-2 ${
+                    id === current ? 'outline outline-[1.5px] outline-[#1F4BFF]' : 'opacity-70 hover:opacity-100'
+                  }`}
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={coinImagePath(id)} alt="" className="h-full w-full object-cover" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </Section>
   )
 }
