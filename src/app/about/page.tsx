@@ -27,7 +27,7 @@ export const metadata: Metadata = {
 
 /** Newest first. */
 const LOG = [
-  { day: '29 Dec', what: 'The live $SBORN chart sits on the home page, trades included.', href: '/#sborn', link: 'Chart' },
+  { day: '29 Dec', what: 'The live $SBORN chart sits on the home page. Serious ideas now get a serious story, funny ones stay funny.', href: '/#sborn', link: 'Chart' },
   { day: '28 Dec', what: 'Run the chart: your pet jumps along a coin’s real candles with a bear behind it. New coins get pixel art pictures.', href: '/run', link: 'Run' },
   { day: '27 Dec', what: 'Neighbours to wave at, a party when a coin graduates, and ten numbered OG hats.', href: '/pet', link: 'Pet' },
   { day: '26 Dec', what: 'Launching takes one button. Coins already on pump.fun can move in too.', href: '/bring', link: 'Bring a coin' },
@@ -62,7 +62,7 @@ export default function AboutPage() {
               this place?
             </h1>
             <p className="mb-0 mt-6 max-w-[620px] text-[clamp(17px,1.6vw,21px)] leading-snug text-[#3A3A3A]">
-              You type a joke. SolBorn turns it into a coin with a name, a story, a picture and a page, and you
+              You type an idea. SolBorn turns it into a coin with a name, a story, a picture and a page, and you
               launch it on pump.fun from your own wallet. Then the coin gets a pet, and the pet lives on what
               the coin really does: it grows as the curve sells and gets hungry when nobody trades.
             </p>

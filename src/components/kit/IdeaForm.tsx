@@ -8,7 +8,7 @@ import { newKitId } from '@/lib/kit'
 import { useKitStore } from '@/lib/kit-store'
 
 /** One click writes a real kit from these, so a visitor can see a result without inventing a meme. */
-const EXAMPLES = ['a cat that is scared of green candles', 'a grandpa who mines with a shovel', 'a pizza that refuses to be sliced']
+const EXAMPLES = ['a cat that is scared of green candles', 'a lighthouse that never goes dark', 'a grandpa who mines with a shovel']
 
 export function IdeaForm() {
   const router = useRouter()
@@ -51,7 +51,7 @@ export function IdeaForm() {
       className="flex flex-[1_1_340px] lg:max-w-[420px] flex-col gap-4 bg-[#6B2FD9] p-7 text-white"
     >
       <label htmlFor="idea" className="text-sm font-medium">
-        Your joke or meme, in one line
+        Your idea, in one line
       </label>
       <input
         id="idea"
@@ -59,7 +59,7 @@ export function IdeaForm() {
         onChange={(e) => setIdea(e.target.value)}
         maxLength={280}
         disabled={busy}
-        placeholder="a frog that only buys the top"
+        placeholder="a frog that never panics"
         className="min-h-[52px] border-0 border-b-[1.5px] border-white bg-transparent px-3.5 text-lg text-white placeholder:text-[#DCCDF8] focus-visible:outline-white"
       />
       <button

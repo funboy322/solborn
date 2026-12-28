@@ -29,7 +29,7 @@ export default function HomePage() {
 
       <section id="kit" className="pb-[clamp(56px,7vw,96px)] pt-[clamp(28px,3vw,40px)]">
         <h1 className="text-[clamp(40px,13.4vw,108px)] font-black uppercase leading-[0.9] tracking-[-0.05em] [word-spacing:0.06em]">
-          Type a joke.
+          Type an idea.
           <br />
           Get a coin.
         </h1>

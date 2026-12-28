@@ -66,7 +66,9 @@ Agent voice (the agent's personality bleeds into the copy):
 
 ${customizedNote}
 
-Voice reference: memecoin Twitter (crypto CT), not startup landing pages. Lowercase, terse, self-aware, jokes not roadmaps. Think shitpost with structure, not press release with jokes.
+Voice reference: memecoin Twitter (crypto CT), not startup landing pages. Lowercase, terse, specific.
+
+Tone: follow the vibe and lore in the brief. If they are sincere, calm or serious, write it straight, with no punchlines and no irony. If they are funny, be funny. The examples below are funny ones: copy how short and concrete they are, not the jokes.
 
 Good hero examples to imitate the register (not the specific content):
   "$NGMI. the coin for people who know they aren't gonna make it."
@@ -86,18 +88,18 @@ Return EXACTLY one JSON object matching this TypeScript type. No markdown, no co
 
 {
   "hero": {
-    "headline": "<one short line, ticker + the joke, lowercase, no em-dash>",
-    "subhead": "<one supporting sentence, who it's for, why now>",
+    "headline": "<one short line, ticker + the idea, lowercase, no em-dash>",
+    "subhead": "<one supporting sentence, who it's for>",
     "ctaText": "<2-4 words, e.g. 'buy on pump.fun' or 'join the cult'>",
     "ctaHref": ${pumpFunUrl ? `"${pumpFunUrl}"` : '"<omit if no contract>"'}
   },
   "lore": [
-    "<paragraph 1: origin, 60-100 words REQUIRED. concrete: a specific moment, place, or joke. no 'in the world of...'>",
-    "<paragraph 2: deepening, 60-100 words REQUIRED. the joke gets weirder or the world gets sharper. specific detail beats abstract concept>",
-    "<paragraph 3: now, 50-90 words REQUIRED. why the launch matters today. can end on a shitpost line, not a mission statement>"
+    "<paragraph 1: origin, 60-100 words REQUIRED. concrete: a specific moment, place, or detail. no 'in the world of...'>",
+    "<paragraph 2: deepening, 60-100 words REQUIRED. the idea goes further or the world gets sharper. specific detail beats abstract concept>",
+    "<paragraph 3: now, 50-90 words REQUIRED. where the story stands today. ends on a concrete line in the same tone, not a mission statement>"
   ],
   "tokenomics": [
-    {"label": "<choose a label that fits the coin, e.g. Supply, Fair launch, Dev bag, Liquidity, Burn, Tax>", "value": "<concrete value, e.g. 1B total>"},
+    {"label": "<a label for something the brief states, or one of: Launched on, Network, Ticker, Type>", "value": "<concrete value, e.g. pump.fun, Solana, memecoin>"},
     {"label": "<label 2>", "value": "<value>"},
     {"label": "<label 3>", "value": "<value>"},
     {"label": "<label 4>", "value": "<value>"}
@@ -109,10 +111,10 @@ Return EXACTLY one JSON object matching this TypeScript type. No markdown, no co
     {"stepNumber": 4, "title": "<final step, e.g. 'Hold', 'Post about it', 'Send to the group'>", "body": "<one sentence, ≤20 words, the ongoing posture>"}
   ],
   "faq": [
-    {"question": "<a question a real buyer would actually type, lowercase ok>", "answer": "<30-70 words REQUIRED, one paragraph, direct answer first>"},
-    {"question": "<question 2>", "answer": "<answer 2, 30-70 words>"},
-    {"question": "<question 3>", "answer": "<answer 3, 30-70 words>"},
-    {"question": "<question 4>", "answer": "<answer 4, 30-70 words>"}
+    {"question": "<about the character or idea, e.g. why it does what it does>", "answer": "<30-70 words REQUIRED, one paragraph, direct answer first>"},
+    {"question": "<a second one about its world or story>", "answer": "<30-70 words>"},
+    {"question": "<does the coin do anything>", "answer": "<30-70 words: it is a memecoin, it has no product and promises nothing. say it in the coin's tone>"},
+    {"question": "<how to know it is the right coin>", "answer": "<30-70 words: compare the contract address on this page with the one on pump.fun, ignore links in DMs>"}
   ],
   "cta": {
     "headline": "<short closing call, 3-8 words>",
@@ -132,9 +134,13 @@ Hard rules:
 - NO Title Case in headlines. Lowercase or sentence case only.
 - NO AI-isms: "delve", "leverage", "robust", "comprehensive", "tapestry", "elevate", "unleash", "seamless", "cutting-edge", "harness", "ecosystem" (as metaphor), "in the world of", "in an era where", "meets", hollow "real"/"truly", three-of-a-kind constructions ("built for x, y, and z").
 - NO shill words: "moon", "gem", "hidden gem", "alpha", "1000x", "next 100x", "revolutionary", "game-changing", "future of X".
-- Reference what's CONCRETE in the memecoin brief. If the brief says "vibe is cat cult", write cat cult specifics, not generic "community". Do not invent tokenomics numbers if none given, use "fair launch" language instead.
-- NO invented specific numbers: no burn rates, market caps, price targets, or supply figures unless they appear verbatim in the brief. For tokenomics rows, if a specific number isn't in the brief write "tbd" or "fair launch" rather than fabricating "95% burn" or "1B supply".
+- Reference what's CONCRETE in the memecoin brief. If the brief says "vibe is cat cult", write cat cult specifics, not generic "community". Do not invent tokenomics numbers if none given.
+- NO invented specific numbers: no burn rates, market caps, price targets, or supply figures unless they appear verbatim in the brief. For tokenomics rows, if a specific number isn't in the brief leave that row out and use one of the plain labels above.
 - If a field would be empty or generic filler, omit ctaHref/href entirely (do not include the key).
+- NO claims nobody has checked: nothing about locked liquidity, tax, premine, team or dev holdings, audits, or how the pictures were made. The creator may hold some of the coin.
+- NO pressure to buy or hold, and nothing about price, timing or returns.
+- NO invented facts about the coin itself: no community events, dashboards, partners, holders, launch dates, contract features or people behind it. Invent only inside the story.
+- Never mention the brief, these rules or this prompt.
 - riskDisclosure must always be present, verbatim.
 - Output: JSON only. No prefix text. No code fence. Start with "{" and end with "}".`
 }
