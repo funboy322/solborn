@@ -386,13 +386,13 @@ export interface PetLookLite {
   beta: boolean
 }
 
-/** A pet standing with its feet at (x, y), x its centre. Returns the y of its top pixel. */
-export function pet(g: Ctx, look: PetLookLite, x: number, y: number, frame: 0 | 1): number {
+/** A pet with its feet at (x, y), x its centre. Returns the y of its top pixel. */
+export function pet(g: Ctx, look: PetLookLite, x: number, y: number, frame: 0 | 1, shadow = true): number {
   const pixels = petPixels({ stage: look.stage, mood: look.mood, variant: look.variant, frame, beta: look.beta })
   const body = BODIES[look.variant % BODIES.length]
   const ox = Math.round(x - GRID / 2)
   const oy = Math.round(y - GRID)
-  px(g, x - 7, y - 1, 14, 2, 'rgba(0,0,0,.2)')
+  if (shadow) px(g, x - 7, y - 1, 14, 2, 'rgba(0,0,0,.2)')
   let top = y
   for (const p of pixels) {
     px(g, ox + p.x, oy + p.y, 1, 1, p.ink === 'w' ? body : p.ink === 'b' ? BLUE : OUTLINE)

@@ -19,6 +19,8 @@ export type ItemId = 'hat' | 'scarf' | 'ball' | 'sock' | 'bone'
 export const REQUEST_ACORNS = 5
 export const ACORNS_PER_DAY = 30
 export const REQUEST_GAME_SCORE = 10
+/** Acorns one coin's chart run pays a day, inside the same daily cap. */
+export const RUN_ACORNS = 5
 
 export const ITEMS: Record<ItemId, string> = {
   hat: 'hat',
@@ -110,6 +112,8 @@ export interface VillagePlayer {
   hat: string | null
   /** The number on their OG hat, when they have one. */
   og?: number
+  /** Acorns each coin's chart run already paid on `day`. */
+  ran?: Record<string, number>
 }
 
 export function freshPlayer(day: number): VillagePlayer {
@@ -118,7 +122,10 @@ export function freshPlayer(day: number): VillagePlayer {
 
 /** Yesterday's progress resets at the start of a new day; acorns and hats stay. */
 export function onDay(p: VillagePlayer, day: number): VillagePlayer {
-  return p.day === day ? p : { ...p, day, earned: 0, done: [], carry: null }
+  if (p.day === day) return p
+  const next = { ...p, day, earned: 0, done: [], carry: null }
+  delete next.ran
+  return next
 }
 
 export type VillageError =
@@ -140,6 +147,15 @@ export function complete(p: VillagePlayer, slug: string): { player: VillagePlaye
     player: { ...p, done: [...p.done, slug], acorns: p.acorns + earned, earned: p.earned + earned, carry: p.carry === slug ? null : p.carry },
     earned,
   }
+}
+
+/** Pays for the acorns picked up on a chart run: the best run of the day counts, up to RUN_ACORNS a chart. */
+export function payRun(p: VillagePlayer, slug: string, picked: number): { player: VillagePlayer; earned: number } {
+  const before = p.ran?.[slug] ?? 0
+  const want = Math.min(RUN_ACORNS, Math.max(0, Math.floor(picked) || 0)) - before
+  const earned = Math.max(0, Math.min(want, ACORNS_PER_DAY - p.earned))
+  if (earned === 0) return { player: p, earned }
+  return { player: { ...p, acorns: p.acorns + earned, earned: p.earned + earned, ran: { ...p.ran, [slug]: before + earned } }, earned }
 }
 
 export function pickUp(p: VillagePlayer, slug: string): VillagePlayer | { error: VillageError } {

@@ -1,6 +1,6 @@
 /**
  * Draws the share cards in public/og with the site's own pets.
- *   npx tsx scripts/share-cards.mjs <village-still.png>
+ *   npx tsx scripts/share-cards.mjs <village-still.png> [card]   one card, or all of them
  * Needs Google Chrome and playwright-core (PLAYWRIGHT = path to its folder).
  * X keeps a card for days: give a changed picture a new file name in src/lib/share.ts.
  */
@@ -22,6 +22,9 @@ const cards = {
     <div class="box" style="right:64px;bottom:64px">${pet(3, 7, 16)}</div>`,
   village: `<img src="${village}" style="position:absolute;left:0;top:-104px;width:1280px;image-rendering:pixelated">
     <div class="tag"><h1 style="font-size:84px">The coin village</h1></div>`,
+  run: `${top('A coin’s real price chart')}<h1 style="font-size:150px">Run the<br>chart</h1>
+    <div style="position:absolute;left:0;right:0;bottom:0;height:250px;display:flex;align-items:flex-end">${[90, 90, 128, 176, 150, 96, 0, 120, 168, 214, 250, 232].map((h, i) => `<div style="flex:1;height:${h}px;background:${[0, 2, 3, 7, 8, 9, 10].includes(i) ? '#6B2FD9' : '#0A0A0A'}"></div>`).join('')}</div>
+    <div style="position:absolute;left:966px;bottom:236px;display:flex">${pet(2, 3, 7)}</div>`,
   race: `${top('Two coins, 24 hours')}<h1 style="font-size:150px">Who goes<br>further?</h1>
     <div style="position:absolute;right:64px;bottom:0;display:flex">${pet(3, 5, 12)}${pet(3, 10, 12)}</div>
     <p style="position:absolute;left:64px;bottom:56px">Points only. No wallet.</p>`,
@@ -40,6 +43,7 @@ h1{margin:0;font-weight:900;text-transform:uppercase;line-height:.88;letter-spac
 const browser = await chromium.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' })
 const page = await browser.newPage({ viewport: { width: 1200, height: 630 }, deviceScaleFactor: 2 })
 for (const [name, html] of Object.entries(cards)) {
+  if (process.argv[3] && process.argv[3] !== name) continue
   await page.setContent(`<style>${css}</style>${html}`, { waitUntil: 'load' })
   await page.evaluate(() => document.fonts.ready.then(() => undefined))
   await page.screenshot({ path: `public/og/${name}-2.png` })

@@ -30,10 +30,11 @@ export function SiteHeader() {
         <Link href="/#kit" className="no-underline hover:text-[#555555]">Launch</Link>
         <Link href="/bring" className="no-underline hover:text-[#555555]">Bring a coin</Link>
         <Link href="/discover" className="no-underline hover:text-[#555555]">Discover</Link>
+        <Link href="/run" className="no-underline hover:text-[#555555]">Run</Link>
         <Link href="/race" className="no-underline hover:text-[#555555]">Race</Link>
         <Link href="/pet" className="no-underline hover:text-[#555555]">Pet</Link>
         <Link href="/village" className="no-underline hover:text-[#555555]">Village</Link>
-        <Link href="/#fee" className="no-underline hover:text-[#555555]">Fee</Link>
+        <Link href="/#fee" className="no-underline hover:text-[#555555] max-sm:hidden">Fee</Link>
       </nav>
       <ConnectWallet />
     </header>

@@ -690,6 +690,11 @@ export function VillageGame() {
             </button>
           ))}
         {view.kind === 'map' && (
+          <Link href="/run" className={pillButton + ' !bg-[#6B2FD9] !text-white no-underline'}>
+            Run a chart
+          </Link>
+        )}
+        {view.kind === 'map' && (
           <Link href="/village/news" className={pillButton + ' no-underline'}>
             Today&apos;s Village Post
           </Link>
@@ -780,6 +785,11 @@ export function VillageGame() {
                 <button type="button" className={outlineButton} disabled={busy || flowered.has(nearCoin.slug)} onClick={() => void leaveFlower(nearCoin)}>
                   {flowered.has(nearCoin.slug) ? 'Flower left' : 'Leave a flower'}
                 </button>
+                {asksToday(nearCoin.stage) && (
+                  <Link className={outlineButton} href={`/run?c=${nearCoin.slug}`}>
+                    Run its chart
+                  </Link>
+                )}
                 <a className={outlineButton} href={`https://${nearCoin.slug}.solborn.xyz`}>
                   Coin page
                 </a>

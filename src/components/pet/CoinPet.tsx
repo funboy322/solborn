@@ -106,13 +106,18 @@ export function CoinPet({
           <Hearts label="Fed" n={fed} />
           <Hearts label="Joy" n={joyHearts(fans.fans)} />
         </dl>
-        <div className="mt-7 flex gap-3">
+        <div className="mt-7 flex flex-wrap gap-3">
           <button type="button" className={outlineButton} onClick={() => act('pet')}>
             Pet
           </button>
           <button type="button" className={outlineButton} onClick={() => act('play')}>
             Play
           </button>
+          {stage > 0 && (
+            <a className={`${outlineButton} no-underline`} href={`https://solborn.xyz/run?c=${subdomain}`}>
+              Run its chart
+            </a>
+          )}
         </div>
         <p className="mt-4 text-sm text-[#555555]" aria-live="polite">
           {note ?? fansLine(fans.fans, fans.rank, ticker)}

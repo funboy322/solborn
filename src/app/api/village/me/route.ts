@@ -7,6 +7,7 @@
  *   POST { action: 'game', slug, score }   Candles for the coin's pet
  *   POST { action: 'pickup', slug }        pick up the coin's lost item
  *   POST { action: 'return', slug }        hand it back
+ *   POST { action: 'run', slug, acorns }   acorns picked up on the coin's chart run
  *   POST { action: 'buy', hat } | { action: 'wear', hat: string | null }
  *   → { me, earned? }
  *   errors: 'village-unavailable' | 'no-pet' | 'bad-request' | 'unknown-coin'
@@ -36,6 +37,7 @@ import {
   asksToday,
   buyHat,
   complete,
+  payRun,
   pickUp,
   requestKind,
   wearHat,
@@ -102,6 +104,10 @@ export async function POST(req: NextRequest) {
       const slug = typeof body.slug === 'string' ? body.slug : ''
       const coin = (await villageSnapshot()).coins.find((c) => c.slug === slug)
       if (!coin) return err('unknown-coin', 404)
+      if (body.action === 'run') {
+        const r = payRun(p, slug, typeof body.acorns === 'number' ? body.acorns : 0)
+        return done(r.player, r.earned)
+      }
       if (!asksToday(coin.stage)) return err('no-request', 409)
       const kind = requestKind(slug, day)
 

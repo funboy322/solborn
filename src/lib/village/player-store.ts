@@ -13,6 +13,12 @@ function clean(raw: unknown, day: number): VillagePlayer {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Partial<VillagePlayer>
   const n = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.floor(v) : 0)
   const strings = (v: unknown) => (Array.isArray(v) ? v.filter((s): s is string => typeof s === 'string').slice(0, 200) : [])
+  const ran = Object.fromEntries(
+    Object.entries(r.ran && typeof r.ran === 'object' ? r.ran : {})
+      .filter(([, v]) => n(v) > 0)
+      .slice(0, 200)
+      .map(([k, v]) => [k, n(v)]),
+  )
   return onDay(
     {
       acorns: n(r.acorns),
@@ -23,6 +29,7 @@ function clean(raw: unknown, day: number): VillagePlayer {
       hats: strings(r.hats),
       hat: typeof r.hat === 'string' ? r.hat : null,
       ...(n(r.og) > 0 ? { og: n(r.og) } : {}),
+      ...(Object.keys(ran).length > 0 ? { ran } : {}),
     },
     day,
   )
