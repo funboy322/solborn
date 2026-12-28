@@ -8,7 +8,7 @@
  * hop, hold to jump higher, tap again in the air for a second, smaller jump.
  */
 
-import { BLOCK_W, WICK_H, type Block } from './level'
+import { BLOCK_W, LEAD, WICK_H, candlesIn, type Block } from './level'
 
 export const STEP = 1 / 120
 /** Where the pet runs on screen when nothing holds it back. */
@@ -78,9 +78,9 @@ function topBetween(level: readonly Block[], from: number, to: number): number {
 /** Candles behind the pet, across laps. */
 export function candlesPassed(level: readonly Block[], x: number): number {
   const i = Math.floor(x / BLOCK_W)
-  const lead = level.filter((b) => b.lead).length
-  const lap = Math.floor(i / level.length)
-  return lap * (level.length - lead) + Math.max(0, (i % level.length) - lead + (i % level.length >= lead ? 1 : 0))
+  const candles = candlesIn(level)
+  const inLap = (i % level.length) - LEAD + 1
+  return Math.floor(i / level.length) * candles + Math.min(candles, Math.max(0, inLap))
 }
 
 export const speedAt = (x: number) => Math.min(TOP_SPEED, START_SPEED + (Math.max(0, x) / BLOCK_W) * SPEED_PER_BLOCK)

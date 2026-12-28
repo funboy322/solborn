@@ -44,7 +44,7 @@ const practice = (slug: string, why: 'few' | 'busy'): Chart => ({
 
 export async function chartFor(slug: string): Promise<Chart> {
   const redis = getRedis()
-  const key = `run:chart:${slug}`
+  const key = `run:chart2:${slug}`
   const old = await redis.get<Stored>(key).catch(() => null)
   let last: Chart | null = old ? { level: old.level, real: old.real, hours: old.hours } : null
   if (old && last && Date.now() - old.at < FRESH_MS) return last

@@ -77,6 +77,15 @@ test('the start is flat and does not count', () => {
   assert.equal(candlesPassed(level, (level.length + LEAD) * BLOCK_W + 1), 21)
 })
 
+test('a chart that fell has stairs up to the next lap, not a wall', () => {
+  const falling = Array.from({ length: 40 }, (_, i): Candle => [i * 60, 100 / (i + 1), 101 / (i + 1), 90 / (i + 1), 95 / (i + 1), 1])
+  const level = buildLevel(falling, 60)!
+  assert.ok(level[0].h - level[level.length - 1].h <= 14)
+  assert.equal(candlesIn(level), 40)
+  assert.equal(candlesPassed(level, level.length * BLOCK_W - 1), 40)
+  assert.equal(candlesPassed(level, level.length * BLOCK_W + 1), 40)
+})
+
 test('doing nothing loses', () => {
   const level = buildLevel(practiceCandles(5), 60)!
   const r = startRun(level)

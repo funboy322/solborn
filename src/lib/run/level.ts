@@ -19,7 +19,7 @@ export interface Block {
   gap?: true
   wick?: true
   acorn?: true
-  /** The flat start, before the first candle. Doesn't count as a candle. */
+  /** Wooden: the flat start, or the stairs back up to it. Doesn't count as a candle. */
   lead?: true
 }
 
@@ -33,6 +33,7 @@ const H_MIN = 26
 const H_MAX = 104
 const STEP_UP = 24
 const STEP_DOWN = 44
+const STAIR = 14
 /** Solid blocks kept between two gaps, and between a pole and anything else to jump. */
 const GAP_ROOM = 4
 const WICK_ROOM = 4
@@ -124,6 +125,9 @@ export function buildLevel(candles: readonly Candle[], step: number): Block[] | 
     .sort((a, b) => b.v - a.v)
     .slice(0, Math.max(3, Math.round(traded.length / 6)))
   for (const { i } of busy) if (i > 1) at(i).acorn = true
+
+  // A chart that ends far below its start would meet the next lap as a wall: stairs lead up to it.
+  for (let s = blocks[blocks.length - 1].h + STAIR; s < blocks[0].h; s += STAIR) blocks.push({ h: s, up: true, lead: true })
 
   return blocks
 }
