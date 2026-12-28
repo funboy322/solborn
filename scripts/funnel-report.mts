@@ -1,6 +1,7 @@
 /**
  * Prints the launch funnel for the last 14 days: visits, kits written, kits
- * that failed to write (since 2026-12-27), wallets
+ * that failed to write (since 2026-12-27), coin
+ * cards shared (since 2026-12-28), wallets
  * connected on a kit, launch forms opened (both since 2026-12-26), coin
  * pages saved, launch transactions handed out to sign, coins that went live,
  * and coins launched elsewhere that got a page through /bring.

@@ -1,6 +1,6 @@
 /**
  * The launch funnel, counted per day so we can see where people stop: how many
- * open the home page, write an idea into a kit, connect a wallet there, open
+ * open the home page, write an idea into a kit, share its card, connect a wallet there, open
  * the launch form, save a coin page, get a launch transaction to sign, and end
  * up with a live coin. Plain counts only: no IPs,
  * wallets or cookies are stored.

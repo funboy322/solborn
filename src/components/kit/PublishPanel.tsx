@@ -1,7 +1,8 @@
 'use client'
 
 /**
- * Wallet → page address → launch → live. Launching claims the address on the
+ * Launch first, with the wallet buttons inside it until one is connected; the
+ * wallet and the page address follow. Launching claims the address on the
  * way; saving the page without launching is optional. Every step that writes
  * anything asks the wallet to sign first.
  */
@@ -109,17 +110,87 @@ export function PublishPanel({ kit }: { kit: Kit }) {
   return (
     <aside id="launch" className="scroll-mt-4 flex flex-col gap-8 border-t-[1.5px] border-[#0A0A0A] pt-10" aria-label="Publish">
       <div className="flex flex-col gap-3">
-        <h2 className={stepTitle}>(1) Wallet</h2>
-        <ConnectWallet />
-        {wrongWallet && (
-          <p role="alert" className="text-sm font-bold text-[#B42318]">
-            This kit was claimed by another wallet. Connect that wallet to publish or deploy.
-          </p>
+        <h2 className={stepTitle}>(Launch)</h2>
+        {live ? (
+          <div className="flex flex-col gap-3">
+            <div className="flex min-h-[60px] items-center justify-between gap-4 bg-[#6B2FD9] pl-5 text-white">
+              <div className="min-w-0">
+                <div className="text-xs text-[#F1EAFD]">Contract address</div>
+                <div className="truncate font-bold">{kit.contractAddress}</div>
+              </div>
+              <CopyButton text={kit.contractAddress ?? ''} className="min-h-[60px] flex-none bg-[#0A0A0A] px-5 font-bold text-white" />
+            </div>
+            {pumpHref && (
+              <a href={pumpHref} className={solidButton} target="_blank" rel="noopener">
+                Open on pump.fun
+              </a>
+            )}
+            {kit.thread.tweets.length > 0 && (
+              <CopyButton text={threadAsText(kit.thread)} label="Copy the thread for X" className={outlineButton} />
+            )}
+          </div>
+        ) : (
+          <div className="flex flex-col gap-4 bg-[#6B2FD9] p-6 text-white">
+            {!wallet && (
+              <p className="text-xl font-extrabold leading-tight tracking-[-0.02em]">
+                {kit.brief.ticker ? `Connect to launch $${kit.brief.ticker}` : 'Connect to launch'}
+              </p>
+            )}
+            <p className="text-[15px] leading-snug">
+              {BETA_FREE_LAUNCHES
+                ? 'About 0.02 SOL to pump.fun, plus a dev-buy if you want one. SolBorn is free during beta.'
+                : `About 0.02 SOL to pump.fun, the ${LAUNCH_FEE_SOL} SOL SolBorn fee, and a dev-buy if you want one.`}{' '}
+              You see the total before you sign.
+            </p>
+            {wallet ? (
+              <button
+                type="button"
+                className="min-h-[52px] bg-[#0A0A0A] font-bold text-white disabled:opacity-60"
+                disabled={!wallet || wrongWallet || !briefOk || !slugOk || busy !== null}
+                onClick={() => {
+                  countOnce('open')
+                  setError(null)
+                  setDeployOpen(true)
+                }}
+              >
+                {kit.brief.ticker ? `Launch $${kit.brief.ticker} on pump.fun` : 'Launch on pump.fun'}
+              </button>
+            ) : (
+              <div className="flex flex-col gap-3">
+                <ConnectWallet />
+                <p className="text-[13px] leading-snug text-[#F1EAFD]">
+                  Any Solana wallet works. Don&apos;t have one? Email makes you one; it needs the SOL above in it.
+                </p>
+              </div>
+            )}
+            {!briefOk && (
+              <p className="text-[13px] text-[#F1EAFD]">Add a name and a 2–10 character ticker first.</p>
+            )}
+            {!slugOk && <p className="text-[13px] text-[#F1EAFD]">The page address needs at least 3 characters.</p>}
+            <ul className="m-0 flex list-none flex-col gap-1.5 border-t border-[#F1EAFD]/40 p-0 pt-4 text-[13px] leading-snug text-[#F1EAFD]">
+              <li>You sign in your own wallet. SolBorn never sees your keys.</li>
+              <li>The coin&apos;s mint key is made for this one transaction and thrown away.</li>
+              <li>Once it&apos;s live, the coin&apos;s pet hatches and its house goes up in the village.</li>
+            </ul>
+          </div>
         )}
       </div>
 
+      {/* Not connected and not live: the wallet buttons are inside the launch block above. */}
+      {(wallet || live) && (
+        <div className="flex flex-col gap-3">
+          <h2 className={stepTitle}>(Wallet)</h2>
+          <ConnectWallet />
+          {wrongWallet && (
+            <p role="alert" className="text-sm font-bold text-[#B42318]">
+              This kit was claimed by another wallet. Connect that wallet to publish or deploy.
+            </p>
+          )}
+        </div>
+      )}
+
       <div className="flex flex-col gap-3">
-        <h2 className={stepTitle}>(2) Page address</h2>
+        <h2 className={stepTitle}>(Page address)</h2>
         {claimed && pageUrl ? (
           <>
             <a href={pageUrl} className="break-all text-xl font-bold underline underline-offset-4" target="_blank" rel="noopener">
@@ -150,7 +221,7 @@ export function PublishPanel({ kit }: { kit: Kit }) {
               <span className="text-lg text-[#555555]">.solborn.xyz</span>
             </div>
             <p className="text-[13px] leading-snug text-[#555555]">
-              Your coin&apos;s own page. It is saved when you launch. Want to share it before that? Save it
+              Your coin&apos;s own page. It is saved when you launch. Want it online before that? Save it
               now: your wallet signs a free message.
             </p>
             <button
@@ -162,60 +233,6 @@ export function PublishPanel({ kit }: { kit: Kit }) {
               {busy === 'claim' ? 'Waiting for the wallet…' : 'Save the page only'}
             </button>
           </>
-        )}
-      </div>
-
-      <div className="flex flex-col gap-3">
-        <h2 className={stepTitle}>(3) Launch</h2>
-        {live ? (
-          <div className="flex flex-col gap-3">
-            <div className="flex min-h-[60px] items-center justify-between gap-4 bg-[#6B2FD9] pl-5 text-white">
-              <div className="min-w-0">
-                <div className="text-xs text-[#EEF2FF]">Contract address</div>
-                <div className="truncate font-bold">{kit.contractAddress}</div>
-              </div>
-              <CopyButton text={kit.contractAddress ?? ''} className="min-h-[60px] flex-none bg-[#0A0A0A] px-5 font-bold text-white" />
-            </div>
-            {pumpHref && (
-              <a href={pumpHref} className={solidButton} target="_blank" rel="noopener">
-                Open on pump.fun
-              </a>
-            )}
-            {kit.thread.tweets.length > 0 && (
-              <CopyButton text={threadAsText(kit.thread)} label="Copy the thread for X" className={outlineButton} />
-            )}
-          </div>
-        ) : (
-          <div className="flex flex-col gap-4 bg-[#6B2FD9] p-6 text-white">
-            <p className="text-[15px] leading-snug">
-              {BETA_FREE_LAUNCHES
-                ? 'About 0.02 SOL to pump.fun, plus a dev-buy if you want one. SolBorn is free during beta.'
-                : `About 0.02 SOL to pump.fun, the ${LAUNCH_FEE_SOL} SOL SolBorn fee, and a dev-buy if you want one.`}{' '}
-              You see the total before you sign.
-            </p>
-            <button
-              type="button"
-              className="min-h-[52px] bg-[#0A0A0A] font-bold text-white disabled:opacity-60"
-              disabled={!wallet || wrongWallet || !briefOk || !slugOk || busy !== null}
-              onClick={() => {
-                countOnce('open')
-                setError(null)
-                setDeployOpen(true)
-              }}
-            >
-              {kit.brief.ticker ? `Launch $${kit.brief.ticker} on pump.fun` : 'Launch on pump.fun'}
-            </button>
-            {!wallet && <p className="text-[13px] text-[#EEF2FF]">Connect a wallet first (step 1).</p>}
-            {!briefOk && (
-              <p className="text-[13px] text-[#EEF2FF]">Add a name and a 2–10 character ticker first.</p>
-            )}
-            {!slugOk && <p className="text-[13px] text-[#EEF2FF]">The page address needs at least 3 characters.</p>}
-            <ul className="m-0 flex list-none flex-col gap-1.5 border-t border-[#EEF2FF]/40 p-0 pt-4 text-[13px] leading-snug text-[#EEF2FF]">
-              <li>You sign in your own wallet. SolBorn never sees your keys.</li>
-              <li>The coin&apos;s mint key is made for this one transaction and thrown away.</li>
-              <li>Once it&apos;s live, the coin&apos;s pet hatches and its house goes up in the village.</li>
-            </ul>
-          </div>
         )}
       </div>
 

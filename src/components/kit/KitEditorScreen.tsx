@@ -12,6 +12,7 @@ import { CoinPicture } from './CoinPicture'
 import { KitFields } from './KitFields'
 import { LaunchBar } from './LaunchBar'
 import { PublishPanel } from './PublishPanel'
+import { ShareCoin } from './ShareCoin'
 import { ThreadEditor } from './ThreadEditor'
 
 /** One line that opens to the fields behind it. */
@@ -64,11 +65,12 @@ export function KitEditorScreen({ id }: { id: string }) {
       <p className="mt-6 max-w-[640px] text-lg leading-normal text-[#3A3A3A]">
         {live
           ? 'You can still change the words on its page. Republish when you’re done.'
-          : 'Nothing is on Solana yet. Launch it as it is, or change anything first.'}
+          : 'Nothing is on Solana yet. Launch it, change it, or just show it to someone.'}
       </p>
       <div className="mt-8 flex flex-wrap items-start gap-x-16 gap-y-12 sm:mt-14">
         <div className="min-w-0 flex-[999_1_560px]">
           <CoinPicture kit={kit} />
+          <ShareCoin kit={kit} />
           {/* Open from the start only when a missing name or ticker blocks the launch. */}
           <Fold
             title={live ? 'Change the story or page' : 'Change the name, story or page'}

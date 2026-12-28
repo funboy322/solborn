@@ -92,7 +92,7 @@ function WalletMenu() {
       {open && (
         <div
           role="menu"
-          className="absolute right-0 top-[calc(100%+8px)] z-50 w-[280px] border-[1.5px] border-[#0A0A0A] bg-white p-2 text-left max-sm:fixed max-sm:inset-x-3 max-sm:bottom-3 max-sm:top-auto max-sm:w-auto max-sm:pb-[max(8px,env(safe-area-inset-bottom))]"
+          className="absolute right-0 top-[calc(100%+8px)] z-50 w-[280px] border-[1.5px] border-[#0A0A0A] bg-white p-2 text-left text-[#0A0A0A] max-sm:fixed max-sm:inset-x-3 max-sm:bottom-3 max-sm:top-auto max-sm:w-auto max-sm:pb-[max(8px,env(safe-area-inset-bottom))]"
         >
           <p className="px-3 pb-2 pt-1 text-sm text-[#555555]">(Solana wallets)</p>
           {list.map((w) => {

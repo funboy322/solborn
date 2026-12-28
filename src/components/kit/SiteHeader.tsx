@@ -26,7 +26,7 @@ export function SiteHeader() {
         </Link>
         <span className="text-[#555555] max-sm:hidden">Solana mainnet · pump.fun</span>
       </div>
-      <nav aria-label="Main" className="flex flex-wrap items-center gap-x-7 gap-y-2 max-sm:order-last max-sm:basis-full max-sm:justify-between max-sm:gap-x-2.5 max-sm:gap-y-0 max-sm:[&_a]:py-2.5">
+      <nav aria-label="Main" className="flex flex-wrap items-center gap-x-7 gap-y-2 max-sm:order-last max-sm:basis-full max-sm:justify-between max-sm:gap-x-2 max-sm:gap-y-0 max-sm:text-[13px] max-sm:[&_a]:py-2.5">
         <Link href="/#kit" className="no-underline hover:text-[#555555]">Launch</Link>
         <Link href="/bring" className="no-underline hover:text-[#555555]">Bring a coin</Link>
         <Link href="/discover" className="no-underline hover:text-[#555555]">Discover</Link>
