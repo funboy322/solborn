@@ -41,11 +41,16 @@ export const postJson = <T>(url: string, body: unknown) =>
     body: JSON.stringify(body),
   })
 
-export const generateKit = (idea: string) =>
-  postJson<{ brief: KitBrief; landing: LandingContent; thread: LaunchTweetThread }>(
-    '/api/kit/generate',
-    { idea },
-  )
+type WrittenKit = { brief: KitBrief; landing: LandingContent; thread: LaunchTweetThread }
+
+/** The models failed, not the visitor: worth one more try before showing an error. */
+const MODEL_ERRORS = new Set(['llm-failed', 'llm-bad-json', 'shape-invalid'])
+
+export async function generateKit(idea: string): Promise<ApiResult<WrittenKit>> {
+  const first = await postJson<WrittenKit>('/api/kit/generate', { idea })
+  if (first.ok || !MODEL_ERRORS.has(first.error)) return first
+  return postJson<WrittenKit>('/api/kit/generate', { idea })
+}
 
 export const regenerateLanding = (brief: KitBrief) =>
   postJson<{ landing: LandingContent }>('/api/kit/generate', { block: 'landing', brief })

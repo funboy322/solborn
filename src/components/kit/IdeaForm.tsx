@@ -8,7 +8,7 @@ import { newKitId } from '@/lib/kit'
 import { useKitStore } from '@/lib/kit-store'
 
 /** One click writes a real kit from these, so a visitor can see a result without inventing a meme. */
-const EXAMPLES = ['a raccoon who runs a night bank', 'a pigeon with a law degree', 'a sloth that always sells late']
+const EXAMPLES = ['a cat that is scared of green candles', 'a grandpa who mines with a shovel', 'a pizza that refuses to be sliced']
 
 export function IdeaForm() {
   const router = useRouter()
@@ -48,10 +48,10 @@ export function IdeaForm() {
         e.preventDefault()
         void write(idea)
       }}
-      className="flex max-w-[420px] flex-[1_1_340px] flex-col gap-4 bg-[#6B2FD9] p-7 text-white"
+      className="flex flex-[1_1_340px] lg:max-w-[420px] flex-col gap-4 bg-[#6B2FD9] p-7 text-white"
     >
       <label htmlFor="idea" className="text-sm font-medium">
-        Describe your meme in one line
+        Your joke or meme, in one line
       </label>
       <input
         id="idea"
@@ -60,17 +60,17 @@ export function IdeaForm() {
         maxLength={280}
         disabled={busy}
         placeholder="a frog that only buys the top"
-        className="min-h-[52px] border-0 border-b-[1.5px] border-white bg-transparent px-3.5 text-lg text-white placeholder:text-[#D6DEFF] focus-visible:outline-white"
+        className="min-h-[52px] border-0 border-b-[1.5px] border-white bg-transparent px-3.5 text-lg text-white placeholder:text-[#DCCDF8] focus-visible:outline-white"
       />
       <button
         type="submit"
         disabled={busy}
         className="min-h-[52px] bg-[#0A0A0A] text-base font-bold text-white focus-visible:outline-white disabled:opacity-70"
       >
-        {busy ? 'Writing your kit… about 10 seconds' : error ? 'Try again' : 'Generate the kit — free'}
+        {busy ? 'Making your coin… about 10 seconds' : error ? 'Try again' : 'Show me my coin'}
       </button>
-      <p role="status" aria-live="polite" className={`text-[13px] leading-snug ${error ? 'font-bold text-white' : 'text-[#EEF2FF]'}`}>
-        {error ?? 'You pay only when you deploy.'}
+      <p role="status" aria-live="polite" className={`text-[13px] leading-snug ${error ? 'font-bold text-white' : 'text-[#F1EAFD]'}`}>
+        {error ?? 'Free, no wallet needed. Nothing goes on-chain until you launch.'}
       </p>
       {!busy && (
         <div className="flex flex-col items-start gap-1 border-t border-white/40 pt-4 text-sm">

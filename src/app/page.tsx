@@ -4,7 +4,7 @@ import { SiteHeader } from '@/components/kit/SiteHeader'
 import { SiteFooter } from '@/components/kit/SiteFooter'
 import { PetGrowth } from '@/components/kit/PetGrowth'
 import { IdeaForm } from '@/components/kit/IdeaForm'
-import { WordCycle } from '@/components/kit/WordCycle'
+import { LineToCoin } from '@/components/kit/LineToCoin'
 import { MyKits } from '@/components/kit/MyKits'
 import { BETA_FREE_LAUNCHES, LAUNCH_FEE_SOL, launchFeeSol } from '@/lib/launch-fee'
 import { BETA_PET_SLOTS } from '@/lib/pet/beta'
@@ -27,20 +27,20 @@ export default function HomePage() {
     <KitShell>
       <SiteHeader />
 
-      <div className="flex flex-wrap justify-between gap-x-8 gap-y-3 pt-5 text-sm leading-snug">
-        <span className="text-[#555555]">(Launch kit)</span>
-        <p className="m-0 max-w-[300px]">From one sentence to a coin that is live on pump.fun, with its own page.</p>
-        <Link href="#how" className="font-medium underline underline-offset-4">
-          See what you get
-        </Link>
-      </div>
-
-      <section
-        id="kit"
-        className="flex flex-wrap-reverse items-center gap-x-16 gap-y-12 pb-[clamp(64px,8vw,112px)] pt-[clamp(56px,8vw,120px)]"
-      >
-        <IdeaForm />
-        <WordCycle />
+      <section id="kit" className="pb-[clamp(56px,7vw,96px)] pt-[clamp(28px,3vw,40px)]">
+        <h1 className="text-[clamp(40px,13.4vw,108px)] font-black uppercase leading-[0.9] tracking-[-0.05em] [word-spacing:0.06em]">
+          Type a joke.
+          <br />
+          Get a coin.
+        </h1>
+        <p className="mb-[clamp(24px,2.4vw,32px)] mt-4 max-w-[640px] text-[clamp(16px,1.5vw,20px)] leading-snug text-[#3A3A3A]">
+          SolBorn writes the name and the story, draws the picture and builds the coin&apos;s page. Like it?
+          Launch it on pump.fun from your own wallet.
+        </p>
+        <div className="flex flex-wrap items-stretch gap-x-10 gap-y-8">
+          <IdeaForm />
+          <LineToCoin />
+        </div>
       </section>
 
       <section className="-mt-[clamp(32px,4vw,64px)] mb-[clamp(40px,5vw,72px)] flex flex-wrap gap-x-8 gap-y-2 border-t border-[#DADADA] pt-5 text-sm leading-snug text-[#3A3A3A]">
