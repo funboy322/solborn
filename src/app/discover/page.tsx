@@ -70,7 +70,7 @@ export default async function DiscoverPage({ searchParams }: Props) {
   // Live coins get the full row. Pages that never launched sit in a short list below, so the
   // first thing a visitor sees is coins that trade, not a wall of drafts.
   const live = page.items.filter((it) => it.live)
-  const waiting = page.items.filter((it) => !it.live)
+  const saved = page.items.filter((it) => !it.live)
   const onePage = cursor === 0 && page.nextCursor === null
   const stats = await getCoinStatsBatch([
     ...new Set([...page.items.flatMap((it) => (it.mint ? [it.mint] : [])), ...loved.flatMap((l) => (l.mint ? [l.mint] : []))]),
@@ -88,7 +88,7 @@ export default async function DiscoverPage({ searchParams }: Props) {
         {!page.unavailable && (
           <p className="mt-6 text-lg text-[#3A3A3A]">
             {onePage
-              ? `${live.length} live on pump.fun${waiting.length ? ` · ${waiting.length} waiting to launch` : ''}`
+              ? `${live.length} live on pump.fun${saved.length ? ` · ${saved.length} saved ${saved.length === 1 ? 'page' : 'pages'}` : ''}`
               : `${page.total} ${page.total === 1 ? 'coin page' : 'coin pages'}`}
           </p>
         )}
@@ -188,11 +188,14 @@ export default async function DiscoverPage({ searchParams }: Props) {
               </li>
             ))}
           </ul>
-          {waiting.length > 0 && (
+          {saved.length > 0 && (
             <div className="mt-10">
-              <h2 className="text-sm font-medium text-[#555555]">(Waiting to launch)</h2>
+              <h2 className="text-sm font-medium text-[#555555]">(Saved, not launched)</h2>
+              <p className="mt-3 max-w-[520px] text-sm leading-snug text-[#3A3A3A]">
+                Someone made the page and hasn’t launched the coin. There is nothing to buy yet.
+              </p>
               <p className="mt-3 text-base leading-relaxed text-[#3A3A3A]">
-                {waiting.map((item, i) => (
+                {saved.map((item, i) => (
                   <span key={item.subdomain}>
                     {i > 0 ? ' · ' : ''}
                     <a href={coinPageUrl(item.subdomain)} className="underline underline-offset-4">
