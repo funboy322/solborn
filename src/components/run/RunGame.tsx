@@ -12,6 +12,7 @@ import { accentButton, outlineButton, pillButton } from '@/components/kit/styles
 import { setWinter } from '@/components/village/draw'
 import { isHolidays } from '@/lib/holidays'
 import type { PetMood, PetStage } from '@/lib/pet/sprite'
+import { readChart } from '@/lib/run/candles'
 import { BLOCK_W, candlesIn, type Block } from '@/lib/run/level'
 import { ACORN_Y, STEP, blockAt, candlesPassed, startRun, step, type Run } from '@/lib/run/physics'
 import { RUN_ACORNS } from '@/lib/village/requests'
@@ -34,6 +35,7 @@ interface Chart {
   real: boolean
   hours: number
   why?: 'few' | 'busy'
+  ask?: string
 }
 
 interface Result {
@@ -55,6 +57,25 @@ function readBest(slug: string): number {
 }
 
 const candles = (n: number) => `${n} ${n === 1 ? 'candle' : 'candles'}`
+
+/** Charts this browser read itself, kept as long as the server keeps its own. */
+const own = new Map<string, { chart: Chart; at: number }>()
+const OWN_MS = 10 * 60 * 1000
+
+/** The server's chart, or this browser's own reading when the server couldn't get fresh prices. */
+async function freshest(c: Chart): Promise<Chart> {
+  if (!c.ask) return c
+  const kept = own.get(c.slug)
+  if (kept && Date.now() - kept.at < OWN_MS) return kept.chart
+  try {
+    const read = await readChart(c.ask)
+    const chart: Chart = read ? { ...c, level: read.level, real: true, hours: read.hours, why: undefined } : c.real ? c : { ...c, why: 'few' }
+    own.set(c.slug, { chart, at: Date.now() })
+    return chart
+  } catch {
+    return c
+  }
+}
 
 /** Short square-wave blips, made on the spot. */
 function makeSound() {
@@ -108,10 +129,12 @@ export function RunGame() {
     try {
       const res = await fetch(`/api/run?slug=${encodeURIComponent(slug)}`, { cache: 'no-store' })
       const body = await res.json()
+      const good = res.ok && Array.isArray(body.level)
+      const next: Chart | null = good ? await freshest(body) : null
       if (wanted.current !== slug) return
-      if (!res.ok || !Array.isArray(body.level)) return setFailed(true)
-      run.current = startRun(body.level)
-      setChart(body)
+      if (!next) return setFailed(true)
+      run.current = startRun(next.level)
+      setChart(next)
       setBest(readBest(slug))
       setPhase('ready')
       setResult(null)

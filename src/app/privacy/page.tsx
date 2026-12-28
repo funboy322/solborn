@@ -11,7 +11,7 @@ export const metadata: Metadata = {
   robots: { index: true, follow: true },
 }
 
-const LAST_UPDATED = '2026-12-22'
+const LAST_UPDATED = '2026-12-28'
 
 const linkClass = 'font-bold text-[#0A0A0A] underline underline-offset-2'
 
@@ -120,6 +120,10 @@ export default function PrivacyPage() {
               <li>
                 <strong>pump.fun</strong> shows your coin and reads its name, description, image and
                 links from solborn.xyz.
+              </li>
+              <li>
+                <strong>GeckoTerminal</strong> sees your IP address and which coin you picked when the chart
+                run reads its prices from your browser.
               </li>
               <li>
                 <strong>Groq, Upstash and Helius</strong> see the data described above for their
