@@ -171,7 +171,7 @@ const MESSAGES: Record<string, string> = {
   'upload-refused': 'This picture breaks the content rules (nudity, gore or hate symbols). Pick another one.',
   'image-too-large': 'That picture is too big. Try a smaller file.',
   'image-not-jpeg': 'Couldn’t read that file as a picture. Try a PNG or JPG.',
-  'image-daily-cap': 'SolBorn has drawn its pictures for today. Try again tomorrow.',
+  'image-daily-cap': 'Pictures are used up for today, uploads too. They come back at midnight UTC.',
   'address-mismatch':
     'The page was saved, but the server has a different contract address than this kit. Check the coin on pump.fun before doing anything else.',
 }

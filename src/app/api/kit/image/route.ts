@@ -18,7 +18,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getRedis, isRedisConfigured } from '@/lib/redis'
 import { clientIp, hitRateLimit, visitorKey } from '@/lib/rate-limit'
 import { normaliseKitBrief } from '@/lib/ai/kit-prompt'
-import { IMAGE_LIMIT_PER_HOUR, coinImagePrompt, newImageId } from '@/lib/coin-image'
+import { IMAGE_LIMIT_PER_HOUR, coinImagePrompt, dailyAllowanceRetry, newImageId } from '@/lib/coin-image'
 import { drawCoinImage, imageBackend, promptIsSafe, saveCoinImage } from '@/lib/coin-image-store'
 
 export const runtime = 'nodejs'
@@ -62,6 +62,8 @@ export async function POST(req: NextRequest) {
     if (!(await promptIsSafe(backend, prompt))) return bad('image-refused', 422)
   } catch (e) {
     console.error('[kit/image] guard failed:', e instanceof Error ? e.message : e)
+    const retryInMs = dailyAllowanceRetry(e)
+    if (retryInMs !== null) return bad('image-daily-cap', 429, { retryInMs })
     return bad('image-failed', 502)
   }
 
@@ -71,6 +73,8 @@ export async function POST(req: NextRequest) {
     await saveCoinImage(backend, id, bytes)
   } catch (e) {
     console.error('[kit/image] draw failed:', e instanceof Error ? e.message : e)
+    const retryInMs = dailyAllowanceRetry(e)
+    if (retryInMs !== null) return bad('image-daily-cap', 429, { retryInMs })
     return bad('image-failed', 502)
   }
   return NextResponse.json({ imageId: id })

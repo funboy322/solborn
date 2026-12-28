@@ -27,7 +27,7 @@ export const metadata: Metadata = {
 
 /** Newest first. */
 const LOG = [
-  { day: '28 Dec', what: 'Run the chart: your pet jumps along a coin’s real candles with a bear behind it.', href: '/run', link: 'Run' },
+  { day: '28 Dec', what: 'Run the chart: your pet jumps along a coin’s real candles with a bear behind it. New coins get pixel art pictures.', href: '/run', link: 'Run' },
   { day: '27 Dec', what: 'Neighbours to wave at, a party when a coin graduates, and ten numbered OG hats.', href: '/pet', link: 'Pet' },
   { day: '26 Dec', what: 'Launching takes one button. Coins already on pump.fun can move in too.', href: '/bring', link: 'Bring a coin' },
   { day: '25 Dec', what: 'The Village Post, a daily paper made from what really happened. Also snow.', href: '/village/news', link: 'Read it' },
