@@ -3,6 +3,7 @@ import { KitShell } from '@/components/kit/KitShell'
 import { SiteHeader } from '@/components/kit/SiteHeader'
 import { SiteFooter } from '@/components/kit/SiteFooter'
 import { PetGrowth } from '@/components/kit/PetGrowth'
+import { SbornChart } from '@/components/kit/SbornChart'
 import { IdeaForm } from '@/components/kit/IdeaForm'
 import { MyKits } from '@/components/kit/MyKits'
 import { BETA_FREE_LAUNCHES, LAUNCH_FEE_SOL, launchFeeSol } from '@/lib/launch-fee'
@@ -133,6 +134,9 @@ export default function HomePage() {
           <Link href="/about#sborn" className="font-medium underline underline-offset-4">
             What it does and doesn&apos;t do
           </Link>
+        </div>
+        <div className="w-full">
+          <SbornChart />
         </div>
       </section>
 
