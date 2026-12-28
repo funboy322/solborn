@@ -4,11 +4,10 @@ import { SiteHeader } from '@/components/kit/SiteHeader'
 import { SiteFooter } from '@/components/kit/SiteFooter'
 import { PetGrowth } from '@/components/kit/PetGrowth'
 import { IdeaForm } from '@/components/kit/IdeaForm'
-import { LineToCoin } from '@/components/kit/LineToCoin'
 import { MyKits } from '@/components/kit/MyKits'
 import { BETA_FREE_LAUNCHES, LAUNCH_FEE_SOL, launchFeeSol } from '@/lib/launch-fee'
 import { BETA_PET_SLOTS } from '@/lib/pet/beta'
-import { SBORN_HOLDER_MIN_TOKENS } from '@/lib/sborn'
+import { SBORN_HOLDER_MIN_TOKENS, SBORN_TOKEN_ADDRESS } from '@/lib/sborn'
 import { outlineButton } from '@/components/kit/styles'
 
 const WHAT_YOU_GET = [
@@ -39,7 +38,7 @@ export default function HomePage() {
         </p>
         <div className="flex flex-wrap items-stretch gap-x-10 gap-y-8">
           <IdeaForm />
-          <LineToCoin />
+          <PetGrowth />
         </div>
       </section>
 
@@ -54,8 +53,6 @@ export default function HomePage() {
         <span>You sign in your own wallet. We never see your keys.</span>
         <span>The coin&apos;s mint key is used for one transaction and thrown away.</span>
       </section>
-
-      <PetGrowth />
 
       <MyKits />
 
@@ -120,9 +117,19 @@ export default function HomePage() {
             SolBorn&apos;s own coin gets the same page every launch gets: live numbers from its curve, lore,
             and a pet that grows with it. It&apos;s also the easiest way to see what you&apos;re about to make.
           </p>
-          <a href="https://sborn.solborn.xyz" className={outlineButton}>
-            Open sborn.solborn.xyz
-          </a>
+          <div className="flex flex-wrap gap-3">
+            <a href="https://sborn.solborn.xyz" className={outlineButton}>
+              Open sborn.solborn.xyz
+            </a>
+            <a
+              href={`https://dexscreener.com/solana/${SBORN_TOKEN_ADDRESS}`}
+              target="_blank"
+              rel="noopener"
+              className={outlineButton}
+            >
+              Chart on DexScreener
+            </a>
+          </div>
           <Link href="/about#sborn" className="font-medium underline underline-offset-4">
             What it does and doesn&apos;t do
           </Link>

@@ -43,29 +43,27 @@ export function PetGrowth() {
   const s = STAGES[still ? STAGES.length - 1 : i]
 
   return (
-    <section className="mb-[clamp(56px,7vw,104px)] grid items-center gap-x-16 gap-y-8 md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
-      <div className="flex items-end gap-6">
-        <div className="h-[clamp(160px,22vw,240px)] w-[clamp(160px,22vw,240px)] flex-none border-[1.5px] border-[#0A0A0A] p-5">
+    <section className="flex min-w-0 flex-[999_1_480px] flex-wrap items-center gap-x-[clamp(24px,3vw,48px)] gap-y-6 border-[1.5px] border-[#0A0A0A] p-[clamp(20px,2.6vw,36px)]">
+      <div className="flex flex-none items-end gap-5 sm:block">
+        <div className="h-[clamp(130px,20vw,250px)] w-[clamp(130px,20vw,250px)]">
           <PetSprite stage={s.stage} mood={s.mood} variant={VARIANT} frame={frame} />
         </div>
-        <div className="pb-1" aria-live="off">
-          <div className="text-2xl font-black tracking-[-0.02em]">{s.name}</div>
+        <div className="min-h-12 pb-1 sm:mt-3" aria-live="off">
+          <div className="text-2xl font-black leading-tight tracking-[-0.02em]">{s.name}</div>
           <div className="text-sm text-[#555555]">{s.when}</div>
         </div>
       </div>
-      <div>
-        <p className="mb-3 text-sm text-[#555555]">(Why launch here)</p>
-        <h2 className="text-[clamp(32px,4.4vw,60px)] font-black uppercase leading-[0.92] tracking-[-0.04em]">
-          Your coin gets a pet
+      <div className="min-w-0 flex-[1_1_280px]">
+        <h2 className="text-[clamp(30px,3.6vw,52px)] font-black uppercase leading-[0.92] tracking-[-0.04em] [word-spacing:0.06em]">
+          Then it gets a pet
         </h2>
-        <p className="mt-5 max-w-[520px] text-lg leading-snug text-[#3A3A3A]">
-          It hatches the moment the coin goes live and grows as the curve sells. It gets hungry when trading
-          stops, and anyone can pet it from the coin&apos;s page, no wallet needed. It also gets a house in
-          the{' '}
+        <p className="mb-0 mt-4 max-w-[460px] text-[clamp(16px,1.3vw,18px)] leading-snug text-[#3A3A3A]">
+          It hatches when the coin goes live and grows as the curve sells. When trading stops, it gets hungry.
+          Anyone can pet it, no wallet needed, and it has a house in the{' '}
           <Link href="/village" className="font-medium underline underline-offset-4">
             village
           </Link>
-          , which moves to a new district as the coin grows.
+          .
         </p>
       </div>
     </section>
