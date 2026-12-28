@@ -1,0 +1,21 @@
+{
+  "name": "SolBorn OG Hat #1",
+  "description": "Hat 1 of 10, for one of the first 10 players of the SolBorn village. Their pet wears it in the game. It stays with the wallet that earned it.",
+  "image": "https://solborn.xyz/nft/og/1.png",
+  "external_url": "https://solborn.xyz/pet",
+  "attributes": [
+    {
+      "trait_type": "Number",
+      "value": 1
+    }
+  ],
+  "properties": {
+    "files": [
+      {
+        "uri": "https://solborn.xyz/nft/og/1.png",
+        "type": "image/png"
+      }
+    ],
+    "category": "image"
+  }
+}

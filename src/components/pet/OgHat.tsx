@@ -8,6 +8,7 @@ import { ConnectWallet } from '@/components/kit/ConnectWallet'
 import { accentButton, outlineButton } from '@/components/kit/styles'
 import { HAT_ART, artPixels } from '@/components/village/draw'
 import { useWalletSignIn } from '@/lib/hooks/useWalletSignIn'
+import { OgNft } from './OgNft'
 import { ogPost, type OgStatus } from '@/lib/village/og-hat'
 
 const ERRORS: Record<string, string> = {
@@ -89,6 +90,7 @@ export function OgHat({ og, onStatus, onSignedIn }: { og: OgStatus; onStatus: (s
                   Share on X
                 </a>
               </div>
+              <OgNft />
             </>
           ) : (
             <>

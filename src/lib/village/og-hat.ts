@@ -40,6 +40,11 @@ export interface OgStatus {
   hat: string | null
 }
 
+/** The hat as an NFT: where this browser's signed-in wallet stands. */
+export type OgNftStatus =
+  | { state: 'off' | 'signed-out' | 'no-number' }
+  | { state: 'ready' | 'minted'; number: number; wallet: string; address: string }
+
 export function ogPost(n: number): string {
   return `got OG hat #${n} of ${OG_SLOTS} on @solborn_xyz. my pet is wearing it`
 }

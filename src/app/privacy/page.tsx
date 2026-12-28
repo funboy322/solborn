@@ -87,7 +87,8 @@ export default function PrivacyPage() {
               <li>
                 <strong>An OG hat</strong> ties its number to your wallet address for good. We also
                 keep a scrambled form of your IP address with it, so one person can&apos;t take
-                several.
+                several. If you put the hat in your wallet as an NFT, its number and your wallet address
+                are public on Solana for good.
               </li>
               <li>
                 <strong>When you start a deploy</strong> we keep the new coin&apos;s address and

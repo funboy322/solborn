@@ -54,3 +54,8 @@ export async function claimOg(wallet: string, pet: string, visitor: string, help
 export async function ogTaken(): Promise<number> {
   return Number(await getRedis().hlen(keys('og')[0])) || 0
 }
+
+/** The number this wallet holds, or null. */
+export async function ogNumberOf(wallet: string): Promise<number | null> {
+  return Number(await getRedis().hget(keys('og')[0], wallet)) || null
+}
