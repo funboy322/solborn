@@ -12,6 +12,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { path: '/race', priority: 0.7, changeFrequency: 'daily' as const },
     { path: '/village', priority: 0.7, changeFrequency: 'daily' as const },
     { path: '/pet', priority: 0.6, changeFrequency: 'weekly' as const },
+    { path: '/about', priority: 0.6, changeFrequency: 'weekly' as const },
     { path: '/privacy', priority: 0.3, changeFrequency: 'yearly' as const },
   ]
 

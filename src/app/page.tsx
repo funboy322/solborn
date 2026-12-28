@@ -123,6 +123,9 @@ export default function HomePage() {
           <a href="https://sborn.solborn.xyz" className={outlineButton}>
             Open sborn.solborn.xyz
           </a>
+          <Link href="/about#sborn" className="font-medium underline underline-offset-4">
+            What it does and doesn&apos;t do
+          </Link>
         </div>
       </section>
 

@@ -8,6 +8,7 @@ export function SiteFooter() {
         Only launch or buy what you can afford to lose.
       </p>
       <div className="flex flex-wrap gap-x-6 gap-y-2">
+        <Link href="/about" className="text-[#555555]">About</Link>
         <Link href="/privacy" className="text-[#555555]">Privacy</Link>
         <a href="https://x.com/solborn_xyz" className="text-[#555555]" rel="noopener">X</a>
         <a href="https://github.com/funboy322/solborn" className="text-[#555555]" rel="noopener">GitHub</a>
