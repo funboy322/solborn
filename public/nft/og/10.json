@@ -1,12 +1,24 @@
 {
   "name": "SolBorn OG Hat #10",
-  "description": "Hat 10 of 10, for one of the first 10 players of the SolBorn village. Their pet wears it in the game. It stays with the wallet that earned it.",
+  "description": "Last one in. Hat 10 of 10, for one of the first 10 players of the SolBorn village, who also wears it in the game. It stays with the wallet that earned it.",
   "image": "https://solborn.xyz/nft/og/10.png",
-  "external_url": "https://solborn.xyz/pet",
+  "external_url": "https://solborn.xyz/hats",
   "attributes": [
     {
       "trait_type": "Number",
       "value": 10
+    },
+    {
+      "trait_type": "Name",
+      "value": "Last one in"
+    },
+    {
+      "trait_type": "Coat",
+      "value": "Night"
+    },
+    {
+      "trait_type": "Carries",
+      "value": "Lost sock"
     }
   ],
   "properties": {

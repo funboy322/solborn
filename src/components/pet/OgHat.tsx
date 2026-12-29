@@ -2,6 +2,7 @@
 
 /** The ten numbered OG hats: how many are left, what it takes, and the claim. */
 
+import Image from 'next/image'
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { ConnectWallet } from '@/components/kit/ConnectWallet'
@@ -67,7 +68,11 @@ export function OgHat({ og, onStatus, onSignedIn }: { og: OgStatus; onStatus: (s
     <section id="og-hat" className="flex scroll-mt-6 flex-wrap gap-x-16 gap-y-6 border-t-[1.5px] border-[#0A0A0A] pb-16 pt-10">
       <h2 className="flex-[1_1_200px] text-sm font-medium text-[#555555]">(OG hat)</h2>
       <div className="flex min-w-0 flex-[999_1_560px] flex-wrap items-start gap-x-12 gap-y-6">
-        <HatPicture />
+        {og.mine ? (
+          <Image src={`/nft/og/${og.mine}.png`} alt={`OG hat ${og.mine}`} width={1024} height={1024} unoptimized className="block h-auto w-[220px] [image-rendering:pixelated]" />
+        ) : (
+          <HatPicture />
+        )}
         <div className="min-w-0 flex-[1_1_320px]">
           <p className="text-[clamp(28px,3.4vw,44px)] font-extrabold leading-none tracking-[-0.03em]">
             {og.mine ? `You’re OG #${og.mine}` : left > 0 ? `${og.taken} of ${og.slots} taken` : 'All ten are taken'}
@@ -83,7 +88,7 @@ export function OgHat({ og, onStatus, onSignedIn }: { og: OgStatus; onStatus: (s
                 </Link>
                 <a
                   className={outlineButton}
-                  href={`https://x.com/intent/post?text=${encodeURIComponent(ogPost(og.mine))}&url=${encodeURIComponent('https://solborn.xyz/pet')}`}
+                  href={`https://x.com/intent/post?text=${encodeURIComponent(ogPost(og.mine))}&url=${encodeURIComponent('https://solborn.xyz/hats')}`}
                   target="_blank"
                   rel="noopener noreferrer"
                 >
@@ -98,6 +103,10 @@ export function OgHat({ og, onStatus, onSignedIn }: { og: OgStatus; onStatus: (s
                 {left > 0
                   ? 'The first ten players get a numbered hat for their pet. There won’t be more. It’s free and it’s for fun.'
                   : 'There won’t be more. If one of them is yours, sign in with its wallet to put it on this pet.'}
+                {' '}
+                <Link href="/hats" className="underline underline-offset-4">
+                  See all ten
+                </Link>
               </p>
               {left > 0 && (
                 <ol className="mt-5 max-w-[560px] border-t border-[#DADADA]">

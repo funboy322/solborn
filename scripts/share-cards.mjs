@@ -13,6 +13,9 @@ const pet = (stage, variant, px) =>
   petSvg({ stage, mood: stage ? 'happy' : 'calm', variant, frame: 0 }, px)
 const village = `data:image/png;base64,${readFileSync(process.argv[2]).toString('base64')}`
 
+const hat = (n) =>
+  `<img src="data:image/png;base64,${readFileSync(new URL(`../public/nft/og/${n}.png`, import.meta.url)).toString('base64')}" style="width:240px;height:240px;display:block;image-rendering:pixelated">`
+
 const top = (right) => `<header><b>SOLBORN</b><span>${right}</span></header>`
 const cards = {
   home: `<style>body{background:#6B2FD9;color:#fff}header span{color:#fff}</style>${top('Solana · pump.fun')}<h1 style="font-size:132px">Launch a coin.<br>It gets a pet.</h1>
@@ -28,6 +31,8 @@ const cards = {
   race: `${top('Two coins, 24 hours')}<h1 style="font-size:150px">Who goes<br>further?</h1>
     <div style="position:absolute;right:64px;bottom:0;display:flex">${pet(3, 5, 12)}${pet(3, 10, 12)}</div>
     <p style="position:absolute;left:64px;bottom:56px">Points only. No wallet.</p>`,
+  hats: `${top('The first ten players')}<h1 style="font-size:150px">Ten hats.<br>No more.</h1>
+    <div style="position:absolute;left:0;bottom:0;display:flex">${[2, 4, 5, 8, 10].map(hat).join('')}</div>`,
   pet: `${top('No wallet needed')}<h1 style="font-size:136px">Feed it.<br>Play.<br>Bedtime.</h1>
     <div style="position:absolute;right:40px;bottom:20px">${pet(4, 3, 22)}</div>`,
   discover: `${top('Solana · pump.fun')}<h1 style="font-size:150px">Meet the<br>coins</h1>

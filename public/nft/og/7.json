@@ -1,12 +1,24 @@
 {
   "name": "SolBorn OG Hat #7",
-  "description": "Hat 7 of 10, for one of the first 10 players of the SolBorn village. Their pet wears it in the game. It stays with the wallet that earned it.",
+  "description": "Baker. Hat 7 of 10, for one of the first 10 players of the SolBorn village, who also wears it in the game. It stays with the wallet that earned it.",
   "image": "https://solborn.xyz/nft/og/7.png",
-  "external_url": "https://solborn.xyz/pet",
+  "external_url": "https://solborn.xyz/hats",
   "attributes": [
     {
       "trait_type": "Number",
       "value": 7
+    },
+    {
+      "trait_type": "Name",
+      "value": "Baker"
+    },
+    {
+      "trait_type": "Coat",
+      "value": "Peach"
+    },
+    {
+      "trait_type": "Carries",
+      "value": "Bread"
     }
   ],
   "properties": {

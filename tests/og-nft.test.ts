@@ -5,6 +5,7 @@ import { NextRequest } from 'next/server'
 import { Keypair, PublicKey, SystemProgram, TransactionInstruction, TransactionMessage, VersionedTransaction } from '@solana/web3.js'
 import { existsSync, readFileSync } from 'node:fs'
 import { CORE_PROGRAM_ID, cosignHat, createCollectionIx, createHatIx, hatTx, ogKeys, type OgKeys } from '../src/lib/village/og-nft'
+import { OG_PETS } from '../src/lib/village/og-set'
 import { LIGHTHOUSE_PROGRAM_ID, decodeTx } from '../src/lib/pump/cosign'
 import { hasValidSignature } from '../src/lib/pump/verify-signature'
 
@@ -180,4 +181,16 @@ test('what the page is told', async () => {
   assert.deepEqual(await get(), { state: 'no-number' })
   delete process.env.OG_NFT_SECRET
   assert.deepEqual(await get(), { state: 'off' })
+})
+
+test('the ten are all different, and the NFT files say what the page says', () => {
+  assert.equal(OG_PETS.length, 10)
+  for (const key of ['name', 'coat', 'sky', 'carries'] as const) assert.equal(new Set(OG_PETS.map((p) => p[key])).size, 10, key)
+  const pictures = OG_PETS.map((pet, i) => {
+    const json = JSON.parse(readFileSync(`public/nft/og/${i + 1}.json`, 'utf8')) as { attributes: { trait_type: string; value: unknown }[] }
+    const trait = (t: string) => json.attributes.find((a) => a.trait_type === t)?.value
+    assert.deepEqual([trait('Number'), trait('Name'), trait('Coat'), trait('Carries')], [i + 1, pet.name, pet.coatName, pet.carries])
+    return readFileSync(`public/nft/og/${i + 1}.png`).toString('base64')
+  })
+  assert.equal(new Set(pictures).size, 10)
 })

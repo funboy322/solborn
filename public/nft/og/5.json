@@ -1,12 +1,24 @@
 {
   "name": "SolBorn OG Hat #5",
-  "description": "Hat 5 of 10, for one of the first 10 players of the SolBorn village. Their pet wears it in the game. It stays with the wallet that earned it.",
+  "description": "Postman. Hat 5 of 10, for one of the first 10 players of the SolBorn village, who also wears it in the game. It stays with the wallet that earned it.",
   "image": "https://solborn.xyz/nft/og/5.png",
-  "external_url": "https://solborn.xyz/pet",
+  "external_url": "https://solborn.xyz/hats",
   "attributes": [
     {
       "trait_type": "Number",
       "value": 5
+    },
+    {
+      "trait_type": "Name",
+      "value": "Postman"
+    },
+    {
+      "trait_type": "Coat",
+      "value": "Butter"
+    },
+    {
+      "trait_type": "Carries",
+      "value": "Letter"
     }
   ],
   "properties": {
