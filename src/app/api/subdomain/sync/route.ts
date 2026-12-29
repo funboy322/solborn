@@ -31,6 +31,7 @@ import { getSbornBalance } from '@/lib/sborn-balance'
 import { verifySubdomainAuth } from '@/lib/subdomain-auth-server'
 import type { SubdomainAuth } from '@/lib/subdomain-auth'
 import { isSbornHolder } from '@/lib/sborn'
+import { countStep } from '@/lib/funnel'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -167,6 +168,11 @@ async function writeLocked(
     return bad('mirror-write-failed', 502)
   }
   if (!written) return bad('lock-lost', 502)
+
+  // The first sync that carries a real mint is the launch itself.
+  const was = current?.project?.memecoinBrief?.contractAddress
+  const now = merged.project.memecoinBrief?.contractAddress
+  if (now && now !== was) await countStep('launched')
 
   return NextResponse.json({
     ok: true,

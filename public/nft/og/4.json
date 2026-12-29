@@ -1,0 +1,33 @@
+{
+  "name": "SolBorn OG Hat #4",
+  "description": "Sleeper. Hat 4 of 10, for one of the first 10 players of the SolBorn village, who also wears it in the game. It stays with the wallet that earned it.",
+  "image": "https://solborn.xyz/nft/og/4.png",
+  "external_url": "https://solborn.xyz/hats",
+  "attributes": [
+    {
+      "trait_type": "Number",
+      "value": 4
+    },
+    {
+      "trait_type": "Name",
+      "value": "Sleeper"
+    },
+    {
+      "trait_type": "Coat",
+      "value": "Dusk"
+    },
+    {
+      "trait_type": "Carries",
+      "value": "Lantern"
+    }
+  ],
+  "properties": {
+    "files": [
+      {
+        "uri": "https://solborn.xyz/nft/og/4.png",
+        "type": "image/png"
+      }
+    ],
+    "category": "image"
+  }
+}

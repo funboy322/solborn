@@ -1,0 +1,15 @@
+{
+  "name": "SolBorn Coin Pets",
+  "description": "Pixel pets of pump.fun coins with a page on SolBorn. One per coin, for the wallet that created it. Each one grows as its coin’s curve sells. Made for fun.",
+  "image": "https://solborn.xyz/nft/pets/collection.png",
+  "external_url": "https://solborn.xyz",
+  "properties": {
+    "files": [
+      {
+        "uri": "https://solborn.xyz/nft/pets/collection.png",
+        "type": "image/png"
+      }
+    ],
+    "category": "image"
+  }
+}

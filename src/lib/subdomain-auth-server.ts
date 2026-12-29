@@ -35,20 +35,21 @@ export function verifySubdomainAuth(
   const age = Date.now() - auth.issuedAt
   if (age > SUBDOMAIN_AUTH_TTL_MS || age < -60_000) return 'auth-expired'
 
+  const message = buildSubdomainAuthMessage(action, subdomain, ownerWallet, auth.issuedAt)
+  return verifyWalletMessage(ownerWallet, message, auth.signature) ? null : 'auth-invalid'
+}
+
+/** True when `signatureB64` is `wallet`'s ed25519 signature over the UTF-8 text. */
+export function verifyWalletMessage(wallet: string, text: string, signatureB64: string): boolean {
   try {
-    const pubkey = new PublicKey(ownerWallet).toBytes()
+    const pubkey = new PublicKey(wallet).toBytes()
     const key = createPublicKey({
       key: Buffer.concat([ED25519_SPKI_PREFIX, Buffer.from(pubkey)]),
       format: 'der',
       type: 'spki',
     })
-    const message = Buffer.from(
-      buildSubdomainAuthMessage(action, subdomain, ownerWallet, auth.issuedAt),
-      'utf8',
-    )
-    const ok = verify(null, message, key, Buffer.from(auth.signature, 'base64'))
-    return ok ? null : 'auth-invalid'
+    return verify(null, Buffer.from(text, 'utf8'), key, Buffer.from(signatureB64, 'base64'))
   } catch {
-    return 'auth-invalid'
+    return false
   }
 }

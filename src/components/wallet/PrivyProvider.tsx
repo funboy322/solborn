@@ -2,6 +2,7 @@
 import { PrivyProvider as Privy } from '@privy-io/react-auth'
 import { toSolanaWalletConnectors, defaultSolanaRpcsPlugin } from '@privy-io/react-auth/solana'
 import { useMemo, type ReactNode } from 'react'
+import { useTheme } from '@/lib/hooks/useTheme'
 
 /**
  * Real PrivyProvider — only loaded if appId is configured.
@@ -15,6 +16,7 @@ import { useMemo, type ReactNode } from 'react'
  */
 export function PrivyProvider({ appId, children }: { appId: string; children: ReactNode }) {
   const solanaConnectors = useMemo(() => toSolanaWalletConnectors(), [])
+  const theme = useTheme()
   const solanaRpcs = useMemo(() => defaultSolanaRpcsPlugin(), [])
 
   return (
@@ -23,8 +25,8 @@ export function PrivyProvider({ appId, children }: { appId: string; children: Re
       config={{
         loginMethods: ['email', 'google', 'twitter', 'apple', 'wallet'],
         appearance: {
-          theme: 'light',
-          accentColor: '#1F4BFF',
+          theme,
+          accentColor: '#6B2FD9',
           logo: 'https://solborn.xyz/logo.png',
           walletChainType: 'solana-only',
         },

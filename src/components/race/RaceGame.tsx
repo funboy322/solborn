@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { Section } from '@/components/kit/Section'
-import { outlineButton } from '@/components/kit/styles'
+import Link from 'next/link'
+import { accentButton, outlineButton } from '@/components/kit/styles'
 import { formatSol } from '@/lib/coin-stats'
 import { RACE_HOURS, scoreLine, type RacePick, type Side } from '@/lib/race'
 import type { PlayerPet } from '@/lib/pet/player-pet'
@@ -126,7 +127,7 @@ export function RaceGame() {
 
   if (!data) {
     return (
-      <section className="border-t-[1.5px] border-[#0A0A0A] py-10">
+      <section className="border-t-[1.5px] border-ink py-10">
         <p className="text-lg">{loadError ?? 'Reading pump.fun…'}</p>
       </section>
     )
@@ -154,7 +155,7 @@ export function RaceGame() {
             {data.round.pairs.map((pair) => (
               <li key={pair.id} className="grid grid-cols-1 items-stretch gap-3 md:grid-cols-[1fr_auto_1fr]">
                 <CoinCard coin={pair.a} pair={pair} side="a" busy={busy} onCall={call} />
-                <span aria-hidden className="self-center justify-self-center text-sm text-[#555555]">
+                <span aria-hidden className="self-center justify-self-center text-sm text-muted">
                   or
                 </span>
                 <CoinCard coin={pair.b} pair={pair} side="b" busy={busy} onCall={call} />
@@ -176,7 +177,7 @@ export function RaceGame() {
         )}
       </Section>
 
-      <Section title="(You)" note="Your pet hatches with your first call. Races you win or tie feed it and make it grow.">
+      <Section title="(You)" note="Your pet hatches with your first call. Every race you win or tie earns it snacks. Feed it and play with it on its own page.">
         <div className="flex flex-wrap items-start gap-x-10 gap-y-8">
           <PetScreen
             stage={data.me.pet.stage}
@@ -187,23 +188,28 @@ export function RaceGame() {
           <div className="min-w-[260px] flex-1">
             <p className="text-[clamp(28px,3.6vw,48px)] font-extrabold leading-none tracking-[-0.03em]">{data.me.name}</p>
             <p className="mt-4 text-[clamp(20px,2vw,26px)] font-bold tracking-[-0.01em]">{data.me.pet.stageText}</p>
-            <p className="mt-1 text-lg text-[#3A3A3A]">{data.me.pet.moodText}</p>
+            <p className="mt-1 text-lg text-soft">{data.me.pet.moodText}</p>
             <dl className="mt-6 flex flex-wrap gap-x-8 gap-y-3">
-              <Hearts label="Fed" n={data.me.pet.fed} />
+              <Hearts label="Food" n={data.me.pet.fed} />
             </dl>
             <p className="mt-6 text-lg">
               {scoreLine(data.me)}
               {data.me.tied && data.me.won + data.me.lost ? ` · ${data.me.tied} tied` : ''}
             </p>
-            <a
-              className={`${outlineButton} mt-6`}
-              href={`https://x.com/intent/post?text=${encodeURIComponent(shareText)}&url=${encodeURIComponent(shareUrl)}`}
-              target="_blank"
-              rel="noreferrer"
-            >
-              Post your pet on X
-            </a>
-            <p className="mt-4 text-sm text-[#555555]">
+            <div className="mt-6 flex flex-wrap gap-3">
+              <Link className={accentButton} href="/pet">
+                Feed and play
+              </Link>
+              <a
+                className={outlineButton}
+                href={`https://x.com/intent/post?text=${encodeURIComponent(shareText)}&url=${encodeURIComponent(shareUrl)}`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Post your pet on X
+              </a>
+            </div>
+            <p className="mt-4 text-sm text-muted">
               Your name and pet live on a random id kept in this browser. Clear cookies and they’re gone.
             </p>
           </div>
@@ -218,10 +224,10 @@ export function RaceGame() {
             {data.board.map((row, i) => (
               <li
                 key={row.publicId}
-                className={`flex items-baseline justify-between gap-6 border-b border-[#DADADA] py-3 text-lg ${row.publicId === data.me.publicId ? 'font-bold' : ''}`}
+                className={`flex items-baseline justify-between gap-6 border-b border-line py-3 text-lg ${row.publicId === data.me.publicId ? 'font-bold' : ''}`}
               >
                 <span>
-                  <span className="mr-4 inline-block w-6 text-[#555555] tabular-nums">{i + 1}</span>
+                  <span className="mr-4 inline-block w-6 text-muted tabular-nums">{i + 1}</span>
                   <span className="mr-3 inline-block h-8 w-8 align-middle">
                     <PetSprite stage={playerPetStage({ won: row.won, firstAt: 1 })} mood="calm" variant={petVariant(row.publicId)} frame={0} />
                   </span>
@@ -257,7 +263,7 @@ function CoinCard({
   const progress = coin.progressPct ?? 0
   return (
     <div
-      className={`flex flex-col gap-4 border-[1.5px] p-5 ${mine ? 'border-[#1F4BFF]' : 'border-[#0A0A0A]'} ${other ? 'opacity-45' : ''}`}
+      className={`flex flex-col gap-4 border-[1.5px] p-5 ${mine ? 'border-accent-ink' : 'border-ink'} ${other ? 'opacity-45' : ''}`}
     >
       <div className="flex items-baseline justify-between gap-4">
         <span className="text-[clamp(32px,4vw,56px)] font-extrabold leading-none tracking-[-0.03em] [overflow-wrap:anywhere]">
@@ -267,13 +273,13 @@ function CoinCard({
           href={`https://pump.fun/coin/${coin.mint}`}
           target="_blank"
           rel="noreferrer"
-          className="flex-none text-sm text-[#555555] underline underline-offset-4"
+          className="flex-none text-sm text-muted underline underline-offset-4"
         >
           on pump.fun
         </a>
       </div>
       {coin.name.toUpperCase() !== coin.symbol.toUpperCase() && (
-        <p className="text-base text-[#3A3A3A] [overflow-wrap:anywhere]">{coin.name}</p>
+        <p className="text-base text-soft [overflow-wrap:anywhere]">{coin.name}</p>
       )}
       <div>
         <div
@@ -282,11 +288,11 @@ function CoinCard({
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={Math.round(progress)}
-          className="h-2 bg-[#F2F2F2]"
+          className="h-2 bg-wash"
         >
-          <div className="h-full bg-[#1F4BFF]" style={{ width: `${Math.min(100, progress)}%` }} />
+          <div className="h-full bg-accent" style={{ width: `${Math.min(100, progress)}%` }} />
         </div>
-        <p className="mt-2 text-sm text-[#555555]">
+        <p className="mt-2 text-sm text-muted">
           {coin.progressPct === null ? 'Curve not read' : `${coin.progressPct.toFixed(1)}% of the curve sold`}
           {coin.marketCapSol !== null ? ` · ${formatSol(coin.marketCapSol)}` : ''}
         </p>
@@ -301,7 +307,7 @@ function CoinCard({
           {busy === `${pair.id}:${side}` ? 'Reading the curves…' : `$${coin.symbol} goes further`}
         </button>
       ) : (
-        <p className={`min-h-11 text-base font-bold ${mine ? 'text-[#1F4BFF]' : 'text-[#555555]'}`}>
+        <p className={`min-h-11 text-base font-bold ${mine ? 'text-accent-ink' : 'text-muted'}`}>
           {mine ? 'Your call' : '\u00a0'}
         </p>
       )}
@@ -331,17 +337,17 @@ function CallRow({ pick, now }: { pick: PickView; now: number }) {
       ? 'Counting…'
       : `${untilText(pick.endsAt - now)} left`
   return (
-    <li className="flex flex-wrap items-baseline justify-between gap-x-8 gap-y-1 border-b border-[#DADADA] py-4">
+    <li className="flex flex-wrap items-baseline justify-between gap-x-8 gap-y-1 border-b border-line py-4">
       <span className="text-lg">
         <strong>${mine.symbol}</strong>
-        <span className="text-[#555555]"> over ${theirs.symbol}</span>
+        <span className="text-muted"> over ${theirs.symbol}</span>
       </span>
       <span className="flex items-baseline gap-6 text-base tabular-nums">
         <span>
-          {gain(mineStart, mineEnd)} <span className="text-[#555555]">vs</span> {gain(theirStart, theirEnd)}
+          {gain(mineStart, mineEnd)} <span className="text-muted">vs</span> {gain(theirStart, theirEnd)}
         </span>
         <span
-          className={`w-28 text-right font-bold ${pick.outcome === 'won' ? 'text-[#1F4BFF]' : pick.outcome === 'lost' ? 'text-[#0A0A0A]' : 'text-[#555555]'}`}
+          className={`w-28 text-right font-bold ${pick.outcome === 'won' ? 'text-accent-ink' : pick.outcome === 'lost' ? 'text-ink' : 'text-muted'}`}
         >
           {status}
         </span>

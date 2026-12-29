@@ -48,7 +48,7 @@ export default async function PlayerPage({ params }: Props) {
     <KitShell>
       <SiteHeader />
       <section className="pb-14 pt-[clamp(56px,8vw,112px)]">
-        <p className="mb-3 text-sm text-[#555555]">(Race player)</p>
+        <p className="mb-3 text-sm text-muted">(Race player)</p>
         <h1 className="text-[clamp(48px,9vw,136px)] font-black uppercase leading-[0.88] tracking-[-0.05em]">
           {playerName(publicId)}
         </h1>
@@ -61,14 +61,14 @@ export default async function PlayerPage({ params }: Props) {
           />
           <div>
             <p className="text-[clamp(20px,2vw,26px)] font-bold tracking-[-0.01em]">{pet.stageText}</p>
-            <p className="mt-1 text-lg text-[#3A3A3A]">{pet.moodText}</p>
+            <p className="mt-1 text-lg text-soft">{pet.moodText}</p>
             <p className="mt-6 text-2xl font-bold">{scoreLine(stats)}</p>
           </div>
         </div>
       </section>
 
-      <section className="border-t-[1.5px] border-[#0A0A0A] py-10">
-        <h2 className="mb-6 text-sm font-medium text-[#555555]">(Latest results)</h2>
+      <section className="border-t-[1.5px] border-ink py-10">
+        <h2 className="mb-6 text-sm font-medium text-muted">(Latest results)</h2>
         {settled.length === 0 ? (
           <p className="text-lg">No races settled yet.</p>
         ) : (
@@ -76,12 +76,12 @@ export default async function PlayerPage({ params }: Props) {
             {settled.map((p) => {
               const [mine, theirs] = p.side === 'a' ? [p.a, p.b] : [p.b, p.a]
               return (
-                <li key={p.pairId} className="flex justify-between gap-6 border-b border-[#DADADA] py-4 text-lg">
+                <li key={p.pairId} className="flex justify-between gap-6 border-b border-line py-4 text-lg">
                   <span>
                     <strong>${mine.symbol}</strong>
-                    <span className="text-[#555555]"> over ${theirs.symbol}</span>
+                    <span className="text-muted"> over ${theirs.symbol}</span>
                   </span>
-                  <span className={`font-bold ${p.outcome === 'won' ? 'text-[#1F4BFF]' : 'text-[#555555]'}`}>
+                  <span className={`font-bold ${p.outcome === 'won' ? 'text-accent-ink' : 'text-muted'}`}>
                     {p.outcome === 'won' ? 'Won' : p.outcome === 'lost' ? 'Lost' : 'Tie'}
                   </span>
                 </li>

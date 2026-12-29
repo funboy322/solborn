@@ -1,7 +1,7 @@
 /**
  * The picture pump.fun shows for the coin. The one the creator drew with
  * Workers AI when there is one (JPEG), otherwise a 500x500 PNG: white card,
- * the ticker in heavy black type, a blue bar. pump.fun fetches it at launch
+ * the ticker in heavy black type, a purple bar. pump.fun fetches it at launch
  * and keeps its own copy, and the drawn picture is frozen once the coin is
  * live, so a cache of a day is safe.
  */
@@ -55,7 +55,7 @@ async function card(label: string) {
         >
           {label}
         </div>
-        <div style={{ display: 'flex', width: 120, height: 14, marginTop: 36, background: '#1f4bff' }} />
+        <div style={{ display: 'flex', width: 120, height: 14, marginTop: 36, background: '#6b2fd9' }} />
       </div>
     ),
     { ...SIZE, fonts },

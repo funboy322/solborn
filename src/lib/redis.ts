@@ -23,6 +23,7 @@
 import { Redis } from '@upstash/redis'
 import type { ForgeAgent, GeneratedProject } from './types'
 import { parsePendingDeploy, type PendingDeploy } from './pump/pending-deploy'
+import { parseLaunchKey, type LaunchKey } from './pump/launch-key'
 
 const RESERVED_SUBDOMAINS = new Set([
   'www',
@@ -267,6 +268,28 @@ export function setPendingDeployLocked(slug: string, token: string, pending: Pen
   return setIfLocked(slug, token, pendingMintKey(slug), pending, PENDING_MINT_TTL_SECONDS)
 }
 
+/** Longer than a blockhash lives (~90 s), so the key outlasts any launch it could sign. */
+const LAUNCH_KEY_TTL_SECONDS = 180
+const launchKeyKey = (slug: string) => `subdomain:launch-key:${slug}`
+const cosignedKey = (slug: string) => `subdomain:cosigned:${slug}`
+
+/**
+ * The mint key of a launch the wallet hasn't signed yet. takeKey removes it in
+ * the same step, so it signs at most one transaction, and a key taken by
+ * prepare-create means the earlier launch can never land.
+ */
+export const launchStore = {
+  /** Only while we hold the deploy lock. False = lock lost, nothing written. */
+  setKeyLocked: (slug: string, token: string, key: LaunchKey) =>
+    setIfLocked(slug, token, launchKeyKey(slug), key, LAUNCH_KEY_TTL_SECONDS),
+  peekKey: async (slug: string) => parseLaunchKey(await getRedis().get<unknown>(launchKeyKey(slug))),
+  takeKey: async (slug: string) => parseLaunchKey(await getRedis().getdel<unknown>(launchKeyKey(slug))),
+  saveCosigned: async (slug: string, txBase64: string) => {
+    await getRedis().set(cosignedKey(slug), { tx: txBase64 }, { ex: LAUNCH_KEY_TTL_SECONDS })
+  },
+  cosigned: async (slug: string) => (await getRedis().get<{ tx?: string }>(cosignedKey(slug)))?.tx ?? null,
+}
+
 /** setProductMirror, but only while we hold the deploy lock. False = lock lost, nothing written. */
 export function setProductMirrorLocked(slug: string, token: string, mirror: ProductMirror): Promise<boolean> {
   return setIfLocked(slug, token, mirrorKey(slug), mirror)
@@ -308,7 +331,7 @@ export async function setProductMirror(slug: string, mirror: ProductMirror): Pro
  */
 export async function releaseSubdomain(slug: string): Promise<void> {
   const redis = getRedis()
-  await redis.del(ownerKey(slug), mirrorKey(slug), pendingMintKey(slug))
+  await redis.del(ownerKey(slug), mirrorKey(slug), pendingMintKey(slug), launchKeyKey(slug), cosignedKey(slug))
   try {
     await redis.zrem(SUBDOMAINS_INDEX_KEY, slug)
   } catch (e) {

@@ -1,5 +1,5 @@
 /**
- * Live market numbers for coins launched with SolBorn, read from Solana:
+ * Live market numbers for coins with a SolBorn page, read from Solana:
  * the pump.fun bonding curve (market cap, progress to graduation) and the
  * creator's token balance. Results are cached in Redis for 30 seconds so a
  * busy page costs one RPC read per coin per half minute. Every function
@@ -116,6 +116,12 @@ export async function readCoinStatsFresh(mints: string[]): Promise<Map<string, C
     for (const [mint, c] of curves) out.set(mint, c.stats)
   }
   return out
+}
+
+/** The creator wallet on a coin's curve and its numbers, read now. Null when the mint has no pump.fun curve; throws on RPC errors. */
+export async function readCurveFresh(mint: string): Promise<{ creator: string; stats: CoinStats } | null> {
+  const c = (await readCurves([mint])).get(mint)
+  return c ? { creator: c.creator, stats: c.stats } : null
 }
 
 /** Market numbers for the Discover list, keyed by mint. */

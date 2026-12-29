@@ -1,0 +1,33 @@
+{
+  "name": "SolBorn OG Hat #8",
+  "description": "Keeper. Hat 8 of 10, for one of the first 10 players of the SolBorn village, who also wears it in the game. It stays with the wallet that earned it.",
+  "image": "https://solborn.xyz/nft/og/8.png",
+  "external_url": "https://solborn.xyz/hats",
+  "attributes": [
+    {
+      "trait_type": "Number",
+      "value": 8
+    },
+    {
+      "trait_type": "Name",
+      "value": "Keeper"
+    },
+    {
+      "trait_type": "Coat",
+      "value": "Stone"
+    },
+    {
+      "trait_type": "Carries",
+      "value": "Key"
+    }
+  ],
+  "properties": {
+    "files": [
+      {
+        "uri": "https://solborn.xyz/nft/og/8.png",
+        "type": "image/png"
+      }
+    ],
+    "category": "image"
+  }
+}

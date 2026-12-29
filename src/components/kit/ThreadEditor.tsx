@@ -34,9 +34,9 @@ export function ThreadEditor({ kit }: { kit: Kit }) {
       error={error}
       action={
         <div className="flex flex-wrap gap-2">
-          <CopyButton text={threadAsText(kit.thread)} label="Copy all" className={outlineButton} />
+          {tweets.length > 0 && <CopyButton text={threadAsText(kit.thread)} label="Copy all" className={outlineButton} />}
           <button type="button" className={outlineButton} disabled={busy} onClick={() => void regenerate()}>
-            {busy ? 'Writing…' : 'Regenerate'}
+            {busy ? 'Writing…' : tweets.length ? 'Regenerate' : 'Write it'}
           </button>
         </div>
       }

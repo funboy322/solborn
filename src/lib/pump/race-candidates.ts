@@ -12,7 +12,7 @@
 import { getCloudflareContext } from '@opennextjs/cloudflare'
 import { cleanCoinText, looksStandard, type Candidate } from '@/lib/race'
 import { readCoinStatsFresh } from './coin-stats-server'
-import { RPC_TIMEOUT_MS } from './server-rpc'
+import { RPC_TIMEOUT_MS, heliusRpcUrl } from './server-rpc'
 
 const PUMP_PROGRAM = '6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P'
 const PAGES = 8
@@ -24,11 +24,6 @@ const GUARD_MODEL = '@cf/meta/llama-guard-3-8b'
 
 interface AiBinding {
   run(model: string, input: Record<string, unknown>): Promise<{ response?: unknown }>
-}
-
-function heliusRpcUrl(): string | null {
-  const url = process.env.HELIUS_RPC_URL ?? process.env.NEXT_PUBLIC_HELIUS_RPC_MAINNET
-  return url && /api-key=/.test(url) ? url : null
 }
 
 function heliusKey(url: string): string | null {

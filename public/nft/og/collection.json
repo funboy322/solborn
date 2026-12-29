@@ -1,0 +1,15 @@
+{
+  "name": "SolBorn OG Hats",
+  "description": "Ten numbered hats for the first 10 players of the SolBorn village. Made for fun.",
+  "image": "https://solborn.xyz/nft/og/collection.png",
+  "external_url": "https://solborn.xyz/hats",
+  "properties": {
+    "files": [
+      {
+        "uri": "https://solborn.xyz/nft/og/collection.png",
+        "type": "image/png"
+      }
+    ],
+    "category": "image"
+  }
+}

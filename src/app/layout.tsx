@@ -1,15 +1,17 @@
 import type { Metadata, Viewport } from 'next'
 import './globals.css'
+import { shareMeta } from '@/lib/share'
 import { WalletProviderClient } from '@/components/wallet/WalletProviderClient'
 import { PrivyClientProvider } from '@/components/wallet/PrivyClientProvider'
 import { PWARegister } from '@/components/PWARegister'
+import { THEME_SCRIPT } from '@/lib/theme'
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://solborn.xyz'
 const TITLE = 'SolBorn — memecoin launch kit on Solana'
 const DESCRIPTION =
   'Describe your meme in one line. SolBorn writes the name, ticker, lore, a landing page and a 7-post launch thread, then deploys the coin on pump.fun from the same screen. Free during beta.'
 const SHORT_DESCRIPTION =
-  'One line in: name, ticker, lore, landing page, launch thread and a pump.fun deploy.'
+  'One line in, a coin live on pump.fun out. Its pixel pet grows with the curve and gets a house in the village.'
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -39,30 +41,7 @@ export const metadata: Metadata = {
   alternates: {
     canonical: '/',
   },
-  openGraph: {
-    title: TITLE,
-    description: SHORT_DESCRIPTION,
-    url: '/',
-    siteName: 'SolBorn',
-    images: [
-      {
-        url: '/api/og',
-        width: 1200,
-        height: 630,
-        alt: 'SolBorn — memecoin launch kit on Solana',
-      },
-    ],
-    type: 'website',
-    locale: 'en_US',
-  },
-  twitter: {
-    card: 'summary_large_image',
-    title: TITLE,
-    description: SHORT_DESCRIPTION,
-    images: ['/api/og'],
-    creator: '@solborn_xyz',
-    site: '@solborn_xyz',
-  },
+  ...shareMeta('/', 'home', 'SolBorn: launch a coin, it gets a pet', SHORT_DESCRIPTION),
   robots: {
     index: true,
     follow: true,
@@ -90,7 +69,7 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: '#ffffff',
-  colorScheme: 'light',
+  colorScheme: 'light dark',
   width: 'device-width',
   initialScale: 1,
 }
@@ -141,12 +120,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
       </head>
-      <body className="min-h-screen bg-white antialiased">
+      <body className="min-h-screen bg-page antialiased">
         <PWARegister />
         <PrivyClientProvider>
           <WalletProviderClient>{children}</WalletProviderClient>

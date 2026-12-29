@@ -21,6 +21,12 @@ export interface CoinPetProps {
   /** People who petted it today, and its place on today's board. */
   fans: number
   rank: number | null
+  /** How recently its creator looked after it on /pet, or null. */
+  careText?: string | null
+  /** Show the creator a way to /pet, where they can feed and play with this pet. */
+  creatorLink?: boolean
+  /** Where the pet is on Solana, once its creator has taken it as an NFT. */
+  nft?: string | null
 }
 
 /** The coin's pixel pet: animated, with Pet and Play buttons that count toward today's Joy. */
@@ -37,6 +43,9 @@ export function CoinPet({
   moodText,
   beta = null,
   betaSlots = 50,
+  careText = null,
+  creatorLink = false,
+  nft = null,
 }: CoinPetProps) {
   const [fans, setFans] = useState({ fans: initialFans, rank: initialRank })
   const [cheer, setCheer] = useState(false)
@@ -90,27 +99,55 @@ export function CoinPet({
 
       <div className="min-w-[260px] flex-1">
         {beta !== null && (
-          <p className="mb-2 text-sm font-medium text-[#1F4BFF]">
+          <p className="mb-2 text-sm font-medium text-accent-ink">
             Beta pet {beta} of {betaSlots}. Only the first {betaSlots} coins get a blue one.
           </p>
         )}
         <p className="text-[clamp(20px,2vw,26px)] font-bold tracking-[-0.01em]">{stageText}</p>
-        <p className="mt-1 text-lg text-[#3A3A3A]">{moodText}</p>
+        <p className="mt-1 text-lg text-soft">{moodText}</p>
         <dl className="mt-6 flex flex-wrap gap-x-8 gap-y-3">
           <Hearts label="Fed" n={fed} />
           <Hearts label="Joy" n={joyHearts(fans.fans)} />
         </dl>
-        <div className="mt-7 flex gap-3">
+        <div className="mt-7 flex flex-wrap gap-3">
           <button type="button" className={outlineButton} onClick={() => act('pet')}>
             Pet
           </button>
           <button type="button" className={outlineButton} onClick={() => act('play')}>
             Play
           </button>
+          {stage > 0 && (
+            <a className={`${outlineButton} no-underline`} href={`https://solborn.xyz/run?c=${subdomain}`}>
+              Run its chart
+            </a>
+          )}
         </div>
-        <p className="mt-4 text-sm text-[#555555]" aria-live="polite">
+        <p className="mt-4 text-sm text-muted" aria-live="polite">
           {note ?? fansLine(fans.fans, fans.rank, ticker)}
         </p>
+        {careText && <p className="mt-1 text-sm text-muted">{careText}</p>}
+        {nft && (
+          <p className="mt-1 text-sm text-muted">
+            Its creator keeps it as an NFT.{' '}
+            <a
+              href={`https://core.metaplex.com/explorer/${nft}`}
+              className="text-ink underline underline-offset-4"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              See it on Solana
+            </a>
+          </p>
+        )}
+        {creatorLink && (
+          <p className="mt-1 text-sm text-muted">
+            Made ${ticker}?{' '}
+            <a href={`https://solborn.xyz/pet?coin=${subdomain}#your-coins`} className="text-ink underline underline-offset-4">
+              Feed it and play with it on /pet
+            </a>
+            .
+          </p>
+        )}
       </div>
     </div>
   )

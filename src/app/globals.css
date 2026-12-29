@@ -1,10 +1,63 @@
 @import "tailwindcss";
 
-/* SolBorn launch kit: white page, ink text, one blue accent.
-   Page layout and type live in components/kit (KitShell, Inter Tight). */
+/* SolBorn launch kit: white page, ink text, one purple accent.
+   Page layout and type live in components/kit (KitShell, Inter Tight).
+
+   Every colour of the pages is named here once per theme. lib/theme.ts picks
+   the theme. Scenes (village, run, hats) and pictures keep their own colours. */
+
+@theme static {
+  --color-page: #ffffff;
+  --color-ink: #0a0a0a;
+  --color-soft: #3a3a3a;
+  --color-muted: #555555;
+  --color-faint: #8c8c8c;
+  --color-line: #dadada;
+  --color-wash: #f2f2f2;
+  --color-danger: #b42318;
+  /* Purple behind white text, and purple as text or a line. */
+  --color-accent: #6b2fd9;
+  --color-accent-ink: #6b2fd9;
+  /* The first 50 coins' pets. */
+  --color-beta: #1f4bff;
+}
 
 :root {
   color-scheme: light;
+}
+
+/* The village after dark: violet night, paper-coloured ink. */
+[data-theme='dark'] {
+  color-scheme: dark;
+  --color-page: #15101f;
+  --color-ink: #f5f1fb;
+  --color-soft: #d3cadf;
+  --color-muted: #a99fb9;
+  --color-faint: #82778f;
+  --color-line: #3b3249;
+  --color-wash: #221a30;
+  --color-danger: #ff9385;
+  --color-accent: #7437e4;
+  --color-accent-ink: #b18cff;
+  --color-beta: #8aa0ff;
+}
+
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+/* Switching themes: the new one comes down in pixel-sized steps. */
+::view-transition-old(root) {
+  animation: none;
+}
+::view-transition-new(root) {
+  animation: themeWipe 0.5s steps(14);
+}
+@keyframes themeWipe {
+  from {
+    clip-path: inset(0 0 100% 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
 }
 
 html {
@@ -13,23 +66,23 @@ html {
 
 html,
 body {
-  background: #ffffff;
-  color: #0a0a0a;
+  background: var(--color-page);
+  color: var(--color-ink);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
 /* In the base layer so Tailwind utilities (e.g. focus-visible:outline-white
-   on the blue form) still win. */
+   on the purple form) still win. */
 @layer base {
   :focus-visible {
-    outline: 3px solid #1f4bff;
+    outline: 3px solid var(--color-accent-ink);
     outline-offset: 4px;
   }
 }
 
 ::selection {
-  background: #1f4bff;
+  background: var(--color-accent);
   color: #ffffff;
 }
 
@@ -44,7 +97,7 @@ body {
   }
 }
 
-/* The blue heart that floats up when a visitor pets a coin's pixel pet. */
+/* The purple heart that floats up when a visitor pets a coin's pixel pet. */
 @keyframes petHeart {
   from {
     transform: translate(-50%, 0);
@@ -53,5 +106,20 @@ body {
   to {
     transform: translate(-50%, -40%);
     opacity: 0;
+  }
+}
+
+/* /hats: the words of the next pet come up after the stage has turned. */
+.hat-words {
+  animation: hatWords 0.32s 0.18s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+@keyframes hatWords {
+  from {
+    clip-path: inset(0 0 100% 0);
+    transform: translateY(16px);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+    transform: none;
   }
 }

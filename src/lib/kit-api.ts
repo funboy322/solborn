@@ -32,18 +32,25 @@ async function request<T>(url: string, init?: RequestInit): Promise<ApiResult<T>
   }
 }
 
-const postJson = <T>(url: string, body: unknown) =>
+export const getJson = <T>(url: string) => request<T>(url)
+
+export const postJson = <T>(url: string, body: unknown) =>
   request<T>(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   })
 
-export const generateKit = (idea: string) =>
-  postJson<{ brief: KitBrief; landing: LandingContent; thread: LaunchTweetThread }>(
-    '/api/kit/generate',
-    { idea },
-  )
+type WrittenKit = { brief: KitBrief; landing: LandingContent; thread: LaunchTweetThread }
+
+/** The models failed, not the visitor: worth one more try before showing an error. */
+const MODEL_ERRORS = new Set(['llm-failed', 'llm-bad-json', 'shape-invalid'])
+
+export async function generateKit(idea: string): Promise<ApiResult<WrittenKit>> {
+  const first = await postJson<WrittenKit>('/api/kit/generate', { idea })
+  if (first.ok || !MODEL_ERRORS.has(first.error)) return first
+  return postJson<WrittenKit>('/api/kit/generate', { idea })
+}
 
 export const regenerateLanding = (brief: KitBrief) =>
   postJson<{ landing: LandingContent }>('/api/kit/generate', { block: 'landing', brief })
@@ -141,8 +148,15 @@ const MESSAGES: Record<string, string> = {
   'mirror-too-large': 'This kit is too large to publish. Shorten the text and try again.',
   'rpc-error': 'The Solana network did not answer. Try again.',
   'deploy-pending': 'Your last deploy may still land. Try again in a minute.',
+  'not-enough-sol': 'This wallet doesn’t have enough SOL for the launch. Nothing was charged. Add some, or pick a smaller dev-buy.',
+  'would-fail': 'A test run of this launch failed, so it was stopped. Nothing was charged. Try again in a minute.',
+  'launch-expired': 'That took too long, so nothing was sent or charged. Try again in a minute.',
+  'wallet-changed-tx': 'Your wallet changed the transaction, so it was not sent. Nothing was charged. Try another wallet.',
+  'wallet-not-signed': 'The wallet’s signature is missing, so nothing was sent or charged. Try again.',
+  'bad-transaction': 'The wallet returned something we can’t read. Nothing was sent or charged. Try again.',
   busy: 'Another update is running. Try again in a few seconds.',
   'lock-lost': 'That took too long. Try again.',
+  'too-many-tries': 'Too many tries from this network. Wait a few minutes and try again.',
   'address-not-shown':
     "The page doesn't show this coin's address yet. Wait a minute and press Republish. If it still doesn't, check the coin on pump.fun and write to @solborn_xyz.",
   'sdk-failed': 'The pump.fun transaction could not be built. Nothing was charged. Try again.',
@@ -157,7 +171,7 @@ const MESSAGES: Record<string, string> = {
   'upload-refused': 'This picture breaks the content rules (nudity, gore or hate symbols). Pick another one.',
   'image-too-large': 'That picture is too big. Try a smaller file.',
   'image-not-jpeg': 'Couldn’t read that file as a picture. Try a PNG or JPG.',
-  'image-daily-cap': 'SolBorn has drawn its pictures for today. Try again tomorrow.',
+  'image-daily-cap': 'Pictures are used up for today, uploads too. They come back at midnight UTC.',
   'address-mismatch':
     'The page was saved, but the server has a different contract address than this kit. Check the coin on pump.fun before doing anything else.',
 }

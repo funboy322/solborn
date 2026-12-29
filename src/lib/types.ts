@@ -57,6 +57,8 @@ export interface MemecoinBrief {
   ticker: string
   /** pump.fun / mint contract address if launched, optional pre-launch. */
   contractAddress?: string
+  /** Set by the server when a coin launched elsewhere got its page through /bring. */
+  brought?: true
   /** One-line vibe — "satirical", "wholesome cult", "anti-trend", etc. */
   vibe: string
   /** Who the coin is for / target community. */

@@ -5,16 +5,17 @@
  *
  * Flow:
  *   1. Confirmation card. Explains: real mainnet tx, ~0.02 SOL, no reversal.
- *   2. Prepare: POST /api/pump/prepare-create. The server picks the mint and
- *      returns the tx already signed by the mint keypair.
- *   3. Sign: the user wallet adds the fee payer signature via useSolanaSigner
+ *   2. Prepare: POST /api/pump/prepare-create. The server picks the mint,
+ *      test-runs the tx and returns it unsigned.
+ *   3. Sign: the user wallet signs first via useSolanaSigner (Phantom warns
+ *      when it doesn't), then POST /api/pump/cosign adds the mint's signature.
  *   4. Broadcast + confirm on mainnet.
  *   5. On success:
  *        - report the mint to the caller (onSuccess), which saves it
  *        - sync to Redis mirror so <slug>.solborn.xyz updates
  *        - show link to pump.fun/coin/<mint>
  *
- * The server generates the mint keypair, signs for it and drops it; the
+ * The server generates the mint keypair, signs once and drops it; the
  * browser never holds a mint key.
  * If the tx fails after signing, no state changes anywhere.
  */
@@ -30,7 +31,7 @@ import { useSolanaSigner } from '@/lib/hooks/useSolanaSigner'
 import { SUBDOMAIN_AUTH_TTL_MS, signSubdomainAuth, type SubdomainAuth } from '@/lib/subdomain-auth'
 import { BETA_FREE_LAUNCHES, chargedFeeSol, launchFeeSol } from '@/lib/launch-fee'
 import { useSbornHolder } from '@/lib/hooks/useSbornHolder'
-import { kitErrorMessage } from '@/lib/kit-api'
+import { kitErrorMessage, postJson } from '@/lib/kit-api'
 import { isMintAddress } from '@/lib/mint-address'
 import { hasValidSignature } from '@/lib/pump/verify-signature'
 import type { ProductMirror } from '@/lib/redis'
@@ -39,6 +40,10 @@ import type { GeneratedProject } from '@/lib/types'
 interface DeployTokenModalProps {
   project: GeneratedProject
   subdomain: string
+  /** False when the address still has to be claimed; the deploy claims it first. */
+  claimed: boolean
+  /** The address now belongs to the wallet. saved is false when its page did not save. */
+  onClaimed: (saved: boolean) => void
   /** Public mirror to write for a given project state, before and after the deploy. */
   mirrorFor: (project: GeneratedProject) => ProductMirror
   onClose: () => void
@@ -77,10 +82,31 @@ const CLIENT_RPC =
   (typeof process !== 'undefined' && process.env.NEXT_PUBLIC_HELIUS_RPC_MAINNET) ||
   clusterApiUrl('mainnet-beta')
 
+const toBase64 = (bytes: Uint8Array) => btoa(Array.from(bytes, (b) => String.fromCharCode(b)).join(''))
+const fromBase64 = (text: string) => VersionedTransaction.deserialize(Uint8Array.from(atob(text), (c) => c.charCodeAt(0)))
+
+/** Get the mint's signature. Asks twice when the answer is lost: the server repeats itself. */
+async function cosign(subdomain: string, tx: VersionedTransaction): Promise<{ tx: VersionedTransaction } | { message: string }> {
+  const body = JSON.stringify({ subdomain, txBase64: toBase64(tx.serialize()) })
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const res = await fetch('/api/pump/cosign', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body })
+      const answer = (await res.json()) as { txBase64?: string; error?: string }
+      if (res.ok && answer.txBase64) return { tx: fromBase64(answer.txBase64) }
+      return { message: kitErrorMessage(answer.error ?? `http-${res.status}`) }
+    } catch (e) {
+      console.warn('[deploy] cosign failed', e)
+    }
+  }
+  return { message: 'Couldn’t reach SolBorn to finish the launch. Nothing was sent or charged. Try again.' }
+}
+
 export function DeployTokenModal({
   mirrorFor,
   project,
   subdomain,
+  claimed,
+  onClaimed,
   onClose,
   onSuccess,
 }: DeployTokenModalProps) {
@@ -98,7 +124,7 @@ export function DeployTokenModal({
 
   async function handleDeploy() {
     if (!signer.connected || !signer.publicKey || !signer.signTransaction) {
-      setState({ kind: 'error', message: 'Connect a wallet first (Phantom or Privy).' })
+      setState({ kind: 'error', message: 'Connect a wallet first.' })
       return
     }
 
@@ -107,31 +133,39 @@ export function DeployTokenModal({
     // The server reads name+ticker+description from the Redis mirror. If the
     // owner edited any of those since the last Republish, the mirror is stale
     // and prepare-create would either fail (ticker-missing) or bake the OLD
-    // metadata into the mint. Sync first, ignore errors (best-effort — if the
-    // caller isn't the owner, sync 403s but prepare-create still works when
-    // the mirror already has a ticker).
-    // One wallet signature authorises the sync; it is reused after the deploy
-    // (valid for 5 min). If the user declines, skip the syncs and carry on.
-    let syncAuth: SubdomainAuth | null = null
+    // metadata into the mint. So save the page first, and stop if that fails.
+    // One wallet signature (valid for 5 min) authorises the claim, the sync,
+    // the prepare-create call and the sync after the deploy. prepare-create
+    // refuses to build a transaction without it, so a declined signature stops here.
+    let syncAuth: SubdomainAuth
     try {
       syncAuth = await signSubdomainAuth(signer, 'sync', subdomain)
     } catch (e) {
-      console.warn('[deploy] sync signature declined, skipping mirror sync', e)
+      console.warn('[deploy] signature declined', e)
+      setState({ kind: 'error', message: 'The wallet did not sign. Nothing was sent.' })
+      return
     }
 
-    try {
-      if (syncAuth) await fetch('/api/subdomain/sync', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          subdomain,
-          ownerWallet: signer.walletAddress,
-          mirror: mirrorFor(project),
-          auth: syncAuth,
-        }),
-      })
-    } catch (e) {
-      console.warn('[deploy] pre-deploy mirror sync failed, continuing', e)
+    const page = { subdomain, ownerWallet: signer.walletAddress, mirror: mirrorFor(project), auth: syncAuth }
+    let saved = false
+    if (!claimed) {
+      const res = await postJson('/api/subdomain/claim', page)
+      if (!res.ok && res.error !== 'mirror-write-failed') {
+        setState({ kind: 'error', message: `${kitErrorMessage(res.error, res.retryInMs)} Nothing was charged.` })
+        return
+      }
+      saved = res.ok
+      onClaimed(saved)
+    }
+    if (!saved) {
+      const res = await postJson('/api/subdomain/sync', page)
+      if (!res.ok) {
+        setState({
+          kind: 'error',
+          message: `Your coin page did not save, so the launch stopped. ${kitErrorMessage(res.error, res.retryInMs)} Nothing was charged.`,
+        })
+        return
+      }
     }
 
     let prepared: {
@@ -149,6 +183,7 @@ export function DeployTokenModal({
           subdomain,
           userPubkey: signer.publicKey.toBase58(),
           devBuySol,
+          auth: syncAuth,
         }),
       })
       if (!res.ok) {
@@ -184,11 +219,7 @@ export function DeployTokenModal({
 
     let signedTx: VersionedTransaction
     try {
-      const raw = Uint8Array.from(atob(prepared.txBase64), (c) => c.charCodeAt(0))
-      // The server generated the mint and already signed for it; the wallet
-      // adds the fee payer's signature and must keep the mint's.
-      const tx = VersionedTransaction.deserialize(raw)
-      signedTx = await signer.signTransaction(tx)
+      signedTx = await signer.signTransaction(fromBase64(prepared.txBase64))
     } catch (e) {
       setState({
         kind: 'error',
@@ -197,14 +228,19 @@ export function DeployTokenModal({
       return
     }
 
-    // The mint signature was made by the server over the exact message; if
-    // the wallet changed the message or dropped it, the deploy would fail.
-    if (!hasValidSignature(signedTx, prepared.mintPubkey)) {
-      setState({ kind: 'error', message: "Your wallet changed the transaction; it can't be sent." })
+    setState({ kind: 'broadcasting' })
+
+    // The mint signs what the wallet returned, which may carry safety checks the wallet added.
+    const cosigned = await cosign(subdomain, signedTx)
+    if ('message' in cosigned) {
+      setState({ kind: 'error', message: cosigned.message })
       return
     }
-
-    setState({ kind: 'broadcasting' })
+    signedTx = cosigned.tx
+    if (!hasValidSignature(signedTx, prepared.mintPubkey)) {
+      setState({ kind: 'error', message: 'The launch came back unsigned. Nothing was sent. Try again.' })
+      return
+    }
 
     const connection = new Connection(CLIENT_RPC, 'confirmed')
     let signature: string
@@ -289,7 +325,7 @@ export function DeployTokenModal({
         },
       }
       // Re-sign if the earlier signature is about to expire (slow confirmation).
-      if (!syncAuth || Date.now() - syncAuth.issuedAt > SUBDOMAIN_AUTH_TTL_MS - 60_000) {
+      if (Date.now() - syncAuth.issuedAt > SUBDOMAIN_AUTH_TTL_MS - 60_000) {
         syncAuth = await signSubdomainAuth(signer, 'sync', subdomain)
       }
       const syncRes = await fetch('/api/subdomain/sync', {
@@ -327,11 +363,11 @@ export function DeployTokenModal({
         aria-hidden="true"
         tabIndex={-1}
         onClick={close}
-        className="absolute inset-0 bg-[#0A0A0A]/60"
+        className="absolute inset-0 bg-black/60"
       />
 
-      <div className="relative max-h-[calc(100vh-2rem)] w-full max-w-lg overflow-y-auto border-[1.5px] border-[#0A0A0A] bg-white text-[#0A0A0A]">
-        <div className="flex items-center justify-between gap-4 border-b border-[#DADADA] px-5 py-4">
+      <div className="relative max-h-[calc(100vh-2rem)] w-full max-w-lg overflow-y-auto border-[1.5px] border-ink bg-page text-ink">
+        <div className="flex items-center justify-between gap-4 border-b border-line px-5 py-4">
           <h2 id="deploy-title" className="m-0 text-lg font-extrabold leading-tight">
             Deploy ${ticker} on pump.fun
           </h2>
@@ -340,7 +376,7 @@ export function DeployTokenModal({
             onClick={close}
             disabled={inFlight}
             aria-label="Close"
-            className="px-2 text-2xl leading-none text-[#555555] hover:text-[#0A0A0A] disabled:opacity-30"
+            className="px-2 text-2xl leading-none text-muted hover:text-ink disabled:opacity-30"
           >
             ×
           </button>
@@ -349,12 +385,12 @@ export function DeployTokenModal({
         <div className="space-y-5 p-5 sm:p-6">
           {state.kind === 'confirm' && (
             <>
-              <p className="m-0 border-l-[3px] border-[#0A0A0A] pl-3 text-sm leading-relaxed">
+              <p className="m-0 border-l-[3px] border-ink pl-3 text-sm leading-relaxed">
                 Real Solana mainnet transaction. Once confirmed the coin is permanent: it cannot be
                 renamed or undone, and your wallet becomes the coin creator.
               </p>
 
-              <dl className="m-0 space-y-2 border-y border-[#DADADA] py-4">
+              <dl className="m-0 space-y-2 border-y border-line py-4">
                 <Row label="Name" value={project.name} />
                 <Row label="Ticker" value={`$${ticker}`} />
                 <Row label="Metadata" value={`solborn.xyz/api/pump/metadata/${subdomain}`} mono />
@@ -363,7 +399,7 @@ export function DeployTokenModal({
 
               <fieldset className="m-0 border-0 p-0">
                 <legend className="text-sm font-bold">Dev-buy</legend>
-                <p className="m-0 mt-1 text-xs text-[#555555]">
+                <p className="m-0 mt-1 text-xs text-muted">
                   Buy your own coin in the same transaction.
                 </p>
                 <div className="mt-3 grid grid-cols-4 gap-2">
@@ -377,8 +413,8 @@ export function DeployTokenModal({
                         onClick={() => setDevBuySol(p.sol)}
                         className={`min-h-11 border-[1.5px] px-2 text-xs font-bold ${
                           active
-                            ? 'border-[#0A0A0A] bg-[#0A0A0A] text-white'
-                            : 'border-[#DADADA] bg-white text-[#0A0A0A] hover:border-[#0A0A0A]'
+                            ? 'border-ink bg-ink text-page'
+                            : 'border-line bg-page text-ink hover:border-ink'
                         }`}
                       >
                         {p.label}
@@ -386,14 +422,14 @@ export function DeployTokenModal({
                     )
                   })}
                 </div>
-                <p className="m-0 mt-3 text-xs leading-relaxed text-[#555555]">
+                <p className="m-0 mt-3 text-xs leading-relaxed text-muted">
                   Fair means no dev-buy: no dev bag, all supply on the curve. Any other option
                   spends that SOL to buy ${ticker} in the same transaction, so the coin starts with
                   liquidity and you hold the first bag.
                 </p>
               </fieldset>
 
-              <dl className="m-0 space-y-2 border-t border-[#DADADA] pt-4">
+              <dl className="m-0 space-y-2 border-t border-line pt-4">
                 <Row label="pump.fun create, about" value={`${CREATE_FEE_SOL} SOL`} />
                 <Row
                   label={
@@ -409,8 +445,8 @@ export function DeployTokenModal({
                 <Row label="Total, about" value={`${Number(totalCostSol.toFixed(3))} SOL`} strong />
               </dl>
 
-              <p className="m-0 text-xs leading-relaxed text-[#555555]">
-                Your wallet usually asks twice: first a free message so your coin page can show the address,
+              <p className="m-0 text-xs leading-relaxed text-muted">
+                Your wallet usually asks twice: first a free message that saves your coin page,
                 then the transaction. We never see your keys. The coin&apos;s mint key is made for
                 this one transaction and thrown away, so the coin can only be created by this exact
                 transaction.
@@ -438,7 +474,7 @@ export function DeployTokenModal({
             <>
               <p
                 role="alert"
-                className="m-0 border-l-[3px] border-[#B42318] pl-3 text-sm font-bold leading-relaxed text-[#B42318]"
+                className="m-0 border-l-[3px] border-danger pl-3 text-sm font-bold leading-relaxed text-danger"
               >
                 {state.message}
               </p>
@@ -459,12 +495,12 @@ export function DeployTokenModal({
 
           {state.kind === 'already-live' && (
             <>
-              <div className="border-l-[3px] border-[#1F4BFF] pl-3">
+              <div className="border-l-[3px] border-accent-ink pl-3">
                 <p className="m-0 text-base font-extrabold">This coin is already live</p>
-                <p className="m-0 mt-1 break-all font-mono text-xs text-[#555555]">
+                <p className="m-0 mt-1 break-all font-mono text-xs text-muted">
                   {state.mintAddress}
                 </p>
-                <p className="m-0 mt-2 text-sm text-[#555555]">
+                <p className="m-0 mt-2 text-sm text-muted">
                   An earlier deploy went through. Nothing new was sent or charged.
                 </p>
               </div>
@@ -486,9 +522,9 @@ export function DeployTokenModal({
 
           {state.kind === 'done' && (
             <>
-              <div className="border-l-[3px] border-[#1F4BFF] pl-3">
+              <div className="border-l-[3px] border-accent-ink pl-3">
                 <p className="m-0 text-base font-extrabold">${ticker} is live on pump.fun</p>
-                <p className="m-0 mt-1 break-all font-mono text-xs text-[#555555]">
+                <p className="m-0 mt-1 break-all font-mono text-xs text-muted">
                   {state.mintAddress}
                 </p>
                 {receivedTokens && (
@@ -559,7 +595,7 @@ function Row({
 }) {
   return (
     <div className="flex items-baseline justify-between gap-3">
-      <dt className={`text-xs ${strong ? 'font-bold text-[#0A0A0A]' : 'text-[#555555]'}`}>{label}</dt>
+      <dt className={`text-xs ${strong ? 'font-bold text-ink' : 'text-muted'}`}>{label}</dt>
       <dd
         className={`m-0 max-w-[65%] truncate text-right tabular-nums ${
           mono ? 'font-mono text-xs' : 'text-sm'
@@ -586,14 +622,14 @@ function ProgressBlock({ state }: { state: FlowState }) {
       <div className="flex items-center gap-3">
         <span
           aria-hidden="true"
-          className="h-4 w-4 animate-spin rounded-full border-2 border-[#1F4BFF] border-t-transparent"
+          className="h-4 w-4 animate-spin rounded-full border-2 border-accent-ink border-t-transparent"
         />
         <p className="m-0 text-sm font-bold">{label}…</p>
       </div>
       {state.kind === 'confirming' && (
-        <p className="m-0 truncate font-mono text-xs text-[#555555]">tx: {state.signature}</p>
+        <p className="m-0 truncate font-mono text-xs text-muted">tx: {state.signature}</p>
       )}
-      <p className="m-0 text-xs leading-relaxed text-[#555555]">
+      <p className="m-0 text-xs leading-relaxed text-muted">
         Don&apos;t close this window. Confirmation usually takes 10–20 seconds on mainnet.
       </p>
     </div>

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { kitErrorMessage } from '@/lib/kit-api'
+import { generateKit, kitErrorMessage } from '@/lib/kit-api'
 
 test('rate limit message says when generation unlocks', () => {
   assert.equal(
@@ -51,4 +51,38 @@ test('busy names the wait; lock-lost and address-not-shown have their own senten
     kitErrorMessage('address-not-shown'),
     "The page doesn't show this coin's address yet. Wait a minute and press Republish. If it still doesn't, check the coin on pump.fun and write to @solborn_xyz.",
   )
+})
+
+/** Answers fetch from a list and counts the calls. */
+async function withAnswers(answers: [number, unknown][], run: () => Promise<void>) {
+  const real = globalThis.fetch
+  let calls = 0
+  globalThis.fetch = (async () => {
+    const [status, body] = answers[Math.min(calls++, answers.length - 1)]
+    return new Response(JSON.stringify(body), { status })
+  }) as typeof fetch
+  try {
+    await run()
+  } finally {
+    globalThis.fetch = real
+  }
+  return calls
+}
+
+test('a kit the models failed is asked for once more', async () => {
+  const calls = await withAnswers([[502, { error: 'llm-failed' }], [200, { brief: {} }]], async () => {
+    assert.equal((await generateKit('a frog')).ok, true)
+  })
+  assert.equal(calls, 2)
+})
+
+test('a second model failure is shown, and a rate limit is never retried', async () => {
+  const twice = await withAnswers([[502, { error: 'shape-invalid' }]], async () => {
+    assert.deepEqual(await generateKit('a frog'), { ok: false, error: 'shape-invalid', retryInMs: undefined })
+  })
+  assert.equal(twice, 2)
+  const once = await withAnswers([[429, { error: 'rate-limited', retryInMs: 5 }]], async () => {
+    assert.equal((await generateKit('a frog')).ok, false)
+  })
+  assert.equal(once, 1)
 })

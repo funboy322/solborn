@@ -11,9 +11,9 @@ export const metadata: Metadata = {
   robots: { index: true, follow: true },
 }
 
-const LAST_UPDATED = '2026-12-22'
+const LAST_UPDATED = '2026-12-29'
 
-const linkClass = 'font-bold text-[#0A0A0A] underline underline-offset-2'
+const linkClass = 'font-bold text-ink underline underline-offset-2'
 
 function Ext({ href, children }: { href: string; children: React.ReactNode }) {
   return (
@@ -28,13 +28,13 @@ export default function PrivacyPage() {
     <KitShell>
       <SiteHeader />
       <main className="max-w-[760px] pb-24 pt-10">
-        <p className="m-0 text-[13px] text-[#8C8C8C]">(Privacy)</p>
+        <p className="m-0 text-[13px] text-muted">(Privacy)</p>
         <h1 className="m-0 mt-2 text-[clamp(40px,7vw,72px)] font-black leading-[0.95] tracking-[-0.03em]">
           Privacy policy
         </h1>
-        <p className="m-0 mt-4 text-[13px] text-[#555555]">Last updated: {LAST_UPDATED}</p>
+        <p className="m-0 mt-4 text-[13px] text-muted">Last updated: {LAST_UPDATED}</p>
 
-        <div className="mt-12 space-y-10 text-[16px] leading-relaxed text-[#3A3A3A]">
+        <div className="mt-12 space-y-10 text-[16px] leading-relaxed text-soft">
           <Section title="Short version">
             <p className="m-0">
               Your drafts stay in your browser. What you publish (a coin page) is public, and so is
@@ -51,6 +51,7 @@ export default function PrivacyPage() {
                 site data for solborn.xyz deletes the local copy, not a claimed page.
               </li>
               <li>Which wallet app you chose, so it can reconnect.</li>
+              <li>Whether you picked the light or the dark theme, in a cookie shared by our coin pages.</li>
               <li>
                 If you sign in with Privy, Privy&apos;s own session and identifiers. Privy&apos;s
                 code loads on our pages even if you do not sign in.
@@ -77,6 +78,18 @@ export default function PrivacyPage() {
                 address as owner and whether that wallet held $SBORN when you last published.
                 Anyone who knows your wallet address can list your pages and read these, which is
                 also how you see your kits on another device.
+              </li>
+              <li>
+                <strong>Walking in the village</strong> shows your pet to other visitors for a day: its
+                made-up name, its look and the last house it stopped at. No wallet or address is
+                shown. To count people and not clicks, we keep a scrambled form of your IP address
+                for two days.
+              </li>
+              <li>
+                <strong>An OG hat</strong> ties its number to your wallet address for good. We also
+                keep a scrambled form of your IP address with it, so one person can&apos;t take
+                several. If you put the hat in your wallet as an NFT, its number and your wallet address
+                are public on Solana for good.
               </li>
               <li>
                 <strong>When you start a deploy</strong> we keep the new coin&apos;s address and
@@ -109,6 +122,14 @@ export default function PrivacyPage() {
               <li>
                 <strong>pump.fun</strong> shows your coin and reads its name, description, image and
                 links from solborn.xyz.
+              </li>
+              <li>
+                <strong>GeckoTerminal</strong> sees your IP address and which coin you picked when the chart
+                run reads its prices from your browser.
+              </li>
+              <li>
+                <strong>DexScreener</strong> draws the $SBORN chart on the home page. When you scroll to it, it
+                sees your IP address and may set its own cookies.
               </li>
               <li>
                 <strong>Groq, Upstash and Helius</strong> see the data described above for their
@@ -173,7 +194,7 @@ export default function PrivacyPage() {
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section>
-      <h2 className="m-0 mb-3 text-[22px] font-extrabold tracking-[-0.01em] text-[#0A0A0A]">{title}</h2>
+      <h2 className="m-0 mb-3 text-[22px] font-extrabold tracking-[-0.01em] text-ink">{title}</h2>
       {children}
     </section>
   )

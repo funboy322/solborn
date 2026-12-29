@@ -1,5 +1,5 @@
 /**
- * Draws the SolBorn icon (black square, white heavy "S", blue bar) and writes
+ * Draws the SolBorn icon (purple square, white heavy "S", black bar) and writes
  * every icon file the site uses. Rerun after changing the design:
  *
  *   npx tsx scripts/make-icons.tsx
@@ -31,13 +31,13 @@ async function main() {
           flexDirection: 'column',
           alignItems: 'center',
           justifyContent: 'center',
-          background: '#0A0A0A',
+          background: '#6B2FD9',
           color: '#FFFFFF',
           fontFamily: 'Inter Tight',
         }}
       >
         <div style={{ display: 'flex', fontSize: 470, fontWeight: 900, lineHeight: 0.8, marginTop: -40 }}>S</div>
-        <div style={{ display: 'flex', width: 300, height: 52, marginTop: 44, background: '#1F4BFF' }} />
+        <div style={{ display: 'flex', width: 300, height: 52, marginTop: 44, background: '#0A0A0A' }} />
       </div>
     ),
     { width: size, height: size, fonts: [{ name: 'Inter Tight', data: font, weight: 900, style: 'normal' }] },

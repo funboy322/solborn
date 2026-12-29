@@ -61,8 +61,9 @@ $SBORN, the house coin, has its own page at [sborn.solborn.xyz](https://sborn.so
 
 ## Safety built in
 
-- **The server creates the mint.** It generates the coin's mint key and signs the transaction with
-  it, then throws the key away. The coin can only be created by that one transaction.
+- **Your wallet signs first.** The server builds the launch, test-runs it and hands it over unsigned.
+  After you sign, it checks the transaction still does the same thing, adds the coin's mint
+  signature once and throws the mint key away. An unused key is gone in 3 minutes.
 - **One launch per page.** A per-page lock and a pending-deploy record stop a second launch while the
   first one can still land. A landed coin is recorded from the chain, not from the browser.
 - **Wallet signatures for changes.** Claiming and updating a page need a signature from the owning

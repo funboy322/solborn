@@ -14,7 +14,9 @@
 
 import { NextRequest, NextResponse } from 'next/server'
 import { getRedis, isRedisConfigured } from '@/lib/redis'
+import { countStep } from '@/lib/funnel'
 import { clientIp, hitRateLimit } from '@/lib/rate-limit'
+import { cleanBrief, cleanLanding, cleanThread } from '@/lib/ai/claims'
 import { generateJson } from '@/lib/ai/generate-json'
 import {
   KIT_VOICE,
@@ -45,13 +47,23 @@ function bad(error: string, status = 400, extra: Record<string, unknown> = {}) {
   return NextResponse.json({ error, ...extra }, { status })
 }
 
+/** Counted, so a broken generator shows up in the funnel report. */
+async function kitFailed(error: string) {
+  await countStep('kitfail')
+  return bad(error, 502)
+}
+
 const landingFor = (brief: KitBrief) =>
-  generateJson(buildLandingPrompt(projectFromBrief(brief), KIT_VOICE), (raw) =>
-    normaliseLanding(raw, ''),
-  )
+  generateJson(buildLandingPrompt(projectFromBrief(brief), KIT_VOICE), (raw) => {
+    const landing = normaliseLanding(raw, '')
+    return landing && cleanLanding(landing, brief)
+  })
 
 const threadFor = (brief: KitBrief) =>
-  generateJson(buildThreadPrompt(projectFromBrief(brief), KIT_VOICE), normaliseThread)
+  generateJson(buildThreadPrompt(projectFromBrief(brief), KIT_VOICE), (raw) => {
+    const thread = normaliseThread(raw)
+    return thread && cleanThread(thread, brief)
+  })
 
 export async function POST(req: NextRequest) {
   let body: Body
@@ -98,12 +110,20 @@ export async function POST(req: NextRequest) {
     return thread.ok ? NextResponse.json({ thread: thread.value }) : bad(thread.error, 502)
   }
 
-  const brief = await generateJson(buildKitBriefPrompt(idea), normaliseKitBrief, 600)
-  if (!brief.ok) return bad(brief.error, 502)
+  const brief = await generateJson(
+    buildKitBriefPrompt(idea),
+    (raw) => {
+      const b = normaliseKitBrief(raw)
+      return b && cleanBrief(b)
+    },
+    600,
+  )
+  if (!brief.ok) return kitFailed(brief.error)
 
   const [landing, thread] = await Promise.all([landingFor(brief.value), threadFor(brief.value)])
-  if (!landing.ok) return bad(landing.error, 502)
-  if (!thread.ok) return bad(thread.error, 502)
+  if (!landing.ok) return kitFailed(landing.error)
+  if (!thread.ok) return kitFailed(thread.error)
 
+  await countStep('kit')
   return NextResponse.json({ brief: brief.value, landing: landing.value, thread: thread.value })
 }

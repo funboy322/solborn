@@ -8,8 +8,9 @@ import { ImageResponse } from 'next/og'
 import { getProductMirror, isRedisConfigured } from '@/lib/redis'
 import { houseMirror } from '@/lib/house-coin'
 import { isMintAddress } from '@/lib/mint-address'
+import { getCoinStatsBatch } from '@/lib/pump/coin-stats-server'
 import { OG_FONT_FAMILY, ogFonts } from '@/lib/og-font'
-import { isImageId } from '@/lib/coin-image'
+import { imageMime, isImageId } from '@/lib/coin-image'
 import { imageBackend, loadCoinImage } from '@/lib/coin-image-store'
 
 export const runtime = 'nodejs'
@@ -45,7 +46,9 @@ async function pictureDataUrl(imageId: unknown): Promise<string | null> {
   if (!isImageId(imageId)) return null
   const backend = await imageBackend()
   const bytes = backend ? await loadCoinImage(backend, imageId).catch(() => null) : null
-  return bytes ? `data:image/jpeg;base64,${Buffer.from(bytes).toString('base64')}` : null
+  const mime = bytes && imageMime(new Uint8Array(bytes))
+  // The card renderer can't read WebP: such a coin gets the card without its picture.
+  return mime && mime !== 'image/webp' ? `data:${mime};base64,${Buffer.from(bytes).toString('base64')}` : null
 }
 
 function fallback() {
@@ -84,8 +87,14 @@ export async function GET(_req: Request, { params }: RouteProps) {
   const name = (str(project.name) ?? subdomain).slice(0, 40)
   const ticker = `$${(str(brief?.ticker) ?? name).toUpperCase().slice(0, 10)}`
   const tagline = (str(project.tagline) ?? str(project.description) ?? '').slice(0, 120)
-  const live = isMintAddress(brief?.contractAddress)
-  const [fonts, picture] = await Promise.all([ogFonts(), pictureDataUrl(brief?.imageId)])
+  const mint = str(brief?.contractAddress)
+  const live = isMintAddress(mint)
+  const [fonts, picture, stats] = await Promise.all([
+    ogFonts(),
+    pictureDataUrl(brief?.imageId),
+    mint && live ? getCoinStatsBatch([mint]) : null,
+  ])
+  const graduated = Boolean(mint && stats?.[mint]?.graduated)
 
   return new ImageResponse(
     (
@@ -135,8 +144,8 @@ export async function GET(_req: Request, { params }: RouteProps) {
             )}
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 24, fontSize: 28, fontWeight: 700 }}>
-            <div style={{ display: 'flex', width: 96, height: 12, background: '#1f4bff' }} />
-            <span>{live ? 'Live on pump.fun' : 'Not launched yet'}</span>
+            <div style={{ display: 'flex', width: 96, height: 12, background: '#6b2fd9' }} />
+            <span>{graduated ? 'Graduated to PumpSwap' : live ? 'Live on pump.fun' : 'Not launched yet'}</span>
           </div>
         </div>
         {picture && (

@@ -1,6 +1,6 @@
 /**
  * Pixel pet for a coin, drawn on a 24x24 grid: black outline on white, one
- * blue accent, like an old LCD toy. Pure: the same inputs always give the
+ * purple accent, like an old LCD toy. Pure: the same inputs always give the
  * same pixels, so server and client draw the same creature.
  *
  * stage 0 egg (not launched) → 1-4 grows with the bonding curve → 5 graduated.
@@ -12,7 +12,10 @@ export const GRID = 24
 export type PetStage = 0 | 1 | 2 | 3 | 4 | 5
 export type PetMood = 'happy' | 'calm' | 'hungry' | 'asleep'
 
-/** 'k' black, 'b' blue accent, 'w' white fill (covers what's behind). */
+/** The first 50 beta pets were promised blue for good, so they keep it whatever the accent is. */
+export const petInk = (beta = false) => ({ k: '#0A0A0A', b: beta ? '#1F4BFF' : '#6B2FD9', w: '#FFFFFF' }) as const
+
+/** 'k' black, 'b' accent, 'w' white fill (covers what's behind). */
 export type Ink = 'k' | 'b' | 'w'
 
 export interface Pixel {
@@ -151,7 +154,7 @@ function stamp(c: Canvas, rows: string[], bottom: number): Box {
 
 function egg(c: Canvas, look: PetLook) {
   const box = stamp(c, SHAPES.egg, 21 - look.frame)
-  // Three blue speckles inside the shell, placed by variant.
+  // Three accent speckles inside the shell, placed by variant.
   const spots = [
     [3, 3],
     [6, 5],
@@ -351,7 +354,7 @@ function drawPet(look: PetLook): Pixel[] {
 /** The pixels as an SVG string, `scale` screen pixels per grid pixel. */
 export function petSvg(look: PetLook, scale = 8): string {
   const size = GRID * scale
-  const color = { k: '#0A0A0A', b: '#1F4BFF', w: '#FFFFFF' }
+  const color = petInk(look.beta)
   const rects = petPixels(look)
     .map((p) => `<rect x="${p.x * scale}" y="${p.y * scale}" width="${scale}" height="${scale}" fill="${color[p.ink]}"/>`)
     .join('')

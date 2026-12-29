@@ -50,7 +50,7 @@ export async function petCounts(slug: string, now = Date.now()): Promise<PetCoun
 }
 
 /** One pat from `visitor` (the rate-limit visitor key). */
-export async function addPat(slug: string, visitor: string, now = Date.now()): Promise<PetCounts> {
+export async function addPat(slug: string, visitor: string, now = Date.now()): Promise<PetCounts & { newFan: boolean }> {
   const day = dayOf(now)
   const redis = getRedis()
   const tx = redis.multi()
@@ -64,7 +64,7 @@ export async function addPat(slug: string, visitor: string, now = Date.now()): P
     await redis.expire(boardKey(day), TTL)
   }
   const [fans, rank] = await Promise.all([redis.scard(fanKey(slug, day)), redis.zrevrank(boardKey(day), slug)])
-  return { pats: Number(pats) || 0, fans: Number(fans) || 0, rank: typeof rank === 'number' ? rank + 1 : null }
+  return { pats: Number(pats) || 0, fans: Number(fans) || 0, rank: typeof rank === 'number' ? rank + 1 : null, newFan: added === 1 }
 }
 
 /** Today's most loved coins, most fans first. Empty on any Redis error. */

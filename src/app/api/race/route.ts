@@ -12,6 +12,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { isRedisConfigured } from '@/lib/redis'
 import { playerName, type RacePick } from '@/lib/race'
 import { playerPet } from '@/lib/pet/player-pet'
+import { peekTama } from '@/lib/pet/tama-store'
+import { hearts, tamaMood, tamaMoodText } from '@/lib/pet/tama'
 import { currentRound, playerStats, publicIdOf, recentPicks, settleDue, topPlayers } from '@/lib/race-store'
 import { getCoinStatsBatch } from '@/lib/pump/coin-stats-server'
 import { playerSecret, setPlayerCookie } from '@/lib/race-cookie'
@@ -30,7 +32,7 @@ export async function GET(req: NextRequest) {
     await settleDue(now, { player, picks }).catch((e) =>
       console.error('[race] settle on load failed', e instanceof Error ? e.message : e),
     )
-    const stats = await playerStats(player)
+    const [stats, tama] = await Promise.all([playerStats(player), peekTama(player, now)])
     // Players from before the pet existed: they hatched with their oldest call on record.
     if (!stats.firstAt && picks.length) stats.firstAt = Math.min(...picks.map((p) => p.pickedAt))
 
@@ -58,7 +60,17 @@ export async function GET(req: NextRequest) {
       picks: picks.map((p: RacePick) =>
         p.outcome ? p : { ...p, nowA: progress(p.a.mint), nowB: progress(p.b.mint) },
       ),
-      me: { publicId: player, name: playerName(player), ...stats, pet: playerPet(player, stats, now) },
+      me: {
+        publicId: player,
+        name: playerName(player),
+        ...stats,
+        pet: (() => {
+          const pet = playerPet(player, { ...stats, careDays: tama?.careDays }, now)
+          if (!tama || pet.stage === 0) return pet
+          return { ...pet, mood: tamaMood(tama.needs, now), fed: hearts(tama.needs.food), moodText: tamaMoodText(tama.needs, now) }
+        })(),
+        hasTama: Boolean(tama),
+      },
       board: board.map((b) => ({ publicId: b.player, name: playerName(b.player), won: b.won })),
     })
     if (fresh) setPlayerCookie(res, secret)

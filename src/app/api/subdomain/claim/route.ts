@@ -10,14 +10,16 @@
  * never leaves stale public data.
  *
  * Wallet check: the caller must send `auth` — a wallet signature over
- * (action, slug, wallet, issuedAt) — verified by verifySubdomainAuth. The
+ * (action, slug, wallet, issuedAt) — verified by claimAuthError. The
  * owner wallet is public on-chain, so a bare address proves nothing.
  */
 
 import { isHouseSlug } from '@/lib/house-coin'
+import { countStep } from '@/lib/funnel'
 import { NextRequest, NextResponse } from 'next/server'
 import {
   addWalletSlug,
+  getRedis,
   claimSubdomain,
   getProductMirror,
   isRedisConfigured,
@@ -27,9 +29,10 @@ import {
 } from '@/lib/redis'
 import { isValidMirror, keepDeployedFacts, mirrorTooLarge, stripDeployFacts } from '@/lib/mirror-merge'
 import { getSbornBalance } from '@/lib/sborn-balance'
-import { verifySubdomainAuth } from '@/lib/subdomain-auth-server'
+import { claimAuthError } from '@/lib/claim-auth'
 import type { SubdomainAuth } from '@/lib/subdomain-auth'
 import { isSbornHolder } from '@/lib/sborn'
+import { clientIp, hitRateLimit, visitorKey } from '@/lib/rate-limit'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -44,6 +47,11 @@ interface Body {
 function bad(error: string, status = 400) {
   return NextResponse.json({ ok: false, error }, { status })
 }
+
+// Fresh wallets cost nothing, so a signature alone does not stop one visitor
+// from claiming hundreds of addresses.
+const CLAIMS_PER_HOUR = 20
+const HOUR_MS = 60 * 60 * 1000
 
 function isPlausibleWallet(s: string): boolean {
   return /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(s)
@@ -73,8 +81,16 @@ export async function POST(req: NextRequest) {
   if (!isValidMirror(mirror)) return bad('invalid-mirror')
 
   // Prove the caller controls ownerWallet before anything is written.
-  const authError = verifySubdomainAuth('claim', slug, ownerWallet, body.auth)
+  const authError = claimAuthError(slug, ownerWallet, body.auth)
   if (authError) return bad(authError, 401)
+
+  try {
+    const hits = await hitRateLimit(getRedis(), `subdomain-claim:${visitorKey(clientIp(req))}`, CLAIMS_PER_HOUR, HOUR_MS)
+    if (!hits.ok) return bad('too-many-tries', 429)
+  } catch (e) {
+    console.error('[subdomain/claim] rate limit failed', e instanceof Error ? e.message : e)
+    return bad('redis-error', 502)
+  }
 
   let claimed: boolean
   try {
@@ -129,5 +145,6 @@ export async function POST(req: NextRequest) {
     )
   }
 
+  await countStep('page')
   return NextResponse.json({ ok: true })
 }

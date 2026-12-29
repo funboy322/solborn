@@ -117,3 +117,12 @@ export function dayOf(now: number): number {
 export function idleSince(at: number | null, now = Date.now()): number | null {
   return at ? Math.max(0, now - at) : null
 }
+
+/** The coin page line about its creator's care on /pet; null if they never looked after it. */
+export function creatorCareLine(careAt: number | null, now = Date.now()): string | null {
+  if (!careAt) return null
+  const days = dayOf(now) - dayOf(careAt)
+  if (days <= 0) return 'Its creator looked after it today.'
+  if (days === 1) return 'Its creator looked after it yesterday.'
+  return `Its creator last looked after it ${days} days ago.`
+}

@@ -1,9 +1,9 @@
 /**
- * /api/coin-image/<id> — a coin picture as JPEG. Pictures never change once
+ * /api/coin-image/<id> — a coin picture. Pictures never change once
  * drawn (a new drawing gets a new id), so browsers may keep them for a year.
  */
 
-import { isImageId } from '@/lib/coin-image'
+import { imageMime, isImageId } from '@/lib/coin-image'
 import { imageBackend, loadCoinImage } from '@/lib/coin-image-store'
 
 export const runtime = 'nodejs'
@@ -22,7 +22,7 @@ export async function GET(_req: Request, { params }: Props) {
   if (!bytes) return new Response('Not found', { status: 404 })
   return new Response(bytes, {
     headers: {
-      'Content-Type': 'image/jpeg',
+      'Content-Type': imageMime(new Uint8Array(bytes)) ?? 'image/jpeg',
       'Cache-Control': 'public, max-age=31536000, immutable',
       'Access-Control-Allow-Origin': '*',
     },

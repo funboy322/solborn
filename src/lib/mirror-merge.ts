@@ -36,7 +36,7 @@ export function stripDeployFacts(incoming: ProductMirror): ProductMirror {
   const brief = incoming.project?.memecoinBrief
   if (!brief) return incoming
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const { contractAddress, pumpFunUrl, ...rest } = brief
+  const { contractAddress, pumpFunUrl, brought, ...rest } = brief
   return { ...incoming, project: { ...incoming.project, memecoinBrief: rest } }
 }
 
