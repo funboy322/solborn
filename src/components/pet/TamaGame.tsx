@@ -10,6 +10,7 @@ import { useWalletSignIn } from '@/lib/hooks/useWalletSignIn'
 import { Hearts, PetScreen } from './PetBits'
 import { CandleGame } from './CandleGame'
 import { OgHat } from './OgHat'
+import { PetNft } from './PetNft'
 import type { OgStatus } from '@/lib/village/og-hat'
 import { HouseEditor } from '@/components/village/HouseEditor'
 
@@ -299,6 +300,8 @@ export function TamaGame() {
           </div>
         </div>
       </section>
+
+      {coin?.launched && <PetNft key={coin.slug} slug={coin.slug} ticker={coin.ticker} stage={coin.stage} beta={coin.beta} />}
 
       {og && (
         <OgHat

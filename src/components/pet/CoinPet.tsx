@@ -25,6 +25,8 @@ export interface CoinPetProps {
   careText?: string | null
   /** Show the creator a way to /pet, where they can feed and play with this pet. */
   creatorLink?: boolean
+  /** Where the pet is on Solana, once its creator has taken it as an NFT. */
+  nft?: string | null
 }
 
 /** The coin's pixel pet: animated, with Pet and Play buttons that count toward today's Joy. */
@@ -43,6 +45,7 @@ export function CoinPet({
   betaSlots = 50,
   careText = null,
   creatorLink = false,
+  nft = null,
 }: CoinPetProps) {
   const [fans, setFans] = useState({ fans: initialFans, rank: initialRank })
   const [cheer, setCheer] = useState(false)
@@ -123,6 +126,19 @@ export function CoinPet({
           {note ?? fansLine(fans.fans, fans.rank, ticker)}
         </p>
         {careText && <p className="mt-1 text-sm text-[#555555]">{careText}</p>}
+        {nft && (
+          <p className="mt-1 text-sm text-[#555555]">
+            Its creator keeps it as an NFT.{' '}
+            <a
+              href={`https://core.metaplex.com/explorer/${nft}`}
+              className="text-[#0A0A0A] underline underline-offset-4"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              See it on Solana
+            </a>
+          </p>
+        )}
         {creatorLink && (
           <p className="mt-1 text-sm text-[#555555]">
             Made ${ticker}?{' '}

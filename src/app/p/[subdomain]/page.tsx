@@ -26,6 +26,7 @@ import { ReportPicture } from '@/components/pet/ReportPicture'
 import { creatorCareLine, fedHearts, idleSince, moodLine, petMood, petStage, petVariant, stageLabel } from '@/lib/pet/state'
 import { coinCareAt } from '@/lib/pet/tama-store'
 import { petCounts } from '@/lib/pet/pet-store'
+import { mintedPet } from '@/lib/pet/pet-nft'
 import { betaNumber, BETA_PET_SLOTS } from '@/lib/pet/beta'
 import { HOUSE_WHO_MADE_IT, houseMirror, isHouseSlug } from '@/lib/house-coin'
 
@@ -211,12 +212,13 @@ export default async function PublicSubdomainPage({ params }: Props) {
   const ca = isMintAddress(contract) ? contract : null
   const pumpUrl = ca ? `https://pump.fun/coin/${ca}` : null
   const imageId = isImageId(brief?.imageId) ? brief.imageId : null
-  const [stats, lastActivityAt, counts, beta, careAt] = await Promise.all([
+  const [stats, lastActivityAt, counts, beta, careAt, nft] = await Promise.all([
     ca ? getCoinPageStats(ca) : Promise.resolve(null),
     ca ? getLastActivityAt(ca) : Promise.resolve(null),
     petCounts(subdomain),
     ca && !isHouseSlug(subdomain) && !brief?.brought ? betaNumber(subdomain) : Promise.resolve(null),
     ca ? coinCareAt(subdomain) : Promise.resolve(null),
+    ca ? mintedPet(ca) : Promise.resolve(null),
   ])
   const idleMs = idleSince(lastActivityAt)
   const stage = petStage(Boolean(ca), stats)
@@ -340,6 +342,7 @@ export default async function PublicSubdomainPage({ params }: Props) {
             beta={beta}
             betaSlots={BETA_PET_SLOTS}
             careText={creatorCareLine(careAt)}
+            nft={nft}
             creatorLink={Boolean(ca) && !isHouseSlug(subdomain)}
           />
         </div>
