@@ -44,7 +44,7 @@ categories, age rating). All optional inputs map to values already in
 `config.yaml`:
 
 - Publisher website: `https://solborn.xyz`
-- Publisher email: `landishser49@gmail.com`
+- Publisher email: `grammybill0@gmail.com`
 - License URL: `https://github.com/funboy322/solborn/blob/main/LICENSE`
 - Privacy URL: `https://solborn.xyz/privacy`
 
@@ -72,7 +72,7 @@ The script:
    uploads to Arweave → mints Release NFT → queues for review
 
 Total CLI runtime: 2-4 minutes. Solana Mobile reviews in **2-5 business days**.
-Email at `landishser49@gmail.com`.
+Email at `grammybill0@gmail.com`.
 
 ## After approval
 
