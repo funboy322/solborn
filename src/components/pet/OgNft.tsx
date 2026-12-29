@@ -109,7 +109,7 @@ export function OgNft() {
         <>
           <p className="text-lg leading-snug">
             <strong>Want it in your wallet too?</strong> Your number becomes an NFT. It stays in that wallet: it can’t be
-            sold or sent. About 0.004 SOL goes to Solana and Metaplex, nothing to us.
+            sold or sent. About 0.0025 SOL goes to Solana and Metaplex, nothing to us.
           </p>
           <div className="mt-4">
             {!signer.connected ? (

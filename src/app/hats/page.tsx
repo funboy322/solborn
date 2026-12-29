@@ -42,8 +42,9 @@ export default async function HatsPage() {
     { title: 'What does it cost?', body: 'The hat is free. Signing in is a message and moves nothing.' },
     {
       title: 'Is it an NFT?',
+      href: keys ? `https://core.metaplex.com/explorer/collection/${keys.collection.publicKey.toBase58()}` : undefined,
       body: keys
-        ? 'If you want it to be. It goes to the wallet that earned the number and stays there: it can’t be sold or sent. Solana and Metaplex take about 0.004 SOL, we take nothing.'
+        ? 'If you want it to be. It goes to the wallet that earned the number and stays there: it can’t be sold or sent. Solana and Metaplex take about 0.0025 SOL, we take nothing.'
         : 'It will be, if you want it to. That part is built and not switched on yet. Your number is saved with your wallet, so you can claim a hat now.',
     },
     { title: 'What is it good for?', body: 'Your pet wears it in the village and in the chart run. It promises nothing else.' },
@@ -60,7 +61,17 @@ export default async function HatsPage() {
             {rows.map((r) => (
               <div key={r.title}>
                 <dt className="text-[clamp(22px,2.2vw,28px)] font-extrabold tracking-[-0.02em]">{r.title}</dt>
-                <dd className="m-0 mt-2 max-w-[460px] text-base leading-normal text-[#3A3A3A]">{r.body}</dd>
+                <dd className="m-0 mt-2 max-w-[460px] text-base leading-normal text-[#3A3A3A]">
+                  {r.body}
+                  {r.href && (
+                    <>
+                      {' '}
+                      <a href={r.href} target="_blank" rel="noopener noreferrer" className="font-medium underline underline-offset-4">
+                        See the collection on Solana
+                      </a>
+                    </>
+                  )}
+                </dd>
               </div>
             ))}
           </dl>
