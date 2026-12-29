@@ -16,12 +16,10 @@ const RETIRED_ROUTES = [
 /**
  * Sent with every response. No other site may frame SolBorn (so a page
  * cannot be overlaid to trick a click on Deploy), files are never sniffed
- * into another type, and no full URL leaks to other sites. A full
- * Content-Security-Policy is still to do: Privy and the wallet adapters need
- * a tested allowlist first.
+ * into another type, and no full URL leaks to other sites. Pages get their
+ * Content-Security-Policy from the middleware (src/lib/csp.ts).
  */
 const SECURITY_HEADERS = [
-  { key: 'Content-Security-Policy', value: "frame-ancestors 'none'" },
   { key: 'X-Frame-Options', value: 'DENY' },
   { key: 'X-Content-Type-Options', value: 'nosniff' },
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
@@ -37,7 +35,11 @@ const nextConfig: NextConfig = {
     return RETIRED_ROUTES.map((source) => ({ source, destination: '/', permanent: true }))
   },
   async headers() {
-    return [{ source: '/:path*', headers: SECURITY_HEADERS }]
+    return [
+      { source: '/:path*', headers: SECURITY_HEADERS },
+      // Answers of the API are data: nothing in them may run or load.
+      { source: '/api/:path*', headers: [{ key: 'Content-Security-Policy', value: "default-src 'none'; frame-ancestors 'none'" }] },
+    ]
   },
 }
 
