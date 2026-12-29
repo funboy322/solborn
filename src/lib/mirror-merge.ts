@@ -1,5 +1,6 @@
 import type { ProductMirror } from '@/lib/redis'
 import { isImageId } from '@/lib/coin-image'
+import { hasMarkup } from '@/lib/markup'
 import { isMintAddress, pumpFunCoinUrl } from '@/lib/mint-address'
 
 /** Largest mirror the claim and sync routes accept, as UTF-8 JSON bytes. */
@@ -15,20 +16,23 @@ const isObject = (v: unknown): v is Record<string, unknown> =>
 /**
  * Shape check for a client-sent mirror: the ids the routes need, plus the
  * types of the fields that the coin page, Discover and prepare-create read.
+ * No HTML anywhere, and no angle brackets in a ticker.
  */
 export function isValidMirror(m: unknown): m is ProductMirror {
   if (!isObject(m) || !isObject(m.agent) || !isObject(m.project)) return false
   const { agent, project } = m
   if (!agent.id || !project.id) return false
-  if (project.name !== undefined && typeof project.name !== 'string') return false
+  for (const text of [project.name, project.tagline, project.description, agent.name]) {
+    if (text !== undefined && text !== null && typeof text !== 'string') return false
+  }
   if (project.techStack !== undefined && !Array.isArray(project.techStack)) return false
   const brief = project.memecoinBrief
   if (brief !== undefined) {
     if (!isObject(brief)) return false
-    if (brief.ticker !== undefined && typeof brief.ticker !== 'string') return false
+    if (brief.ticker !== undefined && (typeof brief.ticker !== 'string' || /[<>]/.test(brief.ticker))) return false
     if (brief.imageId !== undefined && !isImageId(brief.imageId)) return false
   }
-  return true
+  return !hasMarkup(agent) && !hasMarkup(project)
 }
 
 /** Drop the deploy facts from a client mirror: only the server may set them. */

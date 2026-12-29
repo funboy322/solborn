@@ -6,6 +6,7 @@
 
 import type { CoinStats } from '@/lib/coin-stats'
 import type { Kit } from '@/lib/kit'
+import { hasMarkup } from '@/lib/markup'
 import { isMintAddress, pumpFunCoinUrl } from '@/lib/mint-address'
 
 /** What the chain says a coin is called. */
@@ -40,9 +41,9 @@ export function mintFromInput(input: string): string | null {
   return found ? found[1] : null
 }
 
-/** One line of outside text: no control or text-direction characters, cut at `max` characters. */
+/** One line of outside text: no HTML tags, no control or text-direction characters, cut at `max` characters. */
 export function cleanChainText(v: unknown, max: number): string {
-  if (typeof v !== 'string') return ''
+  if (typeof v !== 'string' || hasMarkup(v)) return ''
   const line = v
     .replace(/[\p{Cc}\u2028\u2029]+/gu, ' ')
     .replace(/[\u200B\u200E\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/g, '')
@@ -54,7 +55,9 @@ export function cleanChainText(v: unknown, max: number): string {
 /** Name, ticker and description from token metadata; null without a name and a ticker. */
 export function chainCoin(meta: { name?: unknown; symbol?: unknown; description?: unknown } | undefined): ChainCoin | null {
   const name = cleanChainText(meta?.name, 32)
-  const ticker = cleanChainText(cleanChainText(meta?.symbol, 14).replace(/^\$+/, ''), 13).toUpperCase()
+  const ticker = cleanChainText(cleanChainText(meta?.symbol, 14).replace(/^\$+/, ''), 13)
+    .replace(/[<>]/g, '')
+    .toUpperCase()
   if (!name || !ticker) return null
   return { name, ticker, description: cleanChainText(meta?.description, DESCRIPTION_MAX) }
 }

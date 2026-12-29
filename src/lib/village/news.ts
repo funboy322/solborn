@@ -77,7 +77,7 @@ export function cleanEvent(raw: unknown): VillageEvent | null {
   const v = typeof raw === 'string' ? safeParse(raw) : raw
   if (!v || typeof v !== 'object') return null
   const e = v as Record<string, unknown>
-  if (typeof e.slug !== 'string' || !e.slug || typeof e.ticker !== 'string' || !e.ticker) return null
+  if (typeof e.slug !== 'string' || !e.slug || typeof e.ticker !== 'string' || !e.ticker || /[<>]/.test(e.ticker)) return null
   if (!isDistrict(e.to) || (e.from !== null && !isDistrict(e.from))) return null
   const at = Number(e.at)
   return { slug: e.slug, ticker: e.ticker.slice(0, 10), from: e.from as DistrictId | null, to: e.to, at: Number.isFinite(at) ? at : 0 }
