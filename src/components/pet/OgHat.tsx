@@ -88,7 +88,7 @@ export function OgHat({ og, onStatus, onSignedIn }: { og: OgStatus; onStatus: (s
                 </Link>
                 <a
                   className={outlineButton}
-                  href={`https://x.com/intent/post?text=${encodeURIComponent(ogPost(og.mine))}&url=${encodeURIComponent('https://solborn.xyz/hats')}`}
+                  href={`https://x.com/intent/post?text=${encodeURIComponent(ogPost(og.mine))}&url=${encodeURIComponent(`https://solborn.xyz/hats#${og.mine}`)}`}
                   target="_blank"
                   rel="noopener noreferrer"
                 >

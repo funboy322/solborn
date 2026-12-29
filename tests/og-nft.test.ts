@@ -5,6 +5,7 @@ import { NextRequest } from 'next/server'
 import { Keypair, PublicKey, SystemProgram, TransactionInstruction, TransactionMessage, VersionedTransaction } from '@solana/web3.js'
 import { existsSync, readFileSync } from 'node:fs'
 import { CORE_PROGRAM_ID, cosignHat, createCollectionIx, createHatIx, hatTx, ogKeys, type OgKeys } from '../src/lib/village/og-nft'
+import { contrast, inkOn } from '../src/lib/village/og-draw'
 import { OG_PETS } from '../src/lib/village/og-set'
 import { LIGHTHOUSE_PROGRAM_ID, decodeTx } from '../src/lib/pump/cosign'
 import { hasValidSignature } from '../src/lib/pump/verify-signature'
@@ -193,4 +194,8 @@ test('the ten are all different, and the NFT files say what the page says', () =
     return readFileSync(`public/nft/og/${i + 1}.png`).toString('base64')
   })
   assert.equal(new Set(pictures).size, 10)
+})
+
+test('the words on /hats can be read on every pet', () => {
+  for (const pet of OG_PETS) for (const c of [pet.sky, pet.ground]) assert.ok(contrast(inkOn(pet), c) >= 4.5, `${pet.name} ${c} ${contrast(inkOn(pet), c).toFixed(2)}`)
 })

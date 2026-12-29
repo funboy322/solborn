@@ -55,3 +55,18 @@ body {
     opacity: 0;
   }
 }
+
+/* /hats: the words of the next pet come up after the stage has turned. */
+.hat-words {
+  animation: hatWords 0.32s 0.18s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+@keyframes hatWords {
+  from {
+    clip-path: inset(0 0 100% 0);
+    transform: translateY(16px);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+    transform: none;
+  }
+}

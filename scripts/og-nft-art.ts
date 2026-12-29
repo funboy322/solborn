@@ -3,13 +3,13 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { deflateSync } from 'node:zlib'
 import { HAT_ART, artPixels } from '../src/components/village/draw'
-import { petPixels } from '../src/lib/pet/sprite'
 import { OG_SLOTS } from '../src/lib/village/og-hat'
+import { OG_FLOOR, OG_GRID, bodyDots, hatDots, itemDots } from '../src/lib/village/og-draw'
 import { OG_PETS, type OgPet } from '../src/lib/village/og-set'
 
 const OUT = new URL('../public/nft/og/', import.meta.url).pathname
 const FILES = 'https://solborn.xyz/nft/og'
-const GRID = 32
+const GRID = OG_GRID
 const SCALE = 32
 const SIZE = GRID * SCALE
 const DIGITS = ['###,#.#,#.#,#.#,###', '.#.,##.,.#.,.#.,###', '###,..#,###,#..,###', '###,..#,.##,..#,###', '#.#,#.#,###,..#,..#', '###,#..,###,..#,###', '###,#..,###,#.#,###', '###,..#,..#,.#.,.#.', '###,#.#,###,#.#,###', '###,#.#,###,..#,###']
@@ -37,22 +37,12 @@ const blank = (c: string): Grid => Array.from({ length: GRID }, () => Array<stri
 const put = (g: Grid, x: number, y: number, c: string) => {
   if (g[y]?.[x] !== undefined) g[y][x] = c
 }
-const FLOOR = 28
 
 /** One pet in the hat, its number in the corner and the thing it carries beside it. */
 function petGrid(pet: OgPet, n: number): Grid {
   const g = blank(pet.sky)
-  for (let y = FLOOR - 1; y < GRID; y++) for (let x = 0; x < GRID; x++) g[y][x] = pet.ground
-  // A dark coat needs a light face.
-  const dark = rgb(pet.coat).reduce((a, b) => a + b) < 300
-  for (const p of petPixels({ stage: 4, mood: pet.mood, variant: pet.variant, frame: 0 })) {
-    // The pet's own ears are under the hat, and so is the Zzz of a sleeping one.
-    if (p.y < 10) continue
-    const inside = p.y > 10 && p.y < 20 && p.x > 5 && p.x < 17
-    put(g, p.x, p.y + 7, p.ink === 'w' ? pet.coat : dark && inside ? '#FFFFFF' : '#1A1420')
-  }
-  for (const p of artPixels(HAT_ART.og, 11.5, 18)) put(g, p.x, p.y, p.c)
-  for (const p of artPixels(pet.item, 26, FLOOR)) put(g, p.x, p.y, p.c)
+  for (let y = OG_FLOOR - 1; y < GRID; y++) for (let x = 0; x < GRID; x++) g[y][x] = pet.ground
+  for (const p of [...bodyDots(pet), ...hatDots(), ...itemDots(pet)]) put(g, p.x, p.y, p.c)
   const ink = rgb(pet.sky).reduce((a, b) => a + b) > 480 ? '#1A1420' : '#FFFFFF'
   let x = 2
   for (const d of String(n)) {

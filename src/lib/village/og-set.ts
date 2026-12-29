@@ -52,7 +52,7 @@ export const OG_PETS: OgPet[] = [
     item: { rows: ['..BBB..B', '.BBBBBBB', 'BWBBBBB.', '.BBBBBBB', '..BBB..B'], colors: { B: '#3D6FD6', W: '#FFFFFF' } },
   },
   {
-    name: 'Baker', coat: '#F6C9B4', coatName: 'Peach', sky: '#C94F3D', ground: '#A93D2D', mood: 'happy', variant: 6,
+    name: 'Baker', coat: '#F6C9B4', coatName: 'Peach', sky: '#C34A38', ground: '#A93D2D', mood: 'happy', variant: 6,
     carries: 'Bread',
     item: { rows: ['.BBBBB.', 'BBLBLBB', 'BBBBBBB', '.CCCCC.', '.CCCCC.'], colors: { B: '#C47A34', L: '#F1C27B', C: '#E3A55C' } },
   },
@@ -62,7 +62,7 @@ export const OG_PETS: OgPet[] = [
     item: { rows: ['.KKK.', 'KK.KK', '.KKK.', '..K..', '..K..', '..KK.', '..K..', '..KK.'], colors: { K: '#6B2FD9' } },
   },
   {
-    name: 'Rainmaker', coat: '#F2A7C3', coatName: 'Rose', sky: '#7C8B99', ground: '#66747F', mood: 'happy', variant: 0,
+    name: 'Rainmaker', coat: '#F2A7C3', coatName: 'Rose', sky: '#7C8B99', ground: '#6E7C88', mood: 'happy', variant: 0,
     carries: 'Bucket of rain',
     item: { rows: ['..GGG..', '.G...G.', 'G.....G', 'WDDDDDW', 'GWDDDWG', 'GGGGGGG', '.GGGGG.', '.GGGGG.'], colors: { G: '#C9D3DC', W: '#FFFFFF', D: '#3FA0F0' } },
   },
