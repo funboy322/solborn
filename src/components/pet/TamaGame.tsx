@@ -11,6 +11,7 @@ import { Hearts, PetScreen } from './PetBits'
 import { CandleGame } from './CandleGame'
 import { OgHat } from './OgHat'
 import { PetNft } from './PetNft'
+import { SBORN_CREATOR } from '@/lib/sborn'
 import type { OgStatus } from '@/lib/village/og-hat'
 import { HouseEditor } from '@/components/village/HouseEditor'
 
@@ -301,6 +302,8 @@ export function TamaGame() {
         </div>
       </section>
 
+      {/* $SBORN has a page but no owner here, so it gets no tab. It graduated, so its pet is grown for good. */}
+      {!coin && coins?.wallet === SBORN_CREATOR && <PetNft slug="sborn" ticker="SBORN" stage={5} beta={false} />}
       {coin?.launched && <PetNft key={coin.slug} slug={coin.slug} ticker={coin.ticker} stage={coin.stage} beta={coin.beta} />}
 
       {og && (

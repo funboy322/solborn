@@ -27,7 +27,7 @@ export const metadata: Metadata = {
 
 /** Newest first. */
 const LOG = [
-  { day: '29 Dec', what: 'The ten OG hats get their own characters, and their owners can take them as NFTs on Solana. The live $SBORN chart sits on the home page. Serious ideas now get a serious story, funny ones stay funny.', href: '/hats', link: 'Hats' },
+  { day: '29 Dec', what: 'Pets go on Solana: whoever made a coin can take its pet as an NFT, and the picture grows with the coin. The ten OG hats are NFTs too. The site gets a dark theme, and the live $SBORN chart sits on the home page.', href: '/hats', link: 'Hats' },
   { day: '28 Dec', what: 'Run the chart: your pet jumps along a coin’s real candles with a bear behind it. New coins get pixel art pictures.', href: '/run', link: 'Run' },
   { day: '27 Dec', what: 'Neighbours to wave at, a party when a coin graduates, and ten numbered OG hats.', href: '/pet', link: 'Pet' },
   { day: '26 Dec', what: 'Launching takes one button. Coins already on pump.fun can move in too.', href: '/bring', link: 'Bring a coin' },
