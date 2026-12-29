@@ -511,16 +511,19 @@ export function RunGame() {
           ? `You’re ahead of ${rival.name}, who made it ${candles(rival.candles)}.`
           : `${rival.name} made it ${candles(rival.candles)} today. Go further.`
   const place = me && board ? `#${me.rank} of ${board.runners}` : ''
-  const share =
-    daily && me && board
-      ? `https://x.com/intent/post?text=${encodeURIComponent(
-          `my pet made it ${candles(me.candles)} into today's chart. ${place} so far\n\nsame chart for everyone until midnight UTC, your turn`,
-        )}&url=${encodeURIComponent(`https://solborn.xyz/run${board.id ? `?vs=${board.id}` : ''}`)}`
-      : chart && result
-      ? `https://x.com/intent/post?text=${encodeURIComponent(
-          `my pet outran the bear for ${candles(result.candles)} on ${chart.real ? `$${chart.ticker}'s real chart` : `$${chart.ticker}'s practice hills`}\n\nbeat that`,
-        )}&url=${encodeURIComponent(`https://solborn.xyz/run?c=${chart.slug}`)}`
-      : '#'
+  const post = (text: string, query: string) =>
+    `https://x.com/intent/post?text=${encodeURIComponent(text)}&url=${encodeURIComponent(`https://solborn.xyz/run${query}`)}`
+  const share = () => {
+    if (!chart || !result) return '#'
+    if (daily) {
+      const turn = 'same chart for everyone until midnight UTC, your turn'
+      return me && board
+        ? post(`my pet made it ${candles(me.candles)} into today's chart. ${place} so far\n\n${turn}`, board.id ? `?vs=${board.id}` : '')
+        : post(`my pet made it ${candles(result.candles)} into today's chart\n\n${turn}`, '')
+    }
+    const where = chart.real ? 'real chart' : 'practice hills'
+    return post(`my pet outran the bear for ${candles(result.candles)} on $${chart.ticker}'s ${where}\n\nbeat that`, `?c=${chart.slug}`)
+  }
 
   return (
     <>
@@ -609,7 +612,7 @@ export function RunGame() {
                 <button type="button" className={accentButton} onClick={begin}>
                   Again
                 </button>
-                <a className={`${outlineButton} no-underline`} href={share} target="_blank" rel="noopener noreferrer">
+                <a className={`${outlineButton} no-underline`} href={share()} target="_blank" rel="noopener noreferrer">
                   {daily ? 'Challenge on X' : 'Post on X'}
                 </a>
               </div>

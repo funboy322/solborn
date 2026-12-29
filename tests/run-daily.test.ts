@@ -1,5 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { getJson } from '@/lib/run/daily-server'
 import { GHOSTS, pickGhosts, rankScore, untilText } from '@/lib/run/daily'
 import { BLOCK_W, buildLevel, practiceCandles, type Block } from '@/lib/run/level'
 import { blockAt, startRun, step } from '@/lib/run/physics'
@@ -132,4 +133,19 @@ test('a quiet coin looks further back, a dead one makes no chart', () => {
   assert.ok(!readEnough(every(900, 40), end - 3600, end))
   assert.ok(readEnough(every(900, 100), end - 90000, end))
   assert.ok(readEnough([], end - 8 * 86400, end))
+})
+
+test('a price source that says slow down is asked again, and gives up in the end', async (t) => {
+  const answers = [429, 429, 200]
+  const seen: (string | null)[] = []
+  t.mock.method(globalThis, 'fetch', async (_url: string, init: RequestInit) => {
+    seen.push(new Headers(init.headers).get('user-agent'))
+    const status = answers.shift() ?? 429
+    return new Response(status === 200 ? '[1]' : 'slow down', { status })
+  })
+  assert.deepEqual(await getJson('https://prices.test/a', [1, 1, 1]), [1])
+  assert.equal(seen.length, 3)
+  assert.ok(seen.every(Boolean))
+  await assert.rejects(getJson('https://prices.test/a', [1, 1]), /HTTP 429 from prices\.test/)
+  assert.equal(seen.length, 6)
 })

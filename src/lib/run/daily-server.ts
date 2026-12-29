@@ -38,6 +38,8 @@ const DAY_S = 24 * 60 * 60
 const KEEP_S = 8 * DAY_S
 const LOGS_S = 2 * DAY_S
 const TIMEOUT_MS = 8000
+/** Pauses before asking again when told to slow down: the key is shared with the rest of the site. */
+const SLOW_DOWN_MS = [1000, 2000, 4000]
 /** The day's chart ends an hour before the day, so it is ready when the day starts. */
 const HEAD_S = 60 * 60
 const PAGES = 12
@@ -54,8 +56,16 @@ const boardKey = (day: number) => `run:day:board:${day}`
 const petsKey = (day: number) => `run:day:pets:${day}`
 const logsKey = (day: number) => `run:day:logs:${day}`
 
-async function getJson(url: string): Promise<unknown> {
-  const res = await fetch(url, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(TIMEOUT_MS) })
+/** Exported for tests. Coinbase refuses a request without a User-Agent, and Workers don't send one. */
+export async function getJson(url: string, pauses: readonly number[] = SLOW_DOWN_MS): Promise<unknown> {
+  const ask = () => fetch(url, { headers: { accept: 'application/json', 'user-agent': 'chart-reader/1.0' }, signal: AbortSignal.timeout(TIMEOUT_MS) })
+  let res = await ask()
+  for (const ms of pauses) {
+    if (res.status !== 429) break
+    await res.body?.cancel()
+    await new Promise((r) => setTimeout(r, ms))
+    res = await ask()
+  }
   if (!res.ok) throw new Error(`HTTP ${res.status} from ${new URL(url).hostname}`)
   return res.json()
 }
