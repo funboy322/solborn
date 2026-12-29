@@ -363,11 +363,11 @@ export function DeployTokenModal({
         aria-hidden="true"
         tabIndex={-1}
         onClick={close}
-        className="absolute inset-0 bg-[#0A0A0A]/60"
+        className="absolute inset-0 bg-black/60"
       />
 
-      <div className="relative max-h-[calc(100vh-2rem)] w-full max-w-lg overflow-y-auto border-[1.5px] border-[#0A0A0A] bg-white text-[#0A0A0A]">
-        <div className="flex items-center justify-between gap-4 border-b border-[#DADADA] px-5 py-4">
+      <div className="relative max-h-[calc(100vh-2rem)] w-full max-w-lg overflow-y-auto border-[1.5px] border-ink bg-page text-ink">
+        <div className="flex items-center justify-between gap-4 border-b border-line px-5 py-4">
           <h2 id="deploy-title" className="m-0 text-lg font-extrabold leading-tight">
             Deploy ${ticker} on pump.fun
           </h2>
@@ -376,7 +376,7 @@ export function DeployTokenModal({
             onClick={close}
             disabled={inFlight}
             aria-label="Close"
-            className="px-2 text-2xl leading-none text-[#555555] hover:text-[#0A0A0A] disabled:opacity-30"
+            className="px-2 text-2xl leading-none text-muted hover:text-ink disabled:opacity-30"
           >
             ×
           </button>
@@ -385,12 +385,12 @@ export function DeployTokenModal({
         <div className="space-y-5 p-5 sm:p-6">
           {state.kind === 'confirm' && (
             <>
-              <p className="m-0 border-l-[3px] border-[#0A0A0A] pl-3 text-sm leading-relaxed">
+              <p className="m-0 border-l-[3px] border-ink pl-3 text-sm leading-relaxed">
                 Real Solana mainnet transaction. Once confirmed the coin is permanent: it cannot be
                 renamed or undone, and your wallet becomes the coin creator.
               </p>
 
-              <dl className="m-0 space-y-2 border-y border-[#DADADA] py-4">
+              <dl className="m-0 space-y-2 border-y border-line py-4">
                 <Row label="Name" value={project.name} />
                 <Row label="Ticker" value={`$${ticker}`} />
                 <Row label="Metadata" value={`solborn.xyz/api/pump/metadata/${subdomain}`} mono />
@@ -399,7 +399,7 @@ export function DeployTokenModal({
 
               <fieldset className="m-0 border-0 p-0">
                 <legend className="text-sm font-bold">Dev-buy</legend>
-                <p className="m-0 mt-1 text-xs text-[#555555]">
+                <p className="m-0 mt-1 text-xs text-muted">
                   Buy your own coin in the same transaction.
                 </p>
                 <div className="mt-3 grid grid-cols-4 gap-2">
@@ -413,8 +413,8 @@ export function DeployTokenModal({
                         onClick={() => setDevBuySol(p.sol)}
                         className={`min-h-11 border-[1.5px] px-2 text-xs font-bold ${
                           active
-                            ? 'border-[#0A0A0A] bg-[#0A0A0A] text-white'
-                            : 'border-[#DADADA] bg-white text-[#0A0A0A] hover:border-[#0A0A0A]'
+                            ? 'border-ink bg-ink text-page'
+                            : 'border-line bg-page text-ink hover:border-ink'
                         }`}
                       >
                         {p.label}
@@ -422,14 +422,14 @@ export function DeployTokenModal({
                     )
                   })}
                 </div>
-                <p className="m-0 mt-3 text-xs leading-relaxed text-[#555555]">
+                <p className="m-0 mt-3 text-xs leading-relaxed text-muted">
                   Fair means no dev-buy: no dev bag, all supply on the curve. Any other option
                   spends that SOL to buy ${ticker} in the same transaction, so the coin starts with
                   liquidity and you hold the first bag.
                 </p>
               </fieldset>
 
-              <dl className="m-0 space-y-2 border-t border-[#DADADA] pt-4">
+              <dl className="m-0 space-y-2 border-t border-line pt-4">
                 <Row label="pump.fun create, about" value={`${CREATE_FEE_SOL} SOL`} />
                 <Row
                   label={
@@ -445,7 +445,7 @@ export function DeployTokenModal({
                 <Row label="Total, about" value={`${Number(totalCostSol.toFixed(3))} SOL`} strong />
               </dl>
 
-              <p className="m-0 text-xs leading-relaxed text-[#555555]">
+              <p className="m-0 text-xs leading-relaxed text-muted">
                 Your wallet usually asks twice: first a free message that saves your coin page,
                 then the transaction. We never see your keys. The coin&apos;s mint key is made for
                 this one transaction and thrown away, so the coin can only be created by this exact
@@ -474,7 +474,7 @@ export function DeployTokenModal({
             <>
               <p
                 role="alert"
-                className="m-0 border-l-[3px] border-[#B42318] pl-3 text-sm font-bold leading-relaxed text-[#B42318]"
+                className="m-0 border-l-[3px] border-danger pl-3 text-sm font-bold leading-relaxed text-danger"
               >
                 {state.message}
               </p>
@@ -495,12 +495,12 @@ export function DeployTokenModal({
 
           {state.kind === 'already-live' && (
             <>
-              <div className="border-l-[3px] border-[#6B2FD9] pl-3">
+              <div className="border-l-[3px] border-accent-ink pl-3">
                 <p className="m-0 text-base font-extrabold">This coin is already live</p>
-                <p className="m-0 mt-1 break-all font-mono text-xs text-[#555555]">
+                <p className="m-0 mt-1 break-all font-mono text-xs text-muted">
                   {state.mintAddress}
                 </p>
-                <p className="m-0 mt-2 text-sm text-[#555555]">
+                <p className="m-0 mt-2 text-sm text-muted">
                   An earlier deploy went through. Nothing new was sent or charged.
                 </p>
               </div>
@@ -522,9 +522,9 @@ export function DeployTokenModal({
 
           {state.kind === 'done' && (
             <>
-              <div className="border-l-[3px] border-[#6B2FD9] pl-3">
+              <div className="border-l-[3px] border-accent-ink pl-3">
                 <p className="m-0 text-base font-extrabold">${ticker} is live on pump.fun</p>
-                <p className="m-0 mt-1 break-all font-mono text-xs text-[#555555]">
+                <p className="m-0 mt-1 break-all font-mono text-xs text-muted">
                   {state.mintAddress}
                 </p>
                 {receivedTokens && (
@@ -595,7 +595,7 @@ function Row({
 }) {
   return (
     <div className="flex items-baseline justify-between gap-3">
-      <dt className={`text-xs ${strong ? 'font-bold text-[#0A0A0A]' : 'text-[#555555]'}`}>{label}</dt>
+      <dt className={`text-xs ${strong ? 'font-bold text-ink' : 'text-muted'}`}>{label}</dt>
       <dd
         className={`m-0 max-w-[65%] truncate text-right tabular-nums ${
           mono ? 'font-mono text-xs' : 'text-sm'
@@ -622,14 +622,14 @@ function ProgressBlock({ state }: { state: FlowState }) {
       <div className="flex items-center gap-3">
         <span
           aria-hidden="true"
-          className="h-4 w-4 animate-spin rounded-full border-2 border-[#6B2FD9] border-t-transparent"
+          className="h-4 w-4 animate-spin rounded-full border-2 border-accent-ink border-t-transparent"
         />
         <p className="m-0 text-sm font-bold">{label}…</p>
       </div>
       {state.kind === 'confirming' && (
-        <p className="m-0 truncate font-mono text-xs text-[#555555]">tx: {state.signature}</p>
+        <p className="m-0 truncate font-mono text-xs text-muted">tx: {state.signature}</p>
       )}
-      <p className="m-0 text-xs leading-relaxed text-[#555555]">
+      <p className="m-0 text-xs leading-relaxed text-muted">
         Don&apos;t close this window. Confirmation usually takes 10–20 seconds on mainnet.
       </p>
     </div>

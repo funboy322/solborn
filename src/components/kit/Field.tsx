@@ -2,7 +2,7 @@
 
 import { useId } from 'react'
 
-const labelClass = 'text-sm font-medium text-[#555555]'
+const labelClass = 'text-sm font-medium text-muted'
 
 export function TextField({
   label,
@@ -27,7 +27,7 @@ export function TextField({
         maxLength={maxLength}
         disabled={disabled}
         onChange={(e) => onChange(e.target.value)}
-        className="min-h-12 border-0 border-b-[1.5px] border-[#0A0A0A] bg-transparent text-lg disabled:text-[#8C8C8C]"
+        className="min-h-12 border-0 border-b-[1.5px] border-ink bg-transparent text-lg disabled:text-faint"
       />
     </div>
   )
@@ -54,7 +54,7 @@ export function TextArea({
       <div className="flex items-baseline justify-between gap-4">
         <label htmlFor={id} className={labelClass}>{label}</label>
         {showCount && maxLength && (
-          <span className="text-[13px] tabular-nums text-[#555555]">
+          <span className="text-[13px] tabular-nums text-muted">
             {value.length}/{maxLength}
           </span>
         )}
@@ -65,7 +65,7 @@ export function TextArea({
         rows={rows}
         maxLength={maxLength}
         onChange={(e) => onChange(e.target.value)}
-        className="resize-y border-[1.5px] border-[#0A0A0A] bg-transparent p-3 text-base leading-normal"
+        className="resize-y border-[1.5px] border-ink bg-transparent p-3 text-base leading-normal"
       />
     </div>
   )

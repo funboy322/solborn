@@ -56,7 +56,7 @@ import * as D from './draw'
 const SCALE = 2
 const SCREEN_W = VIEW_W * SCALE
 const SCREEN_H = SCENE_H * SCALE
-const sectionLabel = 'text-sm font-medium text-[#555555]'
+const sectionLabel = 'text-sm font-medium text-muted'
 const LABEL_FONT = '500 11px ui-monospace, Menlo, monospace'
 
 interface Me {
@@ -659,11 +659,11 @@ export function VillageGame() {
   return (
     <>
       <section className="pb-10 pt-[clamp(48px,7vw,96px)]">
-        <p className="mb-3 text-sm text-[#555555]">(Village)</p>
+        <p className="mb-3 text-sm text-muted">(Village)</p>
         <h1 className="text-[clamp(48px,9vw,136px)] font-black uppercase leading-[0.88] tracking-[-0.05em]">
           {district ? district.name : 'The village'}
         </h1>
-        <p className="mt-6 max-w-[640px] text-lg leading-snug text-[#3A3A3A]">
+        <p className="mt-6 max-w-[640px] text-lg leading-snug text-soft">
           {district ? (
             <>
               {district.rule}.{' '}
@@ -685,12 +685,12 @@ export function VillageGame() {
       <div className="mb-6 flex flex-wrap items-center gap-2">
         {view.kind === 'map' &&
           party.slice(0, 3).map((c) => (
-            <button key={c.slug} type="button" className={pillButton + ' !bg-[#0A0A0A] !text-white'} onClick={() => goToParty(c)}>
+            <button key={c.slug} type="button" className={pillButton + ' !bg-ink !text-page'} onClick={() => goToParty(c)}>
               ${c.ticker} graduated. Go to the party
             </button>
           ))}
         {view.kind === 'map' && (
-          <Link href="/run" className={pillButton + ' !bg-[#6B2FD9] !text-white no-underline'}>
+          <Link href="/run" className={pillButton + ' !bg-accent !text-white no-underline'}>
             Run a chart
           </Link>
         )}
@@ -711,7 +711,7 @@ export function VillageGame() {
               key={n}
               type="button"
               aria-pressed={view.street === n}
-              className={pillButton + (view.street === n ? ' !bg-[#0A0A0A] !text-white' : '')}
+              className={pillButton + (view.street === n ? ' !bg-ink !text-page' : '')}
               onClick={() => enter(view.district, n)}
             >
               Street {n + 1}
@@ -734,36 +734,36 @@ export function VillageGame() {
         onKeyDown={(e) => onKey(e, true)}
         onKeyUp={(e) => onKey(e, false)}
         onBlur={() => keys.current.clear()}
-        className="block w-full max-w-[960px] cursor-pointer touch-none border-[1.5px] border-[#0A0A0A] [image-rendering:pixelated] focus:outline-none focus-visible:ring-4 focus-visible:ring-[#6B2FD9]"
+        className="block w-full max-w-[960px] cursor-pointer touch-none border-[1.5px] border-ink [image-rendering:pixelated] focus:outline-none focus-visible:ring-4 focus-visible:ring-accent-ink"
         style={{ aspectRatio: `${SCREEN_W} / ${SCREEN_H}` }}
       />
-      {!coins && <p className="mt-4 text-sm text-[#555555]">Walking into the village…</p>}
+      {!coins && <p className="mt-4 text-sm text-muted">Walking into the village…</p>}
 
-      <section className="flex flex-wrap gap-x-16 gap-y-6 border-t-[1.5px] border-[#0A0A0A] pb-16 pt-10 mt-10">
+      <section className="flex flex-wrap gap-x-16 gap-y-6 border-t-[1.5px] border-ink pb-16 pt-10 mt-10">
         <h2 className={`flex-[1_1_200px] ${sectionLabel}`}>{view.kind === 'map' ? '(Districts)' : '(House)'}</h2>
         <div className="min-w-0 flex-[999_1_560px]" aria-live="polite">
           {view.kind === 'map' ? (
             <ul className="m-0 list-none p-0">
               {DISTRICTS.map((d) => (
-                <li key={d.id} className="flex flex-wrap items-baseline justify-between gap-x-8 gap-y-2 border-b border-[#DADADA] py-4">
-                  <button type="button" className="text-left text-[clamp(22px,2.4vw,30px)] font-black tracking-[-0.02em] hover:text-[#6B2FD9]" onClick={() => enter(d.id)}>
+                <li key={d.id} className="flex flex-wrap items-baseline justify-between gap-x-8 gap-y-2 border-b border-line py-4">
+                  <button type="button" className="text-left text-[clamp(22px,2.4vw,30px)] font-black tracking-[-0.02em] hover:text-accent-ink" onClick={() => enter(d.id)}>
                     {d.name}
                   </button>
-                  <span className="text-[#555555]">
+                  <span className="text-muted">
                     {d.rule} · {byDistrict[d.id].length} {byDistrict[d.id].length === 1 ? 'coin' : 'coins'}
                   </span>
                 </li>
               ))}
             </ul>
           ) : near === null ? (
-            <p className="text-lg text-[#555555]">Walk up to a house to visit it.</p>
+            <p className="text-lg text-muted">Walk up to a house to visit it.</p>
           ) : nearCoin ? (
             <>
               <p className="text-[clamp(28px,3vw,40px)] font-black tracking-[-0.02em]">${nearCoin.ticker}</p>
-              <p className="mt-1 text-lg text-[#3A3A3A]">{nearCoin.stageText}</p>
-              <p className="mt-1 text-sm text-[#555555]">{tracesLine(traces[nearCoin.slug] ?? NO_TRACES)}</p>
+              <p className="mt-1 text-lg text-soft">{nearCoin.stageText}</p>
+              <p className="mt-1 text-sm text-muted">{tracesLine(traces[nearCoin.slug] ?? NO_TRACES)}</p>
               {nearCoin.party && (
-                <p className="mt-1 max-w-[640px] text-sm font-medium text-[#0A0A0A]">
+                <p className="mt-1 max-w-[640px] text-sm font-medium text-ink">
                   {capFrom === nearCoin.slug
                     ? `Thanks for coming to $${nearCoin.ticker}’s graduation party. Your pet is wearing a graduation cap. +${PARTY_ACORNS} acorns.`
                     : partyLine(nearCoin.ticker)}{' '}
@@ -777,7 +777,7 @@ export function VillageGame() {
                   </a>
                 </p>
               )}
-              {nearCoin.warm && <p className="mt-1 text-sm font-medium text-[#0A0A0A]">{warmLine(nearCoin.ticker)}</p>}
+              {nearCoin.warm && <p className="mt-1 text-sm font-medium text-ink">{warmLine(nearCoin.ticker)}</p>}
               <div className="mt-5 flex flex-wrap gap-3">
                 <button type="button" className={accentButton} disabled={busy} onClick={() => void petIt(nearCoin)}>
                   Pet
@@ -794,7 +794,7 @@ export function VillageGame() {
                   Coin page
                 </a>
               </div>
-              <p className="mt-3 text-sm text-[#555555]">{note ?? (
+              <p className="mt-3 text-sm text-muted">{note ?? (
                   <>
                     Each pet counts toward today’s Most loved board.<span className="pointer-coarse:hidden"> Press E to pet.</span>
                   </>
@@ -877,12 +877,12 @@ function RequestBlock(props: {
   if (!ask) return null
   const done = me?.done.includes(coin.slug)
   return (
-    <div className="mt-8 border-t border-[#DADADA] pt-6">
+    <div className="mt-8 border-t border-line pt-6">
       <p className={sectionLabel}>(Today it asks)</p>
       <p className="mt-2 max-w-[640px] text-lg leading-snug">
         {done ? `Done for today. $${coin.ticker} says thanks.` : requestText(ask.kind, coin.ticker, ask.item, props.nearTicker)}
       </p>
-      {!done && !me && <p className="mt-2 text-sm text-[#555555]">Open /pet once to hatch your own pet, then come back to help.</p>}
+      {!done && !me && <p className="mt-2 text-sm text-muted">Open /pet once to hatch your own pet, then come back to help.</p>}
       {!done && me && (
         <div className="mt-4">
           {ask.kind === 'feed' && (
@@ -904,7 +904,7 @@ function RequestBlock(props: {
                 Give back the {ITEMS[ask.item]}
               </button>
             ) : (
-              <p className="text-sm text-[#555555]">Walk over the {ITEMS[ask.item]} to pick it up, then come back here.</p>
+              <p className="text-sm text-muted">Walk over the {ITEMS[ask.item]} to pick it up, then come back here.</p>
             ))}
         </div>
       )}
@@ -924,11 +924,11 @@ function Neighbours(props: {
 }) {
   const { list } = props
   return (
-    <section className="flex flex-wrap gap-x-16 gap-y-6 border-t-[1.5px] border-[#0A0A0A] pb-16 pt-10">
+    <section className="flex flex-wrap gap-x-16 gap-y-6 border-t-[1.5px] border-ink pb-16 pt-10">
       <h2 className={`flex-[1_1_200px] ${sectionLabel}`}>(Neighbours)</h2>
       <div className="min-w-0 flex-[999_1_560px]">
       {list.length === 0 ? (
-        <p className="text-lg leading-snug text-[#555555]">Nobody else has walked down this street in the last day.</p>
+        <p className="text-lg leading-snug text-muted">Nobody else has walked down this street in the last day.</p>
       ) : (
         <>
           <p className="text-lg leading-snug">
@@ -936,11 +936,11 @@ function Neighbours(props: {
           </p>
           <ul className="m-0 mt-3 list-none p-0">
             {list.slice(0, LISTED).map((n) => (
-              <li key={n.id} className="flex items-center justify-between gap-4 border-b border-[#DADADA] py-2.5">
+              <li key={n.id} className="flex items-center justify-between gap-4 border-b border-line py-2.5">
                 <span className="min-w-0">
                   <span className="font-bold">{n.name}</span>
                   {n.og && <span className="font-bold"> · OG #{n.og}</span>}
-                  <span className="text-[#555555]"> · by ${props.tickerOf(n.slug)}</span>
+                  <span className="text-muted"> · by ${props.tickerOf(n.slug)}</span>
                 </span>
                 <button type="button" className={pillButton} disabled={props.waved.has(n.id)} aria-label={`Wave at ${n.name}`} onClick={() => props.onWave(n)}>
                   {props.waved.has(n.id) ? 'Waved' : 'Wave'}
@@ -948,7 +948,7 @@ function Neighbours(props: {
               </li>
             ))}
           </ul>
-          {list.length > LISTED && <p className="mt-2 text-sm text-[#555555]">And {list.length - LISTED} more.</p>}
+          {list.length > LISTED && <p className="mt-2 text-sm text-muted">And {list.length - LISTED} more.</p>}
         </>
       )}
       {props.note && (
@@ -992,15 +992,15 @@ function Shop(props: {
           const owned = me?.hats.includes(h.id)
           const worn = me?.hat === h.id
           return (
-            <li key={h.id} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-[#DADADA] py-3">
+            <li key={h.id} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-line py-3">
               <span className="flex items-center gap-4 text-lg font-bold">
                 <HatIcon id={h.id} />
                 {h.name}
               </span>
               {h.gift && !owned ? (
-                <span className="text-[#555555]">{h.gift}</span>
+                <span className="text-muted">{h.gift}</span>
               ) : !me ? (
-                <span className="text-[#555555]">{h.price} acorns</span>
+                <span className="text-muted">{h.price} acorns</span>
               ) : worn ? (
                 <button type="button" className={pillButton} onClick={() => props.onWear(null, h.name)}>
                   Take off
@@ -1018,7 +1018,7 @@ function Shop(props: {
           )
         })}
       </ul>
-      {props.note && <p className="mt-3 text-sm text-[#555555]">{props.note}</p>}
+      {props.note && <p className="mt-3 text-sm text-muted">{props.note}</p>}
     </div>
   )
 }

@@ -331,10 +331,10 @@ export function HatStage({ taken }: { taken: number | null }) {
               width={1024}
               height={1024}
               unoptimized
-              className="block h-auto w-full outline-offset-2 transition-transform duration-150 [image-rendering:pixelated] peer-checked:outline peer-checked:outline-[3px] peer-checked:outline-[#0A0A0A] peer-focus-visible:outline peer-focus-visible:outline-[3px] peer-focus-visible:outline-[#6B2FD9] motion-safe:group-hover:-translate-y-1"
+              className="block h-auto w-full outline-offset-2 transition-transform duration-150 [image-rendering:pixelated] peer-checked:outline peer-checked:outline-[3px] peer-checked:outline-ink peer-focus-visible:outline peer-focus-visible:outline-[3px] peer-focus-visible:outline-accent-ink motion-safe:group-hover:-translate-y-1"
             />
             {taken !== null && (
-              <span className={`mt-2 block text-sm leading-tight ${i < taken ? 'text-[#555555]' : 'font-bold text-[#6B2FD9]'}`}>
+              <span className={`mt-2 block text-sm leading-tight ${i < taken ? 'text-muted' : 'font-bold text-accent-ink'}`}>
                 {i < taken ? 'Taken' : 'Free'}
               </span>
             )}

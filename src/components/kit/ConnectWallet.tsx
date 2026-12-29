@@ -92,19 +92,19 @@ function WalletMenu() {
       {open && (
         <div
           role="menu"
-          className="absolute right-0 top-[calc(100%+8px)] z-50 w-[280px] border-[1.5px] border-[#0A0A0A] bg-white p-2 text-left text-[#0A0A0A] max-sm:fixed max-sm:inset-x-3 max-sm:bottom-3 max-sm:top-auto max-sm:w-auto max-sm:pb-[max(8px,env(safe-area-inset-bottom))]"
+          className="absolute right-0 top-[calc(100%+8px)] z-50 w-[280px] border-[1.5px] border-ink bg-page p-2 text-left text-ink max-sm:fixed max-sm:inset-x-3 max-sm:bottom-3 max-sm:top-auto max-sm:w-auto max-sm:pb-[max(8px,env(safe-area-inset-bottom))]"
         >
-          <p className="px-3 pb-2 pt-1 text-sm text-[#555555]">(Solana wallets)</p>
+          <p className="px-3 pb-2 pt-1 text-sm text-muted">(Solana wallets)</p>
           {list.map((w) => {
             const ready = usable(w)
-            const row = 'flex w-full items-center gap-3 px-3 py-2.5 max-sm:py-3.5 text-base no-underline hover:bg-[#F2F2F2]'
+            const row = 'flex w-full items-center gap-3 px-3 py-2.5 max-sm:py-3.5 text-base no-underline hover:bg-wash'
             const inner = (
               <>
                 {/* Icons are data URIs the wallets ship themselves. */}
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={w.adapter.icon} alt="" width={24} height={24} className="h-6 w-6 flex-none" />
                 <span className="flex-1 text-left font-bold">{label(w)}</span>
-                <span className="text-sm text-[#555555]">
+                <span className="text-sm text-muted">
                   {w.readyState === WalletReadyState.Installed ? 'Detected' : ready ? 'Web' : 'Get it'}
                 </span>
               </>
@@ -129,7 +129,7 @@ function WalletMenu() {
             )
           })}
           {!anyInstalled && (
-            <p className="px-3 pb-1 pt-2 text-sm leading-snug text-[#555555]">
+            <p className="px-3 pb-1 pt-2 text-sm leading-snug text-muted">
               No Solana wallet in this browser. Install one, or open solborn.xyz in your wallet app’s browser.
             </p>
           )}
@@ -143,7 +143,7 @@ function Connected({ address, onDisconnect }: { address: string; onDisconnect: (
   return (
     <span className="flex items-center gap-3">
       <span className="font-bold tabular-nums">{shortAddress(address)}</span>
-      <button type="button" onClick={onDisconnect} className="text-[#555555] underline underline-offset-4">
+      <button type="button" onClick={onDisconnect} className="text-muted underline underline-offset-4">
         Disconnect
       </button>
     </span>

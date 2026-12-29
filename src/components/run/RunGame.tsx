@@ -321,7 +321,7 @@ export function RunGame() {
     <>
       <section className="pb-6 pt-[clamp(28px,4vw,56px)]">
         <h1 className="text-[clamp(40px,8vw,104px)] font-black uppercase leading-[0.9] tracking-[-0.05em]">Run the chart</h1>
-        <p className="mt-4 max-w-[640px] text-[clamp(16px,1.5vw,20px)] leading-snug text-[#3A3A3A]">
+        <p className="mt-4 max-w-[640px] text-[clamp(16px,1.5vw,20px)] leading-snug text-soft">
           Every candle is a step, every quiet stretch is a hole, and there’s a bear behind you.{' '}
           <span className="pointer-coarse:hidden">Space to jump, hold it to jump higher, press again in the air.</span>
           <span className="hidden pointer-coarse:inline">Tap to jump, hold to jump higher, tap again in the air.</span>
@@ -332,13 +332,13 @@ export function RunGame() {
         <div className="flex items-baseline justify-between gap-4 pb-2 text-base">
           <span className="font-bold">
             {chart ? `$${chart.ticker}` : ' '}
-            <span className="font-normal text-[#555555]">
+            <span className="font-normal text-muted">
               {chart && (chart.real ? ` · ${chart.hours} ${chart.hours === 1 ? 'hour' : 'hours'} of trading` : ' · practice hills')}
             </span>
           </span>
           <span className="tabular-nums">
-            <span className="font-bold text-[#6B2FD9]">{score.candles}</span>
-            {phase !== 'over' && lap > 0 && <span className="text-[#555555]">/{lap * Math.max(1, Math.ceil(score.candles / lap))}</span>}
+            <span className="font-bold text-accent-ink">{score.candles}</span>
+            {phase !== 'over' && lap > 0 && <span className="text-muted">/{lap * Math.max(1, Math.ceil(score.candles / lap))}</span>}
             {score.acorns > 0 && <span className="ml-3">{score.acorns} {score.acorns === 1 ? 'acorn' : 'acorns'}</span>}
           </span>
         </div>
@@ -356,7 +356,7 @@ export function RunGame() {
               press()
             }}
             onContextMenu={(e) => e.preventDefault()}
-            className="block w-full cursor-pointer touch-none select-none border-[1.5px] border-[#0A0A0A] bg-[#DCF0F8] [-webkit-touch-callout:none] [image-rendering:pixelated] focus:outline-none focus-visible:ring-4 focus-visible:ring-[#6B2FD9]"
+            className="block w-full cursor-pointer touch-none select-none border-[1.5px] border-ink bg-[#DCF0F8] [-webkit-touch-callout:none] [image-rendering:pixelated] focus:outline-none focus-visible:ring-4 focus-visible:ring-accent-ink"
             style={{ aspectRatio: `${width} / ${VIEW_H}` }}
           />
           {phase === 'ready' && chart && (
@@ -365,8 +365,8 @@ export function RunGame() {
             </button>
           )}
           {phase === 'over' && result && chart && (
-            <div className="absolute left-1/2 top-1/2 w-[min(320px,86%)] -translate-x-1/2 -translate-y-1/2 border-[1.5px] border-[#0A0A0A] bg-white p-4 text-center">
-              <p className="m-0 text-sm text-[#555555]">{result.how === 'gap' ? 'You fell where nobody traded.' : 'The bear got you.'}</p>
+            <div className="absolute left-1/2 top-1/2 w-[min(320px,86%)] -translate-x-1/2 -translate-y-1/2 border-[1.5px] border-ink bg-page p-4 text-center">
+              <p className="m-0 text-sm text-muted">{result.how === 'gap' ? 'You fell where nobody traded.' : 'The bear got you.'}</p>
               <p className="m-0 mt-1 text-[clamp(26px,3vw,36px)] font-black leading-none tracking-[-0.03em]">{candles(result.candles)}</p>
               <p className="m-0 mt-1.5 text-sm">{result.record ? 'Your new best.' : `Your best is ${result.best}.`}</p>
               <div className="mt-3 flex justify-center gap-2">
@@ -380,7 +380,7 @@ export function RunGame() {
             </div>
           )}
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 pt-3 text-sm text-[#555555]">
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 pt-3 text-sm text-muted">
           <span role="status" aria-live="polite">
             {failed
               ? 'Couldn’t load that chart. Pick another one or try again.'
@@ -408,8 +408,8 @@ export function RunGame() {
       </div>
 
       {coins.length > 1 && (
-        <section className="mt-10 flex flex-wrap gap-x-16 gap-y-5 border-t-[1.5px] border-[#0A0A0A] pt-8">
-          <h2 className="flex-[1_1_200px] text-sm font-medium text-[#555555]">(Pick a chart)</h2>
+        <section className="mt-10 flex flex-wrap gap-x-16 gap-y-5 border-t-[1.5px] border-ink pt-8">
+          <h2 className="flex-[1_1_200px] text-sm font-medium text-muted">(Pick a chart)</h2>
           <div className="flex min-w-0 flex-[999_1_560px] flex-wrap gap-2">
             {coins.slice(0, LISTED).map((c) => (
               <button
@@ -417,7 +417,7 @@ export function RunGame() {
                 type="button"
                 aria-pressed={chart?.slug === c.slug}
                 disabled={phase === 'running'}
-                className={pillButton + (chart?.slug === c.slug ? ' !bg-[#0A0A0A] !text-white' : '')}
+                className={pillButton + (chart?.slug === c.slug ? ' !bg-ink !text-page' : '')}
                 onClick={() => void load(c.slug)}
               >
                 ${c.ticker}
@@ -427,8 +427,8 @@ export function RunGame() {
         </section>
       )}
 
-      <section className="mt-10 flex flex-wrap gap-x-16 gap-y-5 border-t-[1.5px] border-[#0A0A0A] pb-20 pt-8">
-        <h2 className="flex-[1_1_200px] text-sm font-medium text-[#555555]">(Rules)</h2>
+      <section className="mt-10 flex flex-wrap gap-x-16 gap-y-5 border-t-[1.5px] border-ink pb-20 pt-8">
+        <h2 className="flex-[1_1_200px] text-sm font-medium text-muted">(Rules)</h2>
         <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-4 text-lg leading-snug [&>p]:max-w-[720px]">
           <p className="m-0">Purple candles closed higher, dark ones closed lower. A pole on top is a price that didn’t hold: jump over it.</p>
           <p className="m-0">
@@ -438,7 +438,7 @@ export function RunGame() {
             </Link>
             .
           </p>
-          <p className="m-0 text-sm text-[#555555]">
+          <p className="m-0 text-sm text-muted">
             Prices from{' '}
             <a href="https://www.geckoterminal.com" target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">
               GeckoTerminal

@@ -48,13 +48,13 @@ export function MyKits() {
   if (all.length === 0) return null
 
   return (
-    <section id="kits" className="border-t-[1.5px] border-[#0A0A0A] pb-[72px] pt-10">
-      <h2 className="mb-6 text-sm font-medium text-[#555555]">(Your kits)</h2>
+    <section id="kits" className="border-t-[1.5px] border-ink pb-[72px] pt-10">
+      <h2 className="mb-6 text-sm font-medium text-muted">(Your kits)</h2>
       <ul className="flex flex-col">
         {all.map((kit) => (
           <li
             key={kit.id}
-            className="flex flex-wrap items-baseline justify-between gap-x-8 gap-y-2 border-b border-[#DADADA] py-[22px]"
+            className="flex flex-wrap items-baseline justify-between gap-x-8 gap-y-2 border-b border-line py-[22px]"
           >
             <button
               type="button"
@@ -62,11 +62,11 @@ export function MyKits() {
                 if (!kits[kit.id]) saveKit(kit)
                 router.push(`/kit/${kit.id}`)
               }}
-              className="text-left text-[clamp(28px,3.6vw,48px)] font-extrabold tracking-[-0.03em] hover:text-[#555555]"
+              className="text-left text-[clamp(28px,3.6vw,48px)] font-extrabold tracking-[-0.03em] hover:text-muted"
             >
               {`$${kit.brief.ticker}`}
             </button>
-            <span className="text-base text-[#3A3A3A]">
+            <span className="text-base text-soft">
               {kit.brief.name} · {status(kit)}
             </span>
           </li>

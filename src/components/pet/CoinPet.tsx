@@ -99,12 +99,12 @@ export function CoinPet({
 
       <div className="min-w-[260px] flex-1">
         {beta !== null && (
-          <p className="mb-2 text-sm font-medium text-[#6B2FD9]">
+          <p className="mb-2 text-sm font-medium text-accent-ink">
             Beta pet {beta} of {betaSlots}. Only the first {betaSlots} coins get a blue one.
           </p>
         )}
         <p className="text-[clamp(20px,2vw,26px)] font-bold tracking-[-0.01em]">{stageText}</p>
-        <p className="mt-1 text-lg text-[#3A3A3A]">{moodText}</p>
+        <p className="mt-1 text-lg text-soft">{moodText}</p>
         <dl className="mt-6 flex flex-wrap gap-x-8 gap-y-3">
           <Hearts label="Fed" n={fed} />
           <Hearts label="Joy" n={joyHearts(fans.fans)} />
@@ -122,16 +122,16 @@ export function CoinPet({
             </a>
           )}
         </div>
-        <p className="mt-4 text-sm text-[#555555]" aria-live="polite">
+        <p className="mt-4 text-sm text-muted" aria-live="polite">
           {note ?? fansLine(fans.fans, fans.rank, ticker)}
         </p>
-        {careText && <p className="mt-1 text-sm text-[#555555]">{careText}</p>}
+        {careText && <p className="mt-1 text-sm text-muted">{careText}</p>}
         {nft && (
-          <p className="mt-1 text-sm text-[#555555]">
+          <p className="mt-1 text-sm text-muted">
             Its creator keeps it as an NFT.{' '}
             <a
               href={`https://core.metaplex.com/explorer/${nft}`}
-              className="text-[#0A0A0A] underline underline-offset-4"
+              className="text-ink underline underline-offset-4"
               target="_blank"
               rel="noopener noreferrer"
             >
@@ -140,9 +140,9 @@ export function CoinPet({
           </p>
         )}
         {creatorLink && (
-          <p className="mt-1 text-sm text-[#555555]">
+          <p className="mt-1 text-sm text-muted">
             Made ${ticker}?{' '}
-            <a href={`https://solborn.xyz/pet?coin=${subdomain}#your-coins`} className="text-[#0A0A0A] underline underline-offset-4">
+            <a href={`https://solborn.xyz/pet?coin=${subdomain}#your-coins`} className="text-ink underline underline-offset-4">
               Feed it and play with it on /pet
             </a>
             .

@@ -72,8 +72,8 @@ const ERRORS: Record<string, string> = {
   'rate-limited': 'Slow down a little. Try again in a minute.',
 }
 
-const rowClass = 'flex flex-wrap items-baseline justify-between gap-x-8 gap-y-2 border-b border-[#DADADA] py-[22px]'
-const sectionLabel = 'text-sm font-medium text-[#555555]'
+const rowClass = 'flex flex-wrap items-baseline justify-between gap-x-8 gap-y-2 border-b border-line py-[22px]'
+const sectionLabel = 'text-sm font-medium text-muted'
 
 function minutesLeft(until: number): number {
   return Math.max(1, Math.ceil((until - Date.now()) / 60_000))
@@ -197,7 +197,7 @@ export function TamaGame() {
   }
 
   if (failed) return <p className="pb-20 text-lg">The pet is offline right now. Try again later.</p>
-  if (!pet) return <p className="pb-20 text-lg text-[#555555]">Waking your pet…</p>
+  if (!pet) return <p className="pb-20 text-lg text-muted">Waking your pet…</p>
 
   const myCoins = coins?.coins ?? []
   const coin = myCoins.find((c) => c.slug === active) ?? null
@@ -226,8 +226,8 @@ export function TamaGame() {
                 aria-selected={active === t.id}
                 onClick={() => pick(t.id)}
                 className={
-                  'rounded-full border-[1.5px] border-[#0A0A0A] px-4 py-1.5 text-sm font-bold ' +
-                  (active === t.id ? 'bg-[#0A0A0A] text-white' : 'bg-white text-[#0A0A0A] hover:bg-[#F2F2F2]')
+                  'rounded-full border-[1.5px] border-ink px-4 py-1.5 text-sm font-bold ' +
+                  (active === t.id ? 'bg-ink text-page' : 'bg-page text-ink hover:bg-wash')
                 }
               >
                 {t.text}
@@ -235,7 +235,7 @@ export function TamaGame() {
             ))}
           </div>
         )}
-        <p className="mb-3 text-sm text-[#555555]">{shown.label}</p>
+        <p className="mb-3 text-sm text-muted">{shown.label}</p>
         <h1 className="text-[clamp(48px,9vw,136px)] font-black uppercase leading-[0.88] tracking-[-0.05em]">{shown.title}</h1>
 
         <div className="mt-10 flex flex-wrap items-start gap-x-12 gap-y-8">
@@ -264,7 +264,7 @@ export function TamaGame() {
 
           <div className="min-w-[260px] flex-1">
             <p className="text-[clamp(20px,2vw,26px)] font-bold tracking-[-0.01em]">{shown.stageText}</p>
-            <p className="mt-1 text-lg text-[#3A3A3A]">
+            <p className="mt-1 text-lg text-soft">
               {shown.asleep ? `Sleeping. Wakes in ${minutesLeft(shown.sleepUntil)} min.` : shown.moodText}
             </p>
             <dl className="mt-6 flex flex-col gap-3">
@@ -275,7 +275,7 @@ export function TamaGame() {
             <p className="mt-6 text-base">
               <span className="text-[clamp(26px,3vw,36px)] font-extrabold tracking-[-0.03em]">{pet.snacks}</span>{' '}
               {pet.snacks === 1 ? 'snack' : 'snacks'}
-              {myCoins.length > 0 && <span className="text-[#555555]"> · shared by all your pets</span>}
+              {myCoins.length > 0 && <span className="text-muted"> · shared by all your pets</span>}
             </p>
             <div className="mt-5 flex flex-wrap gap-3">
               <button type="button" className={accentButton} disabled={busy || playing || !shown.launched || shown.asleep} onClick={() => void send('feed')}>
@@ -294,7 +294,7 @@ export function TamaGame() {
                 </button>
               )}
             </div>
-            <p className="mt-4 min-h-[1.5em] text-sm text-[#555555]" aria-live="polite">
+            <p className="mt-4 min-h-[1.5em] text-sm text-muted" aria-live="polite">
               {note}
             </p>
           </div>
@@ -325,7 +325,7 @@ export function TamaGame() {
         />
       )}
 
-      <section className="border-t-[1.5px] border-[#0A0A0A] pb-20 pt-10">
+      <section className="border-t-[1.5px] border-ink pb-20 pt-10">
         <div className="mb-4 flex flex-wrap justify-between gap-x-8 gap-y-3">
           <h2 className={sectionLabel}>(Snacks)</h2>
           <p className="m-0 max-w-[360px] text-sm leading-snug">One snack fills a quarter of its food. Every source has a daily limit.</p>
@@ -333,7 +333,7 @@ export function TamaGame() {
         <ul className="flex flex-col">
           <li className={rowClass}>
             <h3 className="text-[clamp(24px,3vw,40px)] font-extrabold tracking-[-0.03em]">Daily gift</h3>
-            <p className="m-0 flex-[0_1_380px] text-base leading-normal text-[#3A3A3A]">
+            <p className="m-0 flex-[0_1_380px] text-base leading-normal text-soft">
               2 snacks every day you open this page, 3 from a 7-day streak. You’re on day {pet.streak}.
             </p>
           </li>
@@ -341,7 +341,7 @@ export function TamaGame() {
             <h3 className="text-[clamp(24px,3vw,40px)] font-extrabold tracking-[-0.03em]">
               <Link href="/race" className="no-underline">Race</Link>
             </h3>
-            <p className="m-0 flex-[0_1_380px] text-base leading-normal text-[#3A3A3A]">
+            <p className="m-0 flex-[0_1_380px] text-base leading-normal text-soft">
               {RACE_SNACKS} snacks for every race you win or tie. <Link href="/race" className="underline underline-offset-4">Make a call</Link>.
             </p>
           </li>
@@ -349,18 +349,18 @@ export function TamaGame() {
             <h3 className="text-[clamp(24px,3vw,40px)] font-extrabold tracking-[-0.03em]">
               <Link href="/discover" className="no-underline">Pet a coin</Link>
             </h3>
-            <p className="m-0 flex-[0_1_380px] text-base leading-normal text-[#3A3A3A]">
+            <p className="m-0 flex-[0_1_380px] text-base leading-normal text-soft">
               1 snack for the first pat of each coin a day, up to {COIN_SNACKS_PER_DAY}. {pet.coinSnacksLeft} left today.
             </p>
           </li>
           <li className={rowClass}>
             <h3 className="text-[clamp(24px,3vw,40px)] font-extrabold tracking-[-0.03em]">Candles</h3>
-            <p className="m-0 flex-[0_1_380px] text-base leading-normal text-[#3A3A3A]">
+            <p className="m-0 flex-[0_1_380px] text-base leading-normal text-soft">
               1 snack for catching {GAME_SNACK_SCORE} or more, up to {GAME_SNACKS_PER_DAY} a day. {pet.gameSnacksLeft} left today.
             </p>
           </li>
         </ul>
-        <p className="mt-8 max-w-[640px] text-sm leading-snug text-[#555555]">
+        <p className="mt-8 max-w-[640px] text-sm leading-snug text-muted">
           It grows with days you feed it or play with it, plus races you win. It never dies: when it’s hungry or tired it
           just looks sad or falls asleep. It lives on a random id kept in this browser, the same one the race uses. Clear
           cookies and it’s gone.
@@ -386,7 +386,7 @@ function YourCoins({ coins, onChange }: { coins: Coins; onChange: () => void }) 
   return (
     <section
       id="your-coins"
-      className="flex scroll-mt-6 flex-wrap gap-x-16 gap-y-6 border-t-[1.5px] border-[#0A0A0A] pb-16 pt-10"
+      className="flex scroll-mt-6 flex-wrap gap-x-16 gap-y-6 border-t-[1.5px] border-ink pb-16 pt-10"
     >
       <h2 className={`flex-[1_1_200px] ${sectionLabel}`}>(Your coins)</h2>
       <div className="min-w-0 flex-[999_1_560px]">
@@ -409,7 +409,7 @@ function YourCoins({ coins, onChange }: { coins: Coins; onChange: () => void }) 
                 <ConnectWallet />
               )}
             </div>
-            <p className="mt-3 text-sm text-[#555555]">
+            <p className="mt-3 text-sm text-muted">
               {note ?? 'Your wallet signs a short message. It’s free and moves nothing.'}
             </p>
           </>
@@ -436,7 +436,7 @@ function YourCoins({ coins, onChange }: { coins: Coins; onChange: () => void }) 
                 </>
               )}
             </p>
-            <p className="mt-3 text-sm text-[#555555]">
+            <p className="mt-3 text-sm text-muted">
               Signed in as {short(coins.wallet)}.{' '}
               <button type="button" className="underline underline-offset-4" onClick={() => void signOut()}>
                 Sign out

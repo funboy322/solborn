@@ -65,8 +65,8 @@ export function OgHat({ og, onStatus, onSignedIn }: { og: OgStatus; onStatus: (s
   }
 
   return (
-    <section id="og-hat" className="flex scroll-mt-6 flex-wrap gap-x-16 gap-y-6 border-t-[1.5px] border-[#0A0A0A] pb-16 pt-10">
-      <h2 className="flex-[1_1_200px] text-sm font-medium text-[#555555]">(OG hat)</h2>
+    <section id="og-hat" className="flex scroll-mt-6 flex-wrap gap-x-16 gap-y-6 border-t-[1.5px] border-ink pb-16 pt-10">
+      <h2 className="flex-[1_1_200px] text-sm font-medium text-muted">(OG hat)</h2>
       <div className="flex min-w-0 flex-[999_1_560px] flex-wrap items-start gap-x-12 gap-y-6">
         {og.mine ? (
           <Image src={`/nft/og/${og.mine}.png`} alt={`OG hat ${og.mine}`} width={1024} height={1024} unoptimized className="block h-auto w-[220px] [image-rendering:pixelated]" />
@@ -109,7 +109,7 @@ export function OgHat({ og, onStatus, onSignedIn }: { og: OgStatus; onStatus: (s
                 </Link>
               </p>
               {left > 0 && (
-                <ol className="mt-5 max-w-[560px] border-t border-[#DADADA]">
+                <ol className="mt-5 max-w-[560px] border-t border-line">
                   <Step done={og.helped}>
                     Help a coin’s pet in <Link href="/village" className="underline underline-offset-4">the village</Link>:
                     walk up to a house and do what it asks.
@@ -147,9 +147,9 @@ export function OgHat({ og, onStatus, onSignedIn }: { og: OgStatus; onStatus: (s
 
 function Step({ done, children }: { done: boolean; children: React.ReactNode }) {
   return (
-    <li className="flex items-baseline justify-between gap-6 border-b border-[#DADADA] py-3 text-base leading-snug">
+    <li className="flex items-baseline justify-between gap-6 border-b border-line py-3 text-base leading-snug">
       <span>{children}</span>
-      <span className={`flex-none text-sm ${done ? 'font-bold' : 'text-[#555555]'}`}>{done ? 'Done' : 'To do'}</span>
+      <span className={`flex-none text-sm ${done ? 'font-bold' : 'text-muted'}`}>{done ? 'Done' : 'To do'}</span>
     </li>
   )
 }

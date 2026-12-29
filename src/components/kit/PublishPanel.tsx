@@ -20,7 +20,7 @@ import { ConnectWallet } from './ConnectWallet'
 import { CopyButton } from './CopyButton'
 import { outlineButton, solidButton } from './styles'
 
-const stepTitle = 'text-sm font-medium text-[#555555]'
+const stepTitle = 'text-sm font-medium text-muted'
 
 export function PublishPanel({ kit }: { kit: Kit }) {
   const signer = useSolanaSigner({ chain: 'solana:mainnet' })
@@ -108,17 +108,17 @@ export function PublishPanel({ kit }: { kit: Kit }) {
   }
 
   return (
-    <aside id="launch" className="scroll-mt-4 flex flex-col gap-8 border-t-[1.5px] border-[#0A0A0A] pt-10" aria-label="Publish">
+    <aside id="launch" className="scroll-mt-4 flex flex-col gap-8 border-t-[1.5px] border-ink pt-10" aria-label="Publish">
       <div className="flex flex-col gap-3">
         <h2 className={stepTitle}>(Launch)</h2>
         {live ? (
           <div className="flex flex-col gap-3">
-            <div className="flex min-h-[60px] items-center justify-between gap-4 bg-[#6B2FD9] pl-5 text-white">
+            <div className="flex min-h-[60px] items-center justify-between gap-4 bg-accent pl-5 text-white">
               <div className="min-w-0">
                 <div className="text-xs text-[#F1EAFD]">Contract address</div>
                 <div className="truncate font-bold">{kit.contractAddress}</div>
               </div>
-              <CopyButton text={kit.contractAddress ?? ''} className="min-h-[60px] flex-none bg-[#0A0A0A] px-5 font-bold text-white" />
+              <CopyButton text={kit.contractAddress ?? ''} className="min-h-[60px] flex-none bg-ink px-5 font-bold text-page" />
             </div>
             {pumpHref && (
               <a href={pumpHref} className={solidButton} target="_blank" rel="noopener">
@@ -130,7 +130,7 @@ export function PublishPanel({ kit }: { kit: Kit }) {
             )}
           </div>
         ) : (
-          <div className="flex flex-col gap-4 bg-[#6B2FD9] p-6 text-white">
+          <div className="flex flex-col gap-4 bg-accent p-6 text-white">
             {!wallet && (
               <p className="text-xl font-extrabold leading-tight tracking-[-0.02em]">
                 {kit.brief.ticker ? `Connect to launch $${kit.brief.ticker}` : 'Connect to launch'}
@@ -145,7 +145,7 @@ export function PublishPanel({ kit }: { kit: Kit }) {
             {wallet ? (
               <button
                 type="button"
-                className="min-h-[52px] bg-[#0A0A0A] font-bold text-white disabled:opacity-60"
+                className="min-h-[52px] bg-ink font-bold text-page disabled:opacity-60"
                 disabled={!wallet || wrongWallet || !briefOk || !slugOk || busy !== null}
                 onClick={() => {
                   countOnce('open')
@@ -182,7 +182,7 @@ export function PublishPanel({ kit }: { kit: Kit }) {
           <h2 className={stepTitle}>(Wallet)</h2>
           <ConnectWallet />
           {wrongWallet && (
-            <p role="alert" className="text-sm font-bold text-[#B42318]">
+            <p role="alert" className="text-sm font-bold text-danger">
               This kit was claimed by another wallet. Connect that wallet to publish or deploy.
             </p>
           )}
@@ -209,7 +209,7 @@ export function PublishPanel({ kit }: { kit: Kit }) {
           </>
         ) : (
           <>
-            <div className="flex items-baseline border-b-[1.5px] border-[#0A0A0A]">
+            <div className="flex items-baseline border-b-[1.5px] border-ink">
               <label htmlFor="slug" className="sr-only">Page address</label>
               <input
                 id="slug"
@@ -218,9 +218,9 @@ export function PublishPanel({ kit }: { kit: Kit }) {
                 onChange={(e) => setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''))}
                 className="min-h-12 min-w-0 flex-1 border-0 bg-transparent text-lg"
               />
-              <span className="text-lg text-[#555555]">.solborn.xyz</span>
+              <span className="text-lg text-muted">.solborn.xyz</span>
             </div>
-            <p className="text-[13px] leading-snug text-[#555555]">
+            <p className="text-[13px] leading-snug text-muted">
               Your coin&apos;s own page. It is saved when you launch. Want it online before that? Save it
               now: your wallet signs a free message.
             </p>
@@ -237,7 +237,7 @@ export function PublishPanel({ kit }: { kit: Kit }) {
       </div>
 
       {error && (
-        <p role="alert" className="text-sm font-bold text-[#B42318]">
+        <p role="alert" className="text-sm font-bold text-danger">
           {error}
         </p>
       )}

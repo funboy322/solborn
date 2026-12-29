@@ -133,10 +133,10 @@ export function ShareCoin({ kit }: { kit: Kit }) {
   }
 
   return (
-    <section className="mb-10 flex flex-wrap items-center justify-between gap-x-8 gap-y-5 border-[1.5px] border-[#0A0A0A] p-[clamp(20px,3vw,28px)]">
+    <section className="mb-10 flex flex-wrap items-center justify-between gap-x-8 gap-y-5 border-[1.5px] border-ink p-[clamp(20px,3vw,28px)]">
       <div className="min-w-0 flex-[1_1_260px]">
         <h2 className="text-[clamp(20px,2vw,26px)] font-extrabold tracking-[-0.02em]">Show it to your friends</h2>
-        <p className="m-0 mt-1.5 text-sm leading-snug text-[#3A3A3A]">
+        <p className="m-0 mt-1.5 text-sm leading-snug text-soft">
           {live ? 'A card with the picture and the ticker.' : 'No wallet needed. The card says it isn’t launched yet.'}
         </p>
       </div>

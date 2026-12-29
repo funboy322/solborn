@@ -14,6 +14,7 @@
 
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
+import { ThemeSwitch } from '@/components/kit/ThemeSwitch'
 import { KitShell } from '@/components/kit/KitShell'
 import { CopyButton } from '@/components/kit/CopyButton'
 import { isMintAddress } from '@/lib/mint-address'
@@ -112,10 +113,10 @@ function offline() {
   )
 }
 
-const rowClass = 'flex flex-wrap items-baseline justify-between gap-x-8 gap-y-2 border-b border-[#DADADA] py-[22px]'
-const sectionLabel = 'text-sm font-medium text-[#555555]'
+const rowClass = 'flex flex-wrap items-baseline justify-between gap-x-8 gap-y-2 border-b border-line py-[22px]'
+const sectionLabel = 'text-sm font-medium text-muted'
 const statClass = 'm-0 text-[clamp(26px,3.2vw,44px)] font-extrabold tracking-[-0.03em]'
-const statNote = 'm-0 flex-[0_1_380px] text-base leading-normal text-[#3A3A3A]'
+const statNote = 'm-0 flex-[0_1_380px] text-base leading-normal text-soft'
 
 const shortAddress = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`
 
@@ -125,7 +126,7 @@ const readTime = (ms: number) => (Number.isFinite(ms) ? new Date(ms).toISOString
 /** Market numbers read from the bonding curve, in the page's own row layout. */
 function MarketSection({ stats }: { stats: CoinPageStats }) {
   return (
-    <section className="border-t-[1.5px] border-[#0A0A0A] pb-20 pt-10">
+    <section className="border-t-[1.5px] border-ink pb-20 pt-10">
       <div className="mb-4 flex flex-wrap justify-between gap-x-8 gap-y-3">
         <h2 className={sectionLabel}>(Market)</h2>
         <p className="m-0 max-w-[360px] text-sm leading-snug">
@@ -152,14 +153,14 @@ function MarketSection({ stats }: { stats: CoinPageStats }) {
               <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-3">
                 <p className={statClass}>{formatPct(stats.progressPct)} sold</p>
                 <div
-                  className="h-2 w-full max-w-[420px] bg-[#EAEAEA]"
+                  className="h-2 w-full max-w-[420px] bg-wash"
                   role="progressbar"
                   aria-label="Bonding curve sold"
                   aria-valuemin={0}
                   aria-valuemax={100}
                   aria-valuenow={Math.round(stats.progressPct)}
                 >
-                  <div className="h-full bg-[#6B2FD9]" style={{ width: `${Math.max(1, stats.progressPct)}%` }} />
+                  <div className="h-full bg-accent" style={{ width: `${Math.max(1, stats.progressPct)}%` }} />
                 </div>
               </div>
               <p className={statNote}>Of the tokens on the bonding curve. At 100% the coin graduates to PumpSwap.</p>
@@ -249,16 +250,17 @@ export default async function PublicSubdomainPage({ params }: Props) {
 
   return (
     <KitShell>
-      <header className="flex flex-wrap items-baseline justify-between gap-x-8 gap-y-3 pt-7 text-sm leading-snug">
+      <header className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3 pt-7 text-sm leading-snug">
         <span className="font-bold">{subdomain}.solborn.xyz</span>
-        <span className="text-[#555555]">Solana · pump.fun</span>
-        <a href="https://solborn.xyz" className="text-[#555555] underline underline-offset-4">
+        <span className="text-muted">Solana · pump.fun</span>
+        <a href="https://solborn.xyz" className="text-muted underline underline-offset-4">
           Made with SolBorn
         </a>
+        <ThemeSwitch className="-my-3 -mr-3" />
       </header>
 
       <section className="pb-[clamp(56px,7vw,96px)] pt-[clamp(56px,8vw,112px)]">
-        <p className="mb-3 text-sm text-[#555555]">({projectName})</p>
+        <p className="mb-3 text-sm text-muted">({projectName})</p>
         <h1 className="text-[clamp(64px,15vw,232px)] font-black uppercase leading-[0.85] tracking-[-0.055em] [overflow-wrap:anywhere]">
           {`$${ticker}`}
         </h1>
@@ -271,18 +273,18 @@ export default async function PublicSubdomainPage({ params }: Props) {
             )}
             <div className="mt-12 flex flex-wrap items-stretch gap-3">
               {ca ? (
-                <div className="flex min-h-[60px] min-w-0 max-w-[620px] flex-[1_1_420px] items-center justify-between gap-4 bg-[#6B2FD9] pl-5 text-white">
+                <div className="flex min-h-[60px] min-w-0 max-w-[620px] flex-[1_1_420px] items-center justify-between gap-4 bg-accent pl-5 text-white">
                   <div className="min-w-0">
                     <div className="text-xs text-[#EEF2FF]">Contract address</div>
                     <div className="truncate text-base font-bold">{ca}</div>
                   </div>
                   <CopyButton
                     text={ca}
-                    className="min-h-[60px] flex-none bg-[#0A0A0A] px-[22px] text-[15px] font-bold text-white"
+                    className="min-h-[60px] flex-none bg-ink px-[22px] text-[15px] font-bold text-page"
                   />
                 </div>
               ) : (
-                <p className="max-w-[620px] flex-[1_1_420px] bg-[#F2F2F2] p-5 text-base leading-normal">
+                <p className="max-w-[620px] flex-[1_1_420px] bg-wash p-5 text-base leading-normal">
                   Not launched yet. Do not buy anything that claims to be {`$${ticker}`} until the contract
                   address appears here.
                 </p>
@@ -290,7 +292,7 @@ export default async function PublicSubdomainPage({ params }: Props) {
               {pumpUrl && (
                 <a
                   href={pumpUrl}
-                  className="inline-flex min-h-[60px] items-center bg-[#0A0A0A] px-7 text-base font-bold text-white no-underline hover:text-white"
+                  className="inline-flex min-h-[60px] items-center bg-ink px-7 text-base font-bold text-page no-underline hover:text-page"
                   target="_blank"
                   rel="noopener noreferrer"
                 >
@@ -299,7 +301,7 @@ export default async function PublicSubdomainPage({ params }: Props) {
               )}
               <a
                 href={shareHref}
-                className="inline-flex min-h-[60px] items-center border-[1.5px] border-[#0A0A0A] px-7 text-base font-bold no-underline"
+                className="inline-flex min-h-[60px] items-center border-[1.5px] border-ink px-7 text-base font-bold no-underline"
                 target="_blank"
                 rel="noopener noreferrer"
               >
@@ -325,7 +327,7 @@ export default async function PublicSubdomainPage({ params }: Props) {
 
       {stats && <MarketSection stats={stats} />}
 
-      <section className="flex flex-wrap gap-x-16 gap-y-6 border-t-[1.5px] border-[#0A0A0A] pb-20 pt-10">
+      <section className="flex flex-wrap gap-x-16 gap-y-6 border-t-[1.5px] border-ink pb-20 pt-10">
         <h2 className={`flex-[1_1_200px] ${sectionLabel}`}>(Pet)</h2>
         <div className="min-w-0 flex-[999_1_560px]">
           <CoinPet
@@ -349,7 +351,7 @@ export default async function PublicSubdomainPage({ params }: Props) {
       </section>
 
       {loreShown.length > 0 && (
-        <section className="flex flex-wrap gap-x-16 gap-y-6 border-t-[1.5px] border-[#0A0A0A] pb-20 pt-10">
+        <section className="flex flex-wrap gap-x-16 gap-y-6 border-t-[1.5px] border-ink pb-20 pt-10">
           <h2 className={`flex-[1_1_200px] ${sectionLabel}`}>(Lore)</h2>
           <div className="flex min-w-0 max-w-[820px] flex-[999_1_560px] flex-col gap-6 text-[clamp(20px,1.9vw,26px)] leading-[1.4] tracking-[-0.01em]">
             {loreShown.map((p, i) => (
@@ -359,7 +361,7 @@ export default async function PublicSubdomainPage({ params }: Props) {
         </section>
       )}
 
-      <section className="border-t-[1.5px] border-[#0A0A0A] pb-20 pt-10">
+      <section className="border-t-[1.5px] border-ink pb-20 pt-10">
         <div className="mb-4 flex flex-wrap justify-between gap-x-8 gap-y-3">
           <h2 className={sectionLabel}>(How to buy)</h2>
           <p className="m-0 max-w-[360px] text-sm leading-snug">Always check the contract address above before you buy.</p>
@@ -368,30 +370,30 @@ export default async function PublicSubdomainPage({ params }: Props) {
           {steps.map((s, i) => (
             <li key={`${i}-${s.title}`} className={rowClass}>
               <h3 className="text-[clamp(26px,3.2vw,44px)] font-extrabold tracking-[-0.03em]">{s.title}</h3>
-              <p className="m-0 flex-[0_1_380px] text-base leading-normal text-[#3A3A3A]">{s.body}</p>
+              <p className="m-0 flex-[0_1_380px] text-base leading-normal text-soft">{s.body}</p>
             </li>
           ))}
         </ol>
       </section>
 
-      <section className="flex flex-wrap gap-x-16 gap-y-6 border-t-[1.5px] border-[#0A0A0A] pb-20 pt-10">
+      <section className="flex flex-wrap gap-x-16 gap-y-6 border-t-[1.5px] border-ink pb-20 pt-10">
         <h2 className={`flex-[1_1_200px] ${sectionLabel}`}>(FAQ)</h2>
         <dl className="flex min-w-0 max-w-[820px] flex-[999_1_560px] flex-col gap-7">
           {faq.map((item, i) => (
             <div key={`${i}-${item.question}`}>
               <dt className="text-xl font-bold tracking-[-0.01em]">{item.question}</dt>
-              <dd className="ml-0 mt-1.5 text-base leading-normal text-[#3A3A3A]">{item.answer}</dd>
+              <dd className="ml-0 mt-1.5 text-base leading-normal text-soft">{item.answer}</dd>
             </div>
           ))}
         </dl>
       </section>
 
-      <footer className="flex flex-wrap justify-between gap-x-8 gap-y-3 border-t-[1.5px] border-[#0A0A0A] pb-10 pt-6 text-[13px] leading-normal text-[#555555]">
+      <footer className="flex flex-wrap justify-between gap-x-8 gap-y-3 border-t-[1.5px] border-ink pb-10 pt-6 text-[13px] leading-normal text-muted">
         <p className="m-0 max-w-[560px]">
           Memecoin. Extremely high risk, most go to zero. Not financial advice. Only buy what you can afford to lose.
           {extraRisk && <> {extraRisk}</>}
         </p>
-        <a href="https://solborn.xyz" className="text-[#555555]">Launch your own coin with SolBorn</a>
+        <a href="https://solborn.xyz" className="text-muted">Launch your own coin with SolBorn</a>
       </footer>
     </KitShell>
   )

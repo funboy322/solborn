@@ -125,7 +125,7 @@ export function CoinPicture({ kit }: { kit: Kit }) {
         kit={kit}
         picture={
           <div
-            className="relative flex aspect-square w-full items-center justify-center overflow-hidden bg-[#F2F2F2]"
+            className="relative flex aspect-square w-full items-center justify-center overflow-hidden bg-wash"
             aria-busy={busy}
           >
             {current ? (
@@ -136,10 +136,10 @@ export function CoinPicture({ kit }: { kit: Kit }) {
                 className={`h-full w-full object-cover transition-opacity duration-300 ${busy ? 'opacity-40' : ''}`}
               />
             ) : (
-              !busy && <span className="px-6 text-center text-sm text-[#555555]">No picture yet</span>
+              !busy && <span className="px-6 text-center text-sm text-muted">No picture yet</span>
             )}
             {busy && (
-              <span className="absolute bottom-0 left-0 bg-[#0A0A0A] px-3 py-1.5 text-sm font-bold text-white">
+              <span className="absolute bottom-0 left-0 bg-ink px-3 py-1.5 text-sm font-bold text-page">
                 {busyText === 'Checking' ? 'Checking your picture…' : `Drawing $${kit.brief.ticker}…`}
               </span>
             )}
@@ -147,7 +147,7 @@ export function CoinPicture({ kit }: { kit: Kit }) {
         }
       />
       <div className="flex flex-col gap-3">
-        <p className="m-0 max-w-[560px] text-sm leading-snug text-[#3A3A3A]">
+        <p className="m-0 max-w-[560px] text-sm leading-snug text-soft">
           {live
             ? 'The picture is locked: it launched with your coin.'
             : 'pump.fun shows the same picture. Draw until one feels right, or upload your own.'}
@@ -180,14 +180,14 @@ export function CoinPicture({ kit }: { kit: Kit }) {
         )}
         {/* Beside the buttons that cause it, not at the top of the section. */}
         {error && (
-          <p role="alert" className="m-0 text-sm font-bold text-[#B42318]">
+          <p role="alert" className="m-0 text-sm font-bold text-danger">
             {error}
           </p>
         )}
       </div>
       {drawn.length > 1 && !live && (
         <div className="flex flex-col gap-2">
-          <p className="m-0 text-sm text-[#555555]">Earlier pictures</p>
+          <p className="m-0 text-sm text-muted">Earlier pictures</p>
           <ul className="flex flex-wrap gap-2">
             {drawn.map((id) => (
               <li key={id}>
@@ -198,7 +198,7 @@ export function CoinPicture({ kit }: { kit: Kit }) {
                   disabled={busy}
                   onClick={() => editKit(kit.id, { imageId: id })}
                   className={`block h-16 w-16 overflow-hidden outline-offset-2 ${
-                    id === current ? 'outline outline-[1.5px] outline-[#6B2FD9]' : 'opacity-70 hover:opacity-100'
+                    id === current ? 'outline outline-[1.5px] outline-accent-ink' : 'opacity-70 hover:opacity-100'
                   }`}
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}

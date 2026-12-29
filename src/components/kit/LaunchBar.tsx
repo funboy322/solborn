@@ -20,10 +20,10 @@ export function LaunchBar({ ticker }: { ticker: string }) {
 
   if (!show) return null
   return (
-    <div className="fixed inset-x-0 bottom-0 z-40 border-t-[1.5px] border-[#0A0A0A] bg-white p-3 pb-[max(12px,env(safe-area-inset-bottom))] lg:hidden">
+    <div className="fixed inset-x-0 bottom-0 z-40 border-t-[1.5px] border-ink bg-page p-3 pb-[max(12px,env(safe-area-inset-bottom))] lg:hidden">
       <a
         href="#launch"
-        className="flex min-h-[52px] items-center justify-center bg-[#6B2FD9] px-5 text-center font-bold text-white no-underline"
+        className="flex min-h-[52px] items-center justify-center bg-accent px-5 text-center font-bold text-white no-underline"
       >
         {ticker ? `Launch $${ticker}` : 'Go to launch'}
       </a>

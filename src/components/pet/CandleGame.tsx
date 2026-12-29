@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { GRID, petInk, petPixels, type PetStage } from '@/lib/pet/sprite'
+import { GRID, petPixels, type PetStage } from '@/lib/pet/sprite'
 import { GAME_SECONDS } from '@/lib/pet/tama'
 
 /** Logical pixels across the game screen; drawn scaled up with crisp edges. */
@@ -43,7 +43,10 @@ export function CandleGame({
     const ctx = canvas.current?.getContext('2d')
     if (!ctx) return
     // The pet, shrunk to PET px by sampling its 24-px sprite.
-    const ink = petInk(beta)
+    const css = getComputedStyle(document.documentElement)
+    const color = (name: string) => css.getPropertyValue(`--color-${name}`).trim()
+    const [page, black, purple, wash, line] = ['page', 'ink', 'accent-ink', 'wash', 'line'].map(color)
+    const ink = { k: black, b: beta ? color('beta') : purple, w: page }
     const sprite = petPixels({ stage: Math.max(1, stage) as PetStage, mood: 'happy', variant, frame: 0, beta })
     const scale = PET / GRID
     let x = W / 2
@@ -107,12 +110,12 @@ export function CandleGame({
       })
       flash = Math.max(0, flash - dt)
 
-      ctx.fillStyle = flash > 0 ? '#F2F2F2' : '#FFFFFF'
+      ctx.fillStyle = flash > 0 ? wash : page
       ctx.fillRect(0, 0, W, H)
-      ctx.fillStyle = '#DADADA'
+      ctx.fillStyle = line
       for (let gx = 0; gx < W; gx += 2) ctx.fillRect(gx, H - 3, 1, 1)
       for (const c of candles) {
-        ctx.fillStyle = c.green ? '#6B2FD9' : '#0A0A0A'
+        ctx.fillStyle = c.green ? purple : black
         ctx.fillRect(Math.round(c.x) - 1, Math.round(c.y) - 2, 1, 8)
         ctx.fillRect(Math.round(c.x) - 2, Math.round(c.y), 3, 5)
       }
@@ -142,7 +145,7 @@ export function CandleGame({
     <div className="flex w-[clamp(260px,30vw,360px)] flex-none flex-col">
       <div className="flex justify-between text-sm font-bold">
         <span>
-          <span className="text-[#6B2FD9]">{score}</span> caught
+          <span className="text-accent-ink">{score}</span> caught
         </span>
         <span>{left}s</span>
       </div>
@@ -150,10 +153,10 @@ export function CandleGame({
         ref={canvas}
         width={W}
         height={H}
-        className="mt-2 aspect-square w-full touch-none border-[1.5px] border-[#0A0A0A] [image-rendering:pixelated]"
-        aria-label="Candles game. Catch purple candles, dodge black ones."
+        className="mt-2 aspect-square w-full touch-none border-[1.5px] border-ink [image-rendering:pixelated]"
+        aria-label="Candles game. Catch purple candles, dodge the others."
       />
-      <p className="mt-2 text-xs text-[#555555]">Catch purple, dodge black. Arrow keys, or move your finger.</p>
+      <p className="mt-2 text-xs text-muted">Catch purple, dodge the rest. Arrow keys, or move your finger.</p>
     </div>
   )
 }

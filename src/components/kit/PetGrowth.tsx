@@ -43,21 +43,21 @@ export function PetGrowth() {
   const s = STAGES[still ? STAGES.length - 1 : i]
 
   return (
-    <section className="flex min-w-0 flex-[999_1_480px] flex-wrap items-center gap-x-[clamp(24px,3vw,48px)] gap-y-6 border-[1.5px] border-[#0A0A0A] p-[clamp(20px,2.6vw,36px)]">
+    <section className="flex min-w-0 flex-[999_1_480px] flex-wrap items-center gap-x-[clamp(24px,3vw,48px)] gap-y-6 border-[1.5px] border-ink p-[clamp(20px,2.6vw,36px)]">
       <div className="flex flex-none items-end gap-5 sm:block">
         <div className="h-[clamp(130px,20vw,250px)] w-[clamp(130px,20vw,250px)]">
           <PetSprite stage={s.stage} mood={s.mood} variant={VARIANT} frame={frame} />
         </div>
         <div className="min-h-12 pb-1 sm:mt-3" aria-live="off">
           <div className="text-2xl font-black leading-tight tracking-[-0.02em]">{s.name}</div>
-          <div className="text-sm text-[#555555]">{s.when}</div>
+          <div className="text-sm text-muted">{s.when}</div>
         </div>
       </div>
       <div className="min-w-0 flex-[1_1_280px]">
         <h2 className="text-[clamp(30px,3.6vw,52px)] font-black uppercase leading-[0.92] tracking-[-0.04em] [word-spacing:0.06em]">
           Then it gets a pet
         </h2>
-        <p className="mb-0 mt-4 max-w-[460px] text-[clamp(16px,1.3vw,18px)] leading-snug text-[#3A3A3A]">
+        <p className="mb-0 mt-4 max-w-[460px] text-[clamp(16px,1.3vw,18px)] leading-snug text-soft">
           It hatches when the coin goes live and grows as the curve sells. When trading stops, it gets hungry.
           Anyone can pet it, no wallet needed, and it has a house in the{' '}
           <Link href="/village" className="font-medium underline underline-offset-4">

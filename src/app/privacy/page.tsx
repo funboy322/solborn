@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 
 const LAST_UPDATED = '2026-12-29'
 
-const linkClass = 'font-bold text-[#0A0A0A] underline underline-offset-2'
+const linkClass = 'font-bold text-ink underline underline-offset-2'
 
 function Ext({ href, children }: { href: string; children: React.ReactNode }) {
   return (
@@ -28,13 +28,13 @@ export default function PrivacyPage() {
     <KitShell>
       <SiteHeader />
       <main className="max-w-[760px] pb-24 pt-10">
-        <p className="m-0 text-[13px] text-[#8C8C8C]">(Privacy)</p>
+        <p className="m-0 text-[13px] text-muted">(Privacy)</p>
         <h1 className="m-0 mt-2 text-[clamp(40px,7vw,72px)] font-black leading-[0.95] tracking-[-0.03em]">
           Privacy policy
         </h1>
-        <p className="m-0 mt-4 text-[13px] text-[#555555]">Last updated: {LAST_UPDATED}</p>
+        <p className="m-0 mt-4 text-[13px] text-muted">Last updated: {LAST_UPDATED}</p>
 
-        <div className="mt-12 space-y-10 text-[16px] leading-relaxed text-[#3A3A3A]">
+        <div className="mt-12 space-y-10 text-[16px] leading-relaxed text-soft">
           <Section title="Short version">
             <p className="m-0">
               Your drafts stay in your browser. What you publish (a coin page) is public, and so is
@@ -51,6 +51,7 @@ export default function PrivacyPage() {
                 site data for solborn.xyz deletes the local copy, not a claimed page.
               </li>
               <li>Which wallet app you chose, so it can reconnect.</li>
+              <li>Whether you picked the light or the dark theme, in a cookie shared by our coin pages.</li>
               <li>
                 If you sign in with Privy, Privy&apos;s own session and identifiers. Privy&apos;s
                 code loads on our pages even if you do not sign in.
@@ -193,7 +194,7 @@ export default function PrivacyPage() {
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section>
-      <h2 className="m-0 mb-3 text-[22px] font-extrabold tracking-[-0.01em] text-[#0A0A0A]">{title}</h2>
+      <h2 className="m-0 mb-3 text-[22px] font-extrabold tracking-[-0.01em] text-ink">{title}</h2>
       {children}
     </section>
   )

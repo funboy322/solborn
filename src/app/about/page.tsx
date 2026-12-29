@@ -44,7 +44,7 @@ const NEXT = [
   { title: 'An Android app', body: 'The first build exists. It needs time on real phones before it goes in a store.' },
 ]
 
-const label = 'text-sm font-medium text-[#555555]'
+const label = 'text-sm font-medium text-muted'
 const inline = 'font-medium underline underline-offset-4'
 
 export default function AboutPage() {
@@ -60,7 +60,7 @@ export default function AboutPage() {
               <br />
               this place?
             </h1>
-            <p className="mb-0 mt-6 max-w-[620px] text-[clamp(17px,1.6vw,21px)] leading-snug text-[#3A3A3A]">
+            <p className="mb-0 mt-6 max-w-[620px] text-[clamp(17px,1.6vw,21px)] leading-snug text-soft">
               You type an idea. SolBorn turns it into a coin with a name, a story, a picture and a page, and you
               launch it on pump.fun from your own wallet. Then the coin gets a pet, and the pet lives on what
               the coin really does: it grows as the curve sells and gets hungry when nobody trades.
@@ -71,7 +71,7 @@ export default function AboutPage() {
           </div>
         </section>
 
-        <section id="sborn" className="border-t-[1.5px] border-[#0A0A0A] pb-[72px] pt-10">
+        <section id="sborn" className="border-t-[1.5px] border-ink pb-[72px] pt-10">
           <h2 className={`mb-6 ${label}`}>(Our coin)</h2>
           <div className="flex flex-wrap justify-between gap-x-16 gap-y-8">
             <p className="m-0 flex-[1_1_420px] text-[clamp(32px,4.6vw,64px)] font-black leading-[0.98] tracking-[-0.04em]">
@@ -79,7 +79,7 @@ export default function AboutPage() {
               <br />
               one thing.
             </p>
-            <div className="flex flex-[0_1_480px] flex-col gap-4 text-base leading-normal text-[#3A3A3A]">
+            <div className="flex flex-[0_1_480px] flex-col gap-4 text-base leading-normal text-soft">
               <p className="m-0">
                 Hold {min} $SBORN and a launch costs you {launchFeeSol(true)} SOL, not {LAUNCH_FEE_SOL}.
                 {BETA_FREE_LAUNCHES && ' That starts after beta. Right now launches are free for everyone.'}
@@ -93,14 +93,14 @@ export default function AboutPage() {
                 <a href="https://sborn.solborn.xyz" className={inline}>sborn.solborn.xyz</a>.
               </p>
               <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-                <code className="min-w-0 break-all text-sm text-[#0A0A0A]">{SBORN_TOKEN_ADDRESS}</code>
+                <code className="min-w-0 break-all text-sm text-ink">{SBORN_TOKEN_ADDRESS}</code>
                 <CopyButton text={SBORN_TOKEN_ADDRESS} label="Copy address" className={pillButton} />
               </div>
             </div>
           </div>
         </section>
 
-        <section id="log" className="border-t-[1.5px] border-[#0A0A0A] pb-[72px] pt-10">
+        <section id="log" className="border-t-[1.5px] border-ink pb-[72px] pt-10">
           <div className="mb-4 flex flex-wrap justify-between gap-x-8 gap-y-3">
             <h2 className={label}>(Built so far)</h2>
             <p className="m-0 max-w-[360px] text-sm leading-snug">
@@ -115,10 +115,10 @@ export default function AboutPage() {
             {LOG.map((row) => (
               <li
                 key={row.day}
-                className="grid grid-cols-[minmax(0,220px)_minmax(0,1fr)_auto] items-baseline gap-x-8 gap-y-1 border-b border-[#DADADA] py-5 max-sm:grid-cols-[1fr_auto]"
+                className="grid grid-cols-[minmax(0,220px)_minmax(0,1fr)_auto] items-baseline gap-x-8 gap-y-1 border-b border-line py-5 max-sm:grid-cols-[1fr_auto]"
               >
                 <span className="text-[clamp(24px,2.8vw,36px)] font-extrabold tracking-[-0.03em]">{row.day}</span>
-                <p className="m-0 max-w-[620px] text-base leading-normal text-[#3A3A3A] max-sm:order-last max-sm:col-span-2">
+                <p className="m-0 max-w-[620px] text-base leading-normal text-soft max-sm:order-last max-sm:col-span-2">
                   {row.what}
                 </p>
                 {row.href && (
@@ -131,7 +131,7 @@ export default function AboutPage() {
           </ol>
         </section>
 
-        <section id="next" className="border-t-[1.5px] border-[#0A0A0A] pb-[72px] pt-10">
+        <section id="next" className="border-t-[1.5px] border-ink pb-[72px] pt-10">
           <div className="mb-8 flex flex-wrap justify-between gap-x-8 gap-y-3">
             <h2 className={label}>(On the bench)</h2>
             <p className="m-0 max-w-[360px] text-sm leading-snug">No dates. Things move up the log when they work.</p>
@@ -140,13 +140,13 @@ export default function AboutPage() {
             {NEXT.map((row) => (
               <li key={row.title}>
                 <h3 className="m-0 text-[clamp(22px,2.2vw,28px)] font-extrabold tracking-[-0.02em]">{row.title}</h3>
-                <p className="m-0 mt-2 max-w-[460px] text-base leading-normal text-[#3A3A3A]">{row.body}</p>
+                <p className="m-0 mt-2 max-w-[460px] text-base leading-normal text-soft">{row.body}</p>
               </li>
             ))}
           </ul>
         </section>
 
-        <section className="border-t-[1.5px] border-[#0A0A0A] pb-[88px] pt-10">
+        <section className="border-t-[1.5px] border-ink pb-[88px] pt-10">
           <h2 className={`mb-5 ${label}`}>(Who)</h2>
           <p className="m-0 max-w-[720px] text-[clamp(20px,2.2vw,28px)] font-medium leading-snug tracking-[-0.01em]">
             SolBorn is made by{' '}

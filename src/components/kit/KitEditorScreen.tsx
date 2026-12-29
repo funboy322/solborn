@@ -19,12 +19,12 @@ import { ThreadEditor } from './ThreadEditor'
 function Fold({ title, startOpen = false, children }: { title: string; startOpen?: boolean; children: React.ReactNode }) {
   const [open, setOpen] = useState(startOpen)
   return (
-    <div className="border-t-[1.5px] border-[#0A0A0A]">
+    <div className="border-t-[1.5px] border-ink">
       <button
         type="button"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        className="flex min-h-[72px] w-full items-center justify-between gap-6 text-left text-[clamp(20px,2vw,26px)] font-extrabold tracking-[-0.02em] hover:text-[#555555]"
+        className="flex min-h-[72px] w-full items-center justify-between gap-6 text-left text-[clamp(20px,2vw,26px)] font-extrabold tracking-[-0.02em] hover:text-muted"
       >
         {title}
         <span className="flex-none text-sm font-medium tracking-normal underline underline-offset-4">
@@ -40,13 +40,13 @@ export function KitEditorScreen({ id }: { id: string }) {
   const hydrated = useKitsHydrated()
   const kit = useKitStore((s) => s.kits[id])
 
-  if (!hydrated) return <p className="py-24 text-[#555555]">Loading your kit…</p>
+  if (!hydrated) return <p className="py-24 text-muted">Loading your kit…</p>
 
   if (!kit) {
     return (
       <div className="py-24">
         <h1 className="text-[clamp(40px,6vw,80px)] font-black leading-none tracking-[-0.04em]">Kit not found</h1>
-        <p className="mt-6 max-w-[560px] text-lg leading-normal text-[#3A3A3A]">
+        <p className="mt-6 max-w-[560px] text-lg leading-normal text-soft">
           Drafts are saved in the browser where you made them. Claimed kits come back when you connect
           the same wallet on the <Link href="/#kits" className="underline underline-offset-4">home page</Link>.
         </p>
@@ -62,7 +62,7 @@ export function KitEditorScreen({ id }: { id: string }) {
       <h1 className="text-[clamp(48px,9vw,136px)] font-black uppercase leading-[0.88] tracking-[-0.05em]">
         {live ? 'It’s live' : 'Here’s your coin'}
       </h1>
-      <p className="mt-6 max-w-[640px] text-lg leading-normal text-[#3A3A3A]">
+      <p className="mt-6 max-w-[640px] text-lg leading-normal text-soft">
         {live
           ? 'You can still change the words on its page. Republish when you’re done.'
           : 'Nothing is on Solana yet. Launch it, change it, or just show it to someone.'}

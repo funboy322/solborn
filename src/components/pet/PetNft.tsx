@@ -14,8 +14,8 @@ export function PetNft({ slug, ticker, stage, beta }: { slug: string; ticker: st
   if (status?.state !== 'ready' && status?.state !== 'minted') return null
   const minted = status.state === 'minted'
   return (
-    <section className="flex flex-wrap gap-x-16 gap-y-6 border-t-[1.5px] border-[#0A0A0A] pb-16 pt-10">
-      <h2 className="flex-[1_1_200px] text-sm font-medium text-[#555555]">(Its NFT)</h2>
+    <section className="flex flex-wrap gap-x-16 gap-y-6 border-t-[1.5px] border-ink pb-16 pt-10">
+      <h2 className="flex-[1_1_200px] text-sm font-medium text-muted">(Its NFT)</h2>
       <div className="flex min-w-0 flex-[999_1_560px] flex-wrap items-start gap-x-12 gap-y-6">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
@@ -47,7 +47,7 @@ export function PetNft({ slug, ticker, stage, beta }: { slug: string; ticker: st
             </p>
           ) : (
             <>
-              <p className="mt-3 max-w-[560px] text-base leading-snug text-[#3A3A3A]">
+              <p className="mt-3 max-w-[560px] text-base leading-snug text-soft">
                 There’s one per coin and it stays in this wallet: it can’t be sold or sent. About 0.0025 SOL goes to Solana
                 and Metaplex, nothing to us.
               </p>

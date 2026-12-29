@@ -48,7 +48,7 @@ export function IdeaForm() {
         e.preventDefault()
         void write(idea)
       }}
-      className="flex flex-[1_1_340px] lg:max-w-[420px] flex-col gap-4 bg-[#6B2FD9] p-7 text-white"
+      className="flex flex-[1_1_340px] lg:max-w-[420px] flex-col gap-4 bg-accent p-7 text-white"
     >
       <label htmlFor="idea" className="text-sm font-medium">
         Your idea, in one line
@@ -65,7 +65,7 @@ export function IdeaForm() {
       <button
         type="submit"
         disabled={busy}
-        className="min-h-[52px] bg-[#0A0A0A] text-base font-bold text-white focus-visible:outline-white disabled:opacity-70"
+        className="min-h-[52px] bg-ink text-base font-bold text-page focus-visible:outline-white disabled:opacity-70"
       >
         {busy ? 'Making your coin… about 10 seconds' : error ? 'Try again' : 'Show me my coin'}
       </button>

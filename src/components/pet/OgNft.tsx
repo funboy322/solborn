@@ -11,7 +11,7 @@ export function OgNft() {
   const { status, note } = core
   if (!status || status.state === 'off' || status.state === 'no-number') return null
   return (
-    <div className="mt-8 max-w-[560px] border-t border-[#DADADA] pt-5">
+    <div className="mt-8 max-w-[560px] border-t border-line pt-5">
       {status.state === 'minted' ? (
         <p className="text-lg leading-snug">
           <strong>OG hat #{status.number} is in your wallet.</strong>{' '}

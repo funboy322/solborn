@@ -57,7 +57,7 @@ function Preview({ coin, decor }: { coin: EditorCoin; decor: HouseDecor }) {
       height={CROP_H * 2}
       role="img"
       aria-label={`$${coin.ticker}'s house as it will look in the village`}
-      className="block h-auto w-full max-w-[272px] border-[1.5px] border-[#0A0A0A] [image-rendering:pixelated]"
+      className="block h-auto w-full max-w-[272px] border-[1.5px] border-ink [image-rendering:pixelated]"
     />
   )
 }
@@ -72,7 +72,7 @@ function Choices<K extends keyof HouseDecor>(props: {
   const names = LABELS[props.part] as Record<string, string>
   return (
     <fieldset className="m-0 mt-5 border-0 p-0">
-      <legend className="text-sm font-medium text-[#555555]">{props.label}</legend>
+      <legend className="text-sm font-medium text-muted">{props.label}</legend>
       <div className="mt-2 flex flex-wrap gap-2">
         {props.ids.map((id) => {
           const on = props.decor[props.part] === id
@@ -83,7 +83,7 @@ function Choices<K extends keyof HouseDecor>(props: {
               type="button"
               aria-pressed={on}
               onClick={() => props.onPick(id)}
-              className={`${pillButton} ${on ? '!bg-[#0A0A0A] !text-white' : ''}`}
+              className={`${pillButton} ${on ? '!bg-ink !text-page' : ''}`}
             >
               {paint && <span aria-hidden="true" className="mr-2 inline-block h-3 w-3 align-[-1px]" style={{ background: paint }} />}
               {names[id]}
@@ -165,8 +165,8 @@ export function HouseEditor({ coins }: { coins: EditorCoin[] }) {
   }
 
   return (
-    <div className="mt-10 border-t border-[#DADADA] pt-8">
-      <p className="text-sm font-medium text-[#555555]">(Its house in the village)</p>
+    <div className="mt-10 border-t border-line pt-8">
+      <p className="text-sm font-medium text-muted">(Its house in the village)</p>
       <p className="mt-2 max-w-[640px] text-lg leading-snug">
         The house grows with the curve. What it looks like is up to you. Everyone who walks down the street sees it.
       </p>
@@ -181,7 +181,7 @@ export function HouseEditor({ coins }: { coins: EditorCoin[] }) {
                 setSlug(c.slug)
                 setNote(null)
               }}
-              className={`${pillButton} ${c.slug === coin.slug ? '!bg-[#0A0A0A] !text-white' : ''}`}
+              className={`${pillButton} ${c.slug === coin.slug ? '!bg-ink !text-page' : ''}`}
             >
               ${c.ticker}
             </button>
@@ -191,7 +191,7 @@ export function HouseEditor({ coins }: { coins: EditorCoin[] }) {
       <div className="mt-6 flex flex-wrap items-start gap-x-10 gap-y-6">
         <div className="flex-[0_0_272px]">
           <Preview coin={coin} decor={decor} />
-          {traces && <p className="mt-2 text-sm text-[#555555]">{tracesLine(traces)}</p>}
+          {traces && <p className="mt-2 text-sm text-muted">{tracesLine(traces)}</p>}
         </div>
         <div className="min-w-0 flex-[1_1_320px]">
           <Choices part="roof" label="Roof" ids={ROOF_IDS} decor={decor} onPick={pick('roof')} />
@@ -208,7 +208,7 @@ export function HouseEditor({ coins }: { coins: EditorCoin[] }) {
           See it in the village
         </Link>
       </div>
-      {note && <p className="mt-3 text-sm text-[#555555]">{note}</p>}
+      {note && <p className="mt-3 text-sm text-muted">{note}</p>}
     </div>
   )
 }

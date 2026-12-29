@@ -81,12 +81,12 @@ export default async function DiscoverPage({ searchParams }: Props) {
       <SiteHeader />
 
       <section className="pb-14 pt-[clamp(56px,8vw,112px)]">
-        <p className="mb-3 text-sm text-[#555555]">(Discover)</p>
+        <p className="mb-3 text-sm text-muted">(Discover)</p>
         <h1 className="text-[clamp(48px,9vw,136px)] font-black uppercase leading-[0.88] tracking-[-0.05em]">
           Coins on SolBorn
         </h1>
         {!page.unavailable && (
-          <p className="mt-6 text-lg text-[#3A3A3A]">
+          <p className="mt-6 text-lg text-soft">
             {onePage
               ? `${live.length} live on pump.fun${saved.length ? ` · ${saved.length} saved ${saved.length === 1 ? 'page' : 'pages'}` : ''}`
               : `${page.total} ${page.total === 1 ? 'coin page' : 'coin pages'}`}
@@ -94,10 +94,10 @@ export default async function DiscoverPage({ searchParams }: Props) {
         )}
       </section>
 
-      <section className="flex flex-wrap gap-x-16 gap-y-6 border-t-[1.5px] border-[#0A0A0A] pb-16 pt-10">
+      <section className="flex flex-wrap gap-x-16 gap-y-6 border-t-[1.5px] border-ink pb-16 pt-10">
         <div className="flex-[1_1_200px]">
-          <h2 className="text-sm font-medium text-[#555555]">(Most loved today)</h2>
-          <p className="mt-3 max-w-[300px] text-sm leading-snug text-[#3A3A3A]">
+          <h2 className="text-sm font-medium text-muted">(Most loved today)</h2>
+          <p className="mt-3 max-w-[300px] text-sm leading-snug text-soft">
             Coins by how many different people petted them today. Clicking twice doesn&apos;t count twice. Resets at
             midnight UTC.
           </p>
@@ -113,10 +113,10 @@ export default async function DiscoverPage({ searchParams }: Props) {
                   <li key={row.slug}>
                     <a
                       href={coinPageUrl(row.slug)}
-                      className="flex items-center gap-5 border-b border-[#DADADA] py-3 no-underline"
+                      className="flex items-center gap-5 border-b border-line py-3 no-underline"
                     >
-                      <span className="w-8 flex-none text-base font-bold text-[#555555]">#{i + 1}</span>
-                      <span className="block h-14 w-14 flex-none border-[1.5px] border-[#0A0A0A]">
+                      <span className="w-8 flex-none text-base font-bold text-muted">#{i + 1}</span>
+                      <span className="block h-14 w-14 flex-none border-[1.5px] border-ink">
                         <PetSprite
                           stage={petStage(Boolean(row.mint), s ?? null)}
                           mood="happy"
@@ -128,7 +128,7 @@ export default async function DiscoverPage({ searchParams }: Props) {
                         {row.label}
                       </span>
                       {row.fans >= SHOW_FANS_FROM && (
-                        <span className="flex-none text-base text-[#3A3A3A]">
+                        <span className="flex-none text-base text-soft">
                           {row.fans.toLocaleString('en-US')} people
                         </span>
                       )}
@@ -141,7 +141,7 @@ export default async function DiscoverPage({ searchParams }: Props) {
         </div>
       </section>
 
-      <section className="border-t-[1.5px] border-[#0A0A0A] pb-[72px] pt-10">
+      <section className="border-t-[1.5px] border-ink pb-[72px] pt-10">
         {page.unavailable ? (
           <p className="text-lg">Discover is offline right now. Try again later.</p>
         ) : page.items.length === 0 ? (
@@ -160,7 +160,7 @@ export default async function DiscoverPage({ searchParams }: Props) {
               <li key={item.subdomain}>
                 <a
                   href={coinPageUrl(item.subdomain)}
-                  className="flex flex-wrap items-baseline justify-between gap-x-8 gap-y-2 border-b border-[#DADADA] py-[22px] no-underline"
+                  className="flex flex-wrap items-baseline justify-between gap-x-8 gap-y-2 border-b border-line py-[22px] no-underline"
                 >
                   <span className="flex min-w-0 items-center gap-5">
                     {item.imageId ? (
@@ -176,10 +176,10 @@ export default async function DiscoverPage({ searchParams }: Props) {
                       {item.ticker ? `$${item.ticker}` : item.projectName}
                     </span>
                   </span>
-                  <span className="flex-[0_1_420px] text-base leading-normal text-[#3A3A3A]">
+                  <span className="flex-[0_1_420px] text-base leading-normal text-soft">
                     {item.projectName}
                     {item.tagline ? ` — ${item.tagline}` : ''}
-                    <span className="mt-1 block text-sm text-[#555555]">
+                    <span className="mt-1 block text-sm text-muted">
                       {statusLine(item.live, item.mint ? stats[item.mint] : undefined)}
                       {item.ownerIsHolder ? ' · $SBORN holder' : ''}
                     </span>
@@ -190,11 +190,11 @@ export default async function DiscoverPage({ searchParams }: Props) {
           </ul>
           {saved.length > 0 && (
             <div className="mt-10">
-              <h2 className="text-sm font-medium text-[#555555]">(Saved, not launched)</h2>
-              <p className="mt-3 max-w-[520px] text-sm leading-snug text-[#3A3A3A]">
+              <h2 className="text-sm font-medium text-muted">(Saved, not launched)</h2>
+              <p className="mt-3 max-w-[520px] text-sm leading-snug text-soft">
                 Someone made the page and hasn’t launched the coin. There is nothing to buy yet.
               </p>
-              <p className="mt-3 text-base leading-relaxed text-[#3A3A3A]">
+              <p className="mt-3 text-base leading-relaxed text-soft">
                 {saved.map((item, i) => (
                   <span key={item.subdomain}>
                     {i > 0 ? ' · ' : ''}

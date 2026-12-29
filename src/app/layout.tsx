@@ -4,6 +4,7 @@ import { shareMeta } from '@/lib/share'
 import { WalletProviderClient } from '@/components/wallet/WalletProviderClient'
 import { PrivyClientProvider } from '@/components/wallet/PrivyClientProvider'
 import { PWARegister } from '@/components/PWARegister'
+import { THEME_SCRIPT } from '@/lib/theme'
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://solborn.xyz'
 const TITLE = 'SolBorn — memecoin launch kit on Solana'
@@ -68,7 +69,7 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: '#ffffff',
-  colorScheme: 'light',
+  colorScheme: 'light dark',
   width: 'device-width',
   initialScale: 1,
 }
@@ -119,12 +120,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
       </head>
-      <body className="min-h-screen bg-white antialiased">
+      <body className="min-h-screen bg-page antialiased">
         <PWARegister />
         <PrivyClientProvider>
           <WalletProviderClient>{children}</WalletProviderClient>

@@ -31,10 +31,10 @@ export function KitPreview({ kit, picture }: { kit: Kit; picture: React.ReactNod
   }, [live])
 
   return (
-    <div className="border-[1.5px] border-[#0A0A0A]">
+    <div className="border-[1.5px] border-ink">
       <div className="flex flex-wrap items-start gap-x-8 gap-y-6 p-[clamp(20px,3vw,36px)]">
         <div className="min-w-0 flex-[1_1_300px]">
-          <p className="m-0 text-sm text-[#555555]">({brief.name})</p>
+          <p className="m-0 text-sm text-muted">({brief.name})</p>
           <p className={`m-0 mt-2 ${tickerSize(brief.ticker.length)} font-black uppercase leading-[0.88] tracking-[-0.05em] [overflow-wrap:anywhere]`}>
             {`$${brief.ticker || '…'}`}
           </p>
@@ -47,12 +47,12 @@ export function KitPreview({ kit, picture }: { kit: Kit; picture: React.ReactNod
         <div className="flex-[0_1_260px] max-sm:flex-[1_1_100%]">{picture}</div>
       </div>
       {story && (
-        <p className="m-0 border-t border-[#DADADA] px-[clamp(20px,3vw,36px)] py-6 text-base leading-relaxed text-[#3A3A3A]">
+        <p className="m-0 border-t border-line px-[clamp(20px,3vw,36px)] py-6 text-base leading-relaxed text-soft">
           {story}
         </p>
       )}
       {!live && (
-        <div className="flex items-center gap-5 border-t border-[#DADADA] px-[clamp(20px,3vw,36px)] py-4">
+        <div className="flex items-center gap-5 border-t border-line px-[clamp(20px,3vw,36px)] py-4">
           <div className="h-20 w-20 flex-none">
             <PetSprite
               stage={0}

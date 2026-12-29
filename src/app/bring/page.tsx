@@ -20,11 +20,11 @@ export default function BringPage() {
     <KitShell>
       <SiteHeader />
       <section className="pb-14 pt-[clamp(56px,8vw,112px)]">
-        <p className="mb-3 text-sm text-[#555555]">(Already on pump.fun?)</p>
+        <p className="mb-3 text-sm text-muted">(Already on pump.fun?)</p>
         <h1 className="text-[clamp(48px,9vw,136px)] font-black uppercase leading-[0.88] tracking-[-0.05em]">
           Bring your coin
         </h1>
-        <p className="mt-6 max-w-[640px] text-lg leading-normal text-[#3A3A3A]">
+        <p className="mt-6 max-w-[640px] text-lg leading-normal text-soft">
           Your coin keeps its address, its chart and its holders. Here it gets a pet that grows with the curve, its own
           page and a house in the village. You sign one message with the wallet that created it. No transaction, no fee.
         </p>

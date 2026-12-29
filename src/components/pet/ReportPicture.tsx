@@ -20,11 +20,11 @@ export function ReportPicture({ imageId, slug }: { imageId: string; slug: string
     }
   }
 
-  if (state === 'sent') return <p className="mt-2 text-xs text-[#555555]">Thanks. We’ll take a look.</p>
+  if (state === 'sent') return <p className="mt-2 text-xs text-muted">Thanks. We’ll take a look.</p>
   return (
     <button
       type="button"
-      className="mt-2 text-xs text-[#555555] underline underline-offset-2 disabled:opacity-60"
+      className="mt-2 text-xs text-muted underline underline-offset-2 disabled:opacity-60"
       disabled={state === 'sending'}
       onClick={() => void report()}
     >

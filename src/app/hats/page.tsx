@@ -33,7 +33,7 @@ async function takenNow(): Promise<number | null> {
   }
 }
 
-const label = 'm-0 text-sm font-medium text-[#555555]'
+const label = 'm-0 text-sm font-medium text-muted'
 
 export default async function HatsPage() {
   const [taken, keys] = await Promise.all([takenNow(), ogKeys()])
@@ -55,13 +55,13 @@ export default async function HatsPage() {
       <main>
         <HatStage taken={taken} />
 
-        <section className="border-t-[1.5px] border-[#0A0A0A] pb-[72px] pt-10">
+        <section className="border-t-[1.5px] border-ink pb-[72px] pt-10">
           <h2 className={`mb-8 ${label}`}>(Good to know)</h2>
           <dl className="m-0 grid grid-cols-2 gap-x-16 gap-y-10 max-sm:grid-cols-1">
             {rows.map((r) => (
               <div key={r.title}>
                 <dt className="text-[clamp(22px,2.2vw,28px)] font-extrabold tracking-[-0.02em]">{r.title}</dt>
-                <dd className="m-0 mt-2 max-w-[460px] text-base leading-normal text-[#3A3A3A]">
+                <dd className="m-0 mt-2 max-w-[460px] text-base leading-normal text-soft">
                   {r.body}
                   {r.href && (
                     <>
