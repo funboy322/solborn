@@ -128,8 +128,81 @@ function puff(g: Ctx, p: Puff, cam: number, t: number, winter: boolean) {
   }
 }
 
+/** Another player's run, played along with this one. */
+export interface GhostView {
+  look: Look
+  run: Run
+}
+
+/** Where somebody's run ended today, `x` in the world. */
+export interface Flag {
+  x: number
+  color: string
+}
+export const FLAG_YOURS = '#ffd84a'
+export const FLAG_THEIRS = '#ffffff'
+/** From the ground to the top of a flag. */
+export const FLAG_H = 24
+
+/** The solid block nearest before `x`: a run that ended in a hole is marked at its edge. */
+export function flagBlock(level: readonly Block[], x: number): number {
+  let i = Math.floor(x / BLOCK_W)
+  for (let n = 0; n < 6 && i > 0 && (blockAt(level, i).gap || blockAt(level, i).wick); n++) i--
+  return i
+}
+
+function pennant(g: Ctx, f: Flag, level: readonly Block[], cam: number, w: number, t: number) {
+  const i = flagBlock(level, f.x)
+  const x = wickX(i) - cam
+  if (x < -20 || x > w + 20) return
+  const base = VIEW_H - blockAt(level, i).h
+  px(g, x - 1, base - FLAG_H, 2, FLAG_H, D.OUTLINE)
+  const wave = Math.floor(t / 240) % 2
+  px(g, x + 1, base - FLAG_H, 10, 7, D.OUTLINE)
+  px(g, x + 1, base - FLAG_H + 1, 9 - wave, 5, f.color)
+}
+
+let ghostPaper: HTMLCanvasElement | null = null
+const PAPER = 56
+
+/** A pale pet. Drawn whole first, so the see-through parts don't add up. */
+function ghost(g: Ctx, v: GhostView, cam: number, w: number, t: number) {
+  const x = Math.round(v.run.x - cam)
+  if (x < -20 || x > w + 20 || v.run.over === 'bear' || v.run.y < -28) return
+  ghostPaper ??= Object.assign(document.createElement('canvas'), { width: PAPER, height: PAPER })
+  const paper = ghostPaper.getContext('2d')!
+  paper.clearRect(0, 0, PAPER, PAPER)
+  const stride = Math.floor(t / 110 + x) % 2
+  runner(paper, v.look, PAPER / 2, PAPER - 8, v.run.ground, stride, false)
+  g.globalAlpha = 0.5
+  g.drawImage(ghostPaper, x - PAPER / 2, Math.round(VIEW_H - v.run.y) - (PAPER - 8))
+  g.globalAlpha = 1
+}
+
+function runner(g: Ctx, look: Look, x: number, feet: number, ground: boolean, stride: number, shadow: boolean) {
+  const top = D.pet(g, look.pet, x, feet - (ground && stride ? 1 : 0), (ground ? stride : 1) as 0 | 1, shadow)
+  const hat = look.hat ? D.HAT_ART[look.hat] : null
+  if (hat) D.art(g, hat, x, top + 2)
+}
+
+export interface Company {
+  ghosts: readonly GhostView[]
+  flags: readonly Flag[]
+}
+
 /** One frame. `t` is milliseconds. */
-export function drawRun(g: Ctx, w: number, level: readonly Block[], r: Run, look: Look, bearY: number, puffs: readonly Puff[], t: number, winter: boolean) {
+export function drawRun(
+  g: Ctx,
+  w: number,
+  level: readonly Block[],
+  r: Run,
+  look: Look,
+  bearY: number,
+  puffs: readonly Puff[],
+  t: number,
+  winter: boolean,
+  company: Company | null = null,
+) {
   const cam = Math.floor(r.cam)
   sky(g, w, winter)
   hills(g, w, cam, winter)
@@ -143,11 +216,9 @@ export function drawRun(g: Ctx, w: number, level: readonly Block[], r: Run, look
     if (at === 0 && i > 0) flag(g, x + 8, VIEW_H - b.h, t)
     if (b.acorn && !r.taken.has(i)) D.acorn(g, wickX(i) - cam, VIEW_H - b.h - ACORN_Y - Math.round(Math.sin(t / 220 + i)))
   }
-  const stride = Math.floor(t / 110) % 2
-  const feet = VIEW_H - r.y
-  const top = D.pet(g, look.pet, r.x - cam, feet - (r.ground && stride ? 1 : 0), (r.ground ? stride : 1) as 0 | 1, r.ground)
-  const hat = look.hat ? D.HAT_ART[look.hat] : null
-  if (hat) D.art(g, hat, r.x - cam, top + 2)
+  for (const f of company?.flags ?? []) pennant(g, f, level, cam, w, t)
+  for (const v of company?.ghosts ?? []) ghost(g, v, cam, w, t)
+  runner(g, look, r.x - cam, VIEW_H - r.y, r.ground, Math.floor(t / 110) % 2, r.ground)
   for (const p of puffs) puff(g, p, cam, t, winter)
   const leg = BEAR.legs[Math.floor(t / 90) % 2]
   D.art(g, { rows: [...BEAR.body, ...leg], colors: BEAR.colors }, 11, VIEW_H - bearY - 1)

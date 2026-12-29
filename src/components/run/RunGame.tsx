@@ -2,22 +2,29 @@
 
 /**
  * Chart run: your own pet runs along a coin's real price chart, candle by
- * candle, with a bear behind it. One button. The level comes from /api/run,
- * the rules from lib/run; this draws it, listens and keeps your best.
+ * candle, with a bear behind it. One button. The rules come from lib/run; this
+ * draws them and listens.
+ *
+ * It opens on the run of the day (/api/run/daily): one chart for everyone,
+ * with other players' runs beside yours and a board the server checks. Any
+ * coin's own chart (/api/run) can be run too, and keeps its best in this browser.
  */
 
 import Link from 'next/link'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { accentButton, outlineButton, pillButton } from '@/components/kit/styles'
 import { setWinter } from '@/components/village/draw'
+import { PetSprite } from '@/components/pet/PetBits'
 import { isHolidays } from '@/lib/holidays'
 import type { PetMood, PetStage } from '@/lib/pet/sprite'
 import { readChart } from '@/lib/run/candles'
+import { GHOST_LEAD, dayEnds, untilText, type DailyBoard, type DailyView, type Runner } from '@/lib/run/daily'
 import { BLOCK_W, candlesIn, type Block } from '@/lib/run/level'
 import { ACORN_Y, STEP, blockAt, candlesPassed, startRun, step, type Run } from '@/lib/run/physics'
+import { playback, recorder, type Playback, type Recorder } from '@/lib/run/replay'
 import { RUN_ACORNS } from '@/lib/village/requests'
 import type { VillageCoin } from '@/lib/village/snapshot'
-import { PUFF_MS, VIEW_H, drawRun, type Look, type Puff } from './draw-run'
+import { FLAG_H, FLAG_THEIRS, FLAG_YOURS, PUFF_MS, VIEW_H, drawRun, flagBlock, type Flag, type GhostView, type Look, type Puff } from './draw-run'
 
 const SCALE = 2
 const WIDE = 320
@@ -27,9 +34,15 @@ const LISTED = 12
 const REST_MS = 450
 /** The picture shakes this long when a run ends. */
 const SHAKE_MS = 260
+/** How long "Passed …" stays up. */
+const PASS_MS = 1300
+const LABEL_FONT = '700 13px Inter, system-ui, sans-serif'
 
 interface Chart {
-  slug: string
+  /** Null on a day whose coin has no page here. */
+  slug: string | null
+  /** Set for the run of the day. */
+  day?: number
   ticker: string
   level: Block[]
   real: boolean
@@ -46,6 +59,53 @@ interface Result {
   record: boolean
 }
 
+/** Whether the server has the last daily run yet. */
+type Saving = null | 'sending' | 'saved' | 'failed' | 'too-many-pets' | 'day-over'
+
+type Board = DailyBoard & Pick<DailyView, 'id' | 'yesterday' | 'rival'>
+
+interface Mark extends Flag {
+  names: string[]
+  yours: boolean
+  passed: boolean
+}
+
+/** Everyone else on the chart: their runs, and flags where they fell. */
+interface Field {
+  ghosts: (GhostView & { play: Playback })[]
+  marks: Mark[]
+}
+
+const EMPTY: Field = { ghosts: [], marks: [] }
+
+/** Sets everyone up at the start. The best runner starts furthest ahead, so the pack doesn't run in one spot. */
+function fieldOf(level: readonly Block[], b: Board | null): Field {
+  if (!b) return EMPTY
+  const ghosts = b.ghosts.map((g, i) => {
+    const play = playback(level, g.log)
+    for (let n = (b.ghosts.length - i) * GHOST_LEAD; n > 0; n--) play.next()
+    return { play, run: play.run, look: { pet: { stage: g.stage, mood: 'happy' as const, variant: g.variant, beta: false }, hat: g.hat } }
+  })
+  const marks = new Map<number, Mark>()
+  const seen = new Set<number>()
+  for (const r of [...b.top, ...b.ghosts, ...(b.me ? [b.me] : [])]) {
+    if (seen.has(r.rank)) continue
+    seen.add(r.rank)
+    const at = flagBlock(level, r.x)
+    const m = marks.get(at) ?? { x: r.x, color: FLAG_THEIRS, names: [], yours: false, passed: false }
+    // Several runs ending on one block share a flag; it's passed when the furthest is.
+    marks.set(at, r.you ? { ...m, x: Math.max(m.x, r.x), color: FLAG_YOURS, yours: true } : { ...m, x: Math.max(m.x, r.x), names: [...m.names, r.name] })
+  }
+  return { ghosts, marks: [...marks.values()] }
+}
+
+const markText = (m: Mark) => {
+  const [first] = m.names
+  if (!first) return 'Your best'
+  const more = m.names.length - 1 + Number(m.yours)
+  return more > 0 ? `${first} +${more}` : first
+}
+
 const bestKey = (slug: string) => `run:best:${slug}`
 function readBest(slug: string): number {
   try {
@@ -56,6 +116,9 @@ function readBest(slug: string): number {
   }
 }
 
+/** What `wanted` holds while the run of the day loads. No coin can be called this. */
+const DAILY = '(daily)'
+
 const candles = (n: number) => `${n} ${n === 1 ? 'candle' : 'candles'}`
 
 /** Charts this browser read itself, kept as long as the server keeps its own. */
@@ -63,7 +126,7 @@ const own = new Map<string, { chart: Chart; at: number }>()
 const OWN_MS = 10 * 60 * 1000
 
 /** The server's chart, or this browser's own reading when the server couldn't get fresh prices. */
-async function freshest(c: Chart): Promise<Chart> {
+async function freshest(c: Chart & { slug: string }): Promise<Chart> {
   if (!c.ask) return c
   const kept = own.get(c.slug)
   if (kept && Date.now() - kept.at < OWN_MS) return kept.chart
@@ -80,14 +143,14 @@ async function freshest(c: Chart): Promise<Chart> {
 /** Short square-wave blips, made on the spot. */
 function makeSound() {
   let ctx: AudioContext | null = null
-  return (kind: 'jump' | 'acorn' | 'over') => {
+  return (kind: 'jump' | 'acorn' | 'over' | 'pass') => {
     try {
       ctx ??= new AudioContext()
       void ctx.resume()
       const o = ctx.createOscillator()
       const v = ctx.createGain()
       const now = ctx.currentTime
-      const [from, to, len] = kind === 'jump' ? [300, 520, 0.09] : kind === 'acorn' ? [780, 1170, 0.1] : [260, 70, 0.35]
+      const [from, to, len] = kind === 'jump' ? [300, 520, 0.09] : kind === 'acorn' ? [780, 1170, 0.1] : kind === 'pass' ? [520, 1040, 0.18] : [260, 70, 0.35]
       o.type = 'square'
       o.frequency.setValueAtTime(from, now)
       o.frequency.exponentialRampToValueAtTime(to, now + len)
@@ -120,34 +183,77 @@ export function RunGame() {
   const input = useRef({ press: false, held: false })
   const endedAt = useRef(0)
   const wanted = useRef<string | null>(null)
+  const [board, setBoard] = useState<Board | null>(null)
+  const boardRef = useRef<Board | null>(null)
+  const [saving, setSaving] = useState<Saving>(null)
+  const [left, setLeft] = useState<string | null>(null)
+  const field = useRef<Field>(EMPTY)
+  const tape = useRef<Recorder>(recorder())
+  /** Runs since the page opened: an answer about an older one is dropped. */
+  const round = useRef(0)
   const soundOn = useRef(true)
   const [play] = useState(makeSound)
 
-  const load = useCallback(async (slug: string) => {
-    wanted.current = slug
-    setFailed(false)
-    try {
-      const res = await fetch(`/api/run?slug=${encodeURIComponent(slug)}`, { cache: 'no-store' })
-      const body = await res.json()
-      const good = res.ok && Array.isArray(body.level)
-      const next: Chart | null = good ? await freshest(body) : null
-      if (wanted.current !== slug) return
-      if (!next) return setFailed(true)
-      run.current = startRun(next.level)
-      setChart(next)
-      setBest(readBest(slug))
-      setPhase('ready')
-      setResult(null)
-      setPaid(null)
-      setScore({ candles: 0, acorns: 0 })
-    } catch {
-      if (wanted.current === slug) setFailed(true)
-    }
+  const show = useCallback((next: Chart, b: Board | null, top: number) => {
+    run.current = startRun(next.level)
+    boardRef.current = b
+    field.current = fieldOf(next.level, b)
+    round.current++
+    setBoard(b)
+    setChart(next)
+    setBest(top)
+    setPhase('ready')
+    setResult(null)
+    setSaving(null)
+    setPaid(null)
+    setScore({ candles: 0, acorns: 0 })
   }, [])
 
+  const load = useCallback(
+    async (slug: string) => {
+      wanted.current = slug
+      setFailed(false)
+      try {
+        const res = await fetch(`/api/run?slug=${encodeURIComponent(slug)}`, { cache: 'no-store' })
+        const body = await res.json()
+        const good = res.ok && Array.isArray(body.level)
+        const next: Chart | null = good ? await freshest(body) : null
+        if (wanted.current !== slug) return
+        if (!next) return setFailed(true)
+        show(next, null, readBest(slug))
+      } catch {
+        if (wanted.current === slug) setFailed(true)
+      }
+    },
+    [show],
+  )
+
+  const loadDaily = useCallback(
+    async (vs: string | null = null) => {
+      wanted.current = DAILY
+      setFailed(false)
+      try {
+        const res = await fetch(`/api/run/daily${vs ? `?vs=${vs}` : ''}`, { cache: 'no-store' })
+        const body = (await res.json()) as DailyView
+        if (wanted.current !== DAILY) return
+        if (!res.ok || !Array.isArray(body.level)) return void load('sborn')
+        const { day, slug, ticker, level, hours, ...b } = body
+        show({ day, slug, ticker, level, hours, real: true }, b, b.me?.candles ?? 0)
+      } catch {
+        if (wanted.current === DAILY) void load('sborn')
+      }
+    },
+    [load, show],
+  )
+
   useEffect(() => {
-    const asked = new URLSearchParams(window.location.search).get('c')?.toLowerCase()
-    const first = setTimeout(() => void load(asked && /^[a-z0-9-]{1,64}$/.test(asked) ? asked : 'sborn'), 0)
+    const query = new URLSearchParams(window.location.search)
+    const asked = query.get('c')?.toLowerCase()
+    const vs = query.get('vs')
+    const first = setTimeout(() => {
+      if (asked && /^[a-z0-9-]{1,64}$/.test(asked)) void load(asked)
+      else void loadDaily(vs && /^[a-f0-9]{16}$/.test(vs) ? vs : null)
+    }, 0)
     fetch('/api/village', { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
       .then((b: { coins?: VillageCoin[] } | null) => setCoins((b?.coins ?? []).filter((c) => c.stage > 0)))
@@ -170,32 +276,83 @@ export function RunGame() {
       clearTimeout(first)
       media.removeEventListener('change', fit)
     }
-  }, [load])
+  }, [load, loadDaily])
+
+  // The countdown, and the new chart at midnight unless a run is on.
+  const day = chart?.day
+  useEffect(() => {
+    if (day === undefined) return
+    const look = () => {
+      const ms = dayEnds(day) - Date.now()
+      if (ms > 0) setLeft(untilText(ms))
+      else if (phase === 'ready') void loadDaily()
+    }
+    const first = setTimeout(look, 0)
+    const t = setInterval(look, 20_000)
+    return () => {
+      clearTimeout(first)
+      clearInterval(t)
+    }
+  }, [day, phase, loadDaily])
 
   const begin = useCallback(() => {
     if (!chart) return
+    if (chart.day !== undefined && Date.now() >= dayEnds(chart.day)) return void loadDaily()
     run.current = startRun(chart.level)
+    field.current = fieldOf(chart.level, boardRef.current)
+    tape.current = recorder()
+    round.current++
     input.current = { press: false, held: false }
     setResult(null)
+    setSaving(null)
     setPaid(null)
     setScore({ candles: 0, acorns: 0 })
     setPhase('running')
     canvasRef.current?.focus({ preventScroll: true })
-  }, [chart])
+  }, [chart, loadDaily])
+
+  /** Sends a daily run to be played again and put on the board. */
+  const save = useCallback(async (ofDay: number, log: number[]) => {
+    const mine = round.current
+    setSaving('sending')
+    const send = () =>
+      fetch('/api/run/daily', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ day: ofDay, log }) })
+    try {
+      let res = await send().catch(() => null)
+      if (!res || res.status >= 500) {
+        await new Promise((r) => setTimeout(r, 1200))
+        res = await send()
+      }
+      const body = (await res.json()) as { error?: string; id?: string; board?: DailyBoard }
+      if (res.ok && body.board && boardRef.current) {
+        const next: Board = { ...boardRef.current, ...body.board, id: body.id ?? boardRef.current.id }
+        boardRef.current = next
+        setBoard(next)
+        setBest(next.me?.candles ?? 0)
+      }
+      if (round.current !== mine) return
+      setSaving(res.ok ? 'saved' : body.error === 'too-many-pets' || body.error === 'day-over' ? body.error : 'failed')
+    } catch {
+      if (round.current === mine) setSaving('failed')
+    }
+  }, [])
 
   const finish = useCallback(
     (c: Chart, r: Run) => {
       const passed = candlesPassed(c.level, r.x)
-      const before = readBest(c.slug)
+      const daily = c.day !== undefined
+      const before = daily ? (boardRef.current?.me?.candles ?? 0) : readBest(c.slug ?? '')
       const top = Math.max(before, passed)
-      try {
-        localStorage.setItem(bestKey(c.slug), String(top))
-      } catch {}
+      if (daily) void save(c.day!, tape.current.log)
+      else
+        try {
+          localStorage.setItem(bestKey(c.slug ?? ''), String(top))
+        } catch {}
       endedAt.current = performance.now()
       setBest(top)
       setResult({ candles: passed, acorns: r.acorns, how: r.over ?? 'bear', best: top, record: passed > before && before > 0 })
       setPhase('over')
-      if (r.acorns === 0) return
+      if (r.acorns === 0 || !c.slug) return
       fetch('/api/village/me', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -208,7 +365,7 @@ export function RunGame() {
         })
         .catch(() => {})
     },
-    [],
+    [save],
   )
 
   // The loop: fixed steps for the rules, one drawing per frame.
@@ -232,6 +389,7 @@ export function RunGame() {
     let shownAcorns = -1
     let puffs: Puff[] = []
     let lostAt = 0
+    let cheer: { text: string; at: number } | null = null
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
     const frame = (now: number) => {
@@ -242,11 +400,20 @@ export function RunGame() {
         owed += dt
         while (owed >= STEP && !r.over) {
           owed -= STEP
+          tape.current.note(input.current)
           const event = step(level, r, input.current)
+          for (const v of field.current.ghosts) v.play.next()
           input.current.press = false
           if (soundOn.current && event && event !== 'land') play(event)
           if (event === 'acorn') puffs.push({ kind: 'spark', x: r.x, y: blockAt(level, Math.floor(r.x / BLOCK_W)).h + ACORN_Y, at: now })
           else if (event && event !== 'over') puffs.push({ kind: 'dust', x: r.x, y: r.y, at: now })
+        }
+        for (const m of field.current.marks) {
+          if (m.passed || r.x <= m.x) continue
+          m.passed = true
+          cheer = { text: m.names.length ? `Passed ${markText({ ...m, yours: false })}` : 'Past your best', at: now }
+          for (const dx of [-6, 6]) puffs.push({ kind: 'spark', x: r.x + dx, y: r.y + 20, at: now })
+          if (soundOn.current) play('pass')
         }
         const passed = candlesPassed(level, r.x)
         if (passed !== shown || r.acorns !== shownAcorns) {
@@ -258,11 +425,29 @@ export function RunGame() {
       const under = blockAt(level, Math.floor((r.cam + 14) / BLOCK_W))
       if (!under.gap) bearY += (under.h - bearY) * Math.min(1, dt * 14)
       puffs = puffs.filter((p) => now - p.at < PUFF_MS)
-      drawRun(g, width, level, r, look, bearY, puffs, phase === 'over' ? 0 : now, winter)
+      drawRun(g, width, level, r, look, bearY, puffs, phase === 'over' ? 0 : now, winter, { ghosts: field.current.ghosts, flags: field.current.marks })
       screen.imageSmoothingEnabled = false
       if (phase === 'running' && r.over && !lostAt) lostAt = now
       const shake = lostAt && !calm ? Math.round((1 - (now - lostAt) / SHAKE_MS) * 8) * (Math.floor(now / 40) % 2 ? 1 : -1) : 0
       screen.drawImage(scene, shake, 0, width * SCALE, VIEW_H * SCALE)
+      screen.font = LABEL_FONT
+      screen.textAlign = 'center'
+      screen.textBaseline = 'middle'
+      const tag = (text: string, x: number, y: number, ink: string, paper: string) => {
+        const w = Math.ceil(screen.measureText(text).width) + 14
+        const cx = Math.round(x)
+        screen.fillStyle = paper
+        screen.fillRect(cx - w / 2, y - 10, w, 20)
+        screen.fillStyle = ink
+        screen.fillText(text, cx, y + 1)
+      }
+      for (const m of field.current.marks) {
+        const i = flagBlock(level, m.x)
+        const x = (i * BLOCK_W + BLOCK_W / 2 - Math.floor(r.cam)) * SCALE
+        if (x < -80 || x > width * SCALE + 80) continue
+        tag(markText(m), x, Math.max(12, (VIEW_H - blockAt(level, i).h - FLAG_H) * SCALE - 14), m.yours ? '#0a0a0a' : '#ffffff', m.yours ? FLAG_YOURS : '#2b1d14')
+      }
+      if (cheer && now - cheer.at < PASS_MS) tag(cheer.text, (width * SCALE) / 2, 26, '#ffffff', '#6b2fd9')
       if (lostAt && now - lostAt >= SHAKE_MS) {
         finish(chart, r)
         return
@@ -310,8 +495,28 @@ export function RunGame() {
   }, [press, release])
 
   const lap = chart ? candlesIn(chart.level) : 0
+  const daily = chart?.day !== undefined
+  /** The nearest run still ahead of you, in candles. */
+  const ahead = daily
+    ? [...(board?.top ?? []), ...(board?.ghosts ?? [])].filter((r) => !r.you && r.candles > score.candles).sort((a, b) => a.candles - b.candles)[0]
+    : undefined
+  const me = board?.me ?? null
+  const rival = board?.rival
+  const dare =
+    rival === undefined || (rival && rival.name === me?.name)
+      ? null
+      : rival === null
+        ? 'That run isn’t on today’s chart. Set the pace.'
+        : me && me.candles > rival.candles
+          ? `You’re ahead of ${rival.name}, who made it ${candles(rival.candles)}.`
+          : `${rival.name} made it ${candles(rival.candles)} today. Go further.`
+  const place = me && board ? `#${me.rank} of ${board.runners}` : ''
   const share =
-    chart && result
+    daily && me && board
+      ? `https://x.com/intent/post?text=${encodeURIComponent(
+          `my pet made it ${candles(me.candles)} into today's chart. ${place} so far\n\nsame chart for everyone until midnight UTC, your turn`,
+        )}&url=${encodeURIComponent(`https://solborn.xyz/run${board.id ? `?vs=${board.id}` : ''}`)}`
+      : chart && result
       ? `https://x.com/intent/post?text=${encodeURIComponent(
           `my pet outran the bear for ${candles(result.candles)} on ${chart.real ? `$${chart.ticker}'s real chart` : `$${chart.ticker}'s practice hills`}\n\nbeat that`,
         )}&url=${encodeURIComponent(`https://solborn.xyz/run?c=${chart.slug}`)}`
@@ -322,23 +527,31 @@ export function RunGame() {
       <section className="pb-6 pt-[clamp(28px,4vw,56px)]">
         <h1 className="text-[clamp(40px,8vw,104px)] font-black uppercase leading-[0.9] tracking-[-0.05em]">Run the chart</h1>
         <p className="mt-4 max-w-[640px] text-[clamp(16px,1.5vw,20px)] leading-snug text-soft">
-          Every candle is a step, every quiet stretch is a hole, and there’s a bear behind you.{' '}
+          One chart a day, the same for everyone. Every candle is a step, every quiet stretch is a hole, and there’s a bear behind you.{' '}
           <span className="pointer-coarse:hidden">Space to jump, hold it to jump higher, press again in the air.</span>
           <span className="hidden pointer-coarse:inline">Tap to jump, hold to jump higher, tap again in the air.</span>
         </p>
       </section>
+
+      {dare && phase !== 'over' && <p className="m-0 mb-4 inline-block bg-accent px-3 py-1.5 text-base font-bold text-white">{dare}</p>}
 
       <div className="relative w-full max-w-[960px]">
         <div className="flex items-baseline justify-between gap-4 pb-2 text-base">
           <span className="font-bold">
             {chart ? `$${chart.ticker}` : ' '}
             <span className="font-normal text-muted">
-              {chart && (chart.real ? ` · ${chart.hours} ${chart.hours === 1 ? 'hour' : 'hours'} of trading` : ' · practice hills')}
+              {daily && ' · run of the day'}
+              {chart && !daily && (chart.real ? ` · ${chart.hours} ${chart.hours === 1 ? 'hour' : 'hours'} of trading` : ' · practice hills')}
             </span>
           </span>
-          <span className="tabular-nums">
+          <span className="text-right tabular-nums">
+            {ahead && phase === 'running' && (
+              <span className="mr-3 text-muted max-sm:hidden">
+                {ahead.name} fell at {ahead.candles}
+              </span>
+            )}
             <span className="font-bold text-accent-ink">{score.candles}</span>
-            {phase !== 'over' && lap > 0 && <span className="text-muted">/{lap * Math.max(1, Math.ceil(score.candles / lap))}</span>}
+            {!daily && phase !== 'over' && lap > 0 && <span className="text-muted">/{lap * Math.max(1, Math.ceil(score.candles / lap))}</span>}
             {score.acorns > 0 && <span className="ml-3">{score.acorns} {score.acorns === 1 ? 'acorn' : 'acorns'}</span>}
           </span>
         </div>
@@ -360,7 +573,7 @@ export function RunGame() {
             style={{ aspectRatio: `${width} / ${VIEW_H}` }}
           />
           {phase === 'ready' && chart && (
-            <button type="button" onClick={begin} className={`${accentButton} absolute left-1/2 top-[30%] min-h-[52px] -translate-x-1/2 px-8 text-lg`}>
+            <button type="button" onClick={begin} className={`${accentButton} absolute left-1/2 top-[30%] min-h-[52px] max-sm:top-[14%] -translate-x-1/2 px-8 text-lg`}>
               Run
             </button>
           )}
@@ -368,13 +581,36 @@ export function RunGame() {
             <div className="absolute left-1/2 top-1/2 w-[min(320px,86%)] -translate-x-1/2 -translate-y-1/2 border-[1.5px] border-ink bg-page p-4 text-center">
               <p className="m-0 text-sm text-muted">{result.how === 'gap' ? 'You fell where nobody traded.' : 'The bear got you.'}</p>
               <p className="m-0 mt-1 text-[clamp(26px,3vw,36px)] font-black leading-none tracking-[-0.03em]">{candles(result.candles)}</p>
-              <p className="m-0 mt-1.5 text-sm">{result.record ? 'Your new best.' : `Your best is ${result.best}.`}</p>
+              <p className="m-0 mt-1.5 text-sm" role="status">
+                {!daily
+                  ? result.record
+                    ? 'Your new best.'
+                    : `Your best is ${result.best}.`
+                  : saving === 'sending'
+                    ? 'Checking your run…'
+                    : saving === 'saved' && me
+                      ? me.candles > result.candles
+                        ? `Your best today is ${me.candles}, ${place}.`
+                        : `${place} today.`
+                      : saving === 'too-many-pets'
+                        ? 'Not on the board: three pets from your network already are.'
+                        : saving === 'day-over'
+                          ? 'The day ended while you ran. There’s a new chart.'
+                          : 'This run couldn’t be saved.'}
+              </p>
+              {daily && saving === 'saved' && board?.next && (
+                <p className="m-0 mt-0.5 text-sm text-muted">
+                  {board.next.candles === me?.candles
+                    ? `One more candle passes ${board.next.name}.`
+                    : `Next up: ${board.next.name}, ${candles(board.next.candles)}.`}
+                </p>
+              )}
               <div className="mt-3 flex justify-center gap-2">
                 <button type="button" className={accentButton} onClick={begin}>
                   Again
                 </button>
                 <a className={`${outlineButton} no-underline`} href={share} target="_blank" rel="noopener noreferrer">
-                  Post on X
+                  {daily ? 'Challenge on X' : 'Post on X'}
                 </a>
               </div>
             </div>
@@ -389,7 +625,9 @@ export function RunGame() {
                   ? chart.why === 'busy'
                     ? `Couldn’t read $${chart.ticker}’s prices just now, so these hills are made up. Try again in a minute.`
                     : `$${chart.ticker} has too few trades for a real chart yet, so these hills are made up.`
-                  : best > 0
+                  : daily
+                    ? `${left ? `New chart in ${left}.` : ''}`
+                    : best > 0
                     ? `Your best here is ${candles(best)}.`
                     : 'The chart follows the market, so the run changes through the day.'))}
           </span>
@@ -407,17 +645,48 @@ export function RunGame() {
         </div>
       </div>
 
+      {daily && board && (
+        <section className="mt-10 flex flex-wrap gap-x-16 gap-y-5 border-t-[1.5px] border-ink pt-8">
+          <h2 className="flex-[1_1_200px] text-sm font-medium text-muted">(Today’s board)</h2>
+          <div className="min-w-0 flex-[999_1_560px]">
+            {board.top.length === 0 ? (
+              <p className="m-0 text-lg">Nobody has run today’s chart yet.</p>
+            ) : (
+              <ol className="m-0 flex max-w-[720px] list-none flex-col p-0">
+                {board.top.map((r) => (
+                  <Row key={r.rank} r={r} />
+                ))}
+                {me && me.rank > board.top.length && <Row r={me} />}
+              </ol>
+            )}
+            <p className="m-0 mt-4 text-sm text-muted">
+              {board.runners > 0 && `${board.runners} ${board.runners === 1 ? 'pet' : 'pets'} ran today. `}
+              {board.yesterday && `Yesterday ${board.yesterday.name} went furthest: ${candles(board.yesterday.candles)}.`}
+            </p>
+          </div>
+        </section>
+      )}
+
       {coins.length > 1 && (
         <section className="mt-10 flex flex-wrap gap-x-16 gap-y-5 border-t-[1.5px] border-ink pt-8">
-          <h2 className="flex-[1_1_200px] text-sm font-medium text-muted">(Pick a chart)</h2>
+          <h2 className="flex-[1_1_200px] text-sm font-medium text-muted">(Other charts)</h2>
           <div className="flex min-w-0 flex-[999_1_560px] flex-wrap gap-2">
+            <button
+              type="button"
+              aria-pressed={daily}
+              disabled={phase === 'running'}
+              className={pillButton + (daily ? ' !bg-ink !text-page' : '')}
+              onClick={() => void loadDaily()}
+            >
+              Run of the day
+            </button>
             {coins.slice(0, LISTED).map((c) => (
               <button
                 key={c.slug}
                 type="button"
-                aria-pressed={chart?.slug === c.slug}
+                aria-pressed={!daily && chart?.slug === c.slug}
                 disabled={phase === 'running'}
-                className={pillButton + (chart?.slug === c.slug ? ' !bg-ink !text-page' : '')}
+                className={pillButton + (!daily && chart?.slug === c.slug ? ' !bg-ink !text-page' : '')}
                 onClick={() => void load(c.slug)}
               >
                 ${c.ticker}
@@ -432,6 +701,9 @@ export function RunGame() {
         <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-4 text-lg leading-snug [&>p]:max-w-[720px]">
           <p className="m-0">Purple candles closed higher, dark ones closed lower. A pole on top is a price that didn’t hold: jump over it.</p>
           <p className="m-0">
+            Pale pets are real runs other players made on today’s chart, and a flag stands where each one ended. Pass the flag and you’re ahead of them.
+          </p>
+          <p className="m-0">
             Acorns sit on the busiest candles. Each chart pays up to {RUN_ACORNS} a day, and they buy hats in the{' '}
             <Link href="/village" className="underline underline-offset-4">
               village
@@ -439,14 +711,35 @@ export function RunGame() {
             .
           </p>
           <p className="m-0 text-sm text-muted">
-            Prices from{' '}
+            Today’s chart is made from trades on Solana, and the server plays every run again before it goes on the board. Other charts use prices from{' '}
             <a href="https://www.geckoterminal.com" target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">
               GeckoTerminal
             </a>
-            , refreshed every ten minutes and evened out so every chart can be finished. It’s a game, not advice. Your best is kept in this browser.
+            , refreshed every ten minutes, and keep your best in this browser. Every chart is evened out so it can be finished. It’s a game, not advice.
           </p>
         </div>
       </section>
     </>
+  )
+}
+
+function Row({ r }: { r: Runner }) {
+  return (
+    <li className={`flex items-center justify-between gap-6 border-b border-line py-2.5 text-lg ${r.you ? 'font-bold' : ''}`}>
+      <span className="flex min-w-0 items-center gap-3">
+        <span className="w-6 shrink-0 tabular-nums text-muted">{r.rank}</span>
+        <span className="-mb-1 -mt-3 h-14 w-14 shrink-0">
+          <PetSprite stage={r.stage} mood="happy" variant={r.variant} frame={0} hat={r.hat} />
+        </span>
+        <span className="truncate">
+          {r.name}
+          {r.you && <span className="text-accent-ink"> (you)</span>}
+        </span>
+      </span>
+      <span className="shrink-0 tabular-nums">
+        {r.candles}
+        <span className="max-sm:hidden"> {r.candles === 1 ? 'candle' : 'candles'}</span>
+      </span>
+    </li>
   )
 }
