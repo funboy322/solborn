@@ -11,12 +11,15 @@
  * and vercel-internal preview domains) plus reserved slugs that must
  * never collide with a tenant.
  *
+ * It also gives every page its Content-Security-Policy (lib/csp).
+ *
  * Edge runtime so the host inspection is cheap on every request — we
  * don't import the Redis client here, just the small validateSubdomain
  * helper, to keep the bundle small.
  */
 
 import { NextRequest, NextResponse } from 'next/server'
+import { contentSecurityPolicy, newNonce, NONCE_HEADER } from '@/lib/csp'
 
 // Apex + canonical front-door names that must always reach the main app.
 const CANONICAL_HOSTS = new Set(['solborn.xyz', 'www.solborn.xyz'])
@@ -83,18 +86,31 @@ function extractSubdomain(host: string | null): string | null {
 }
 
 export function middleware(req: NextRequest) {
+  const nonce = newNonce()
+  const policy = contentSecurityPolicy(nonce)
+  // Next takes the nonce for its own scripts from the request's policy.
+  const headers = new Headers(req.headers)
+  headers.set('Content-Security-Policy', policy)
+  headers.set(NONCE_HEADER, nonce)
+  const res = route(req, headers)
+  res.headers.set('Content-Security-Policy', policy)
+  return res
+}
+
+function route(req: NextRequest, headers: Headers): NextResponse {
+  const request = { headers }
   const subdomain = extractSubdomain(req.headers.get('host'))
-  if (!subdomain) return NextResponse.next()
+  if (!subdomain) return NextResponse.next({ request })
 
   // Already on the internal route — avoid the rewrite loop.
-  if (req.nextUrl.pathname.startsWith(`/p/${subdomain}`)) return NextResponse.next()
+  if (req.nextUrl.pathname.startsWith(`/p/${subdomain}`)) return NextResponse.next({ request })
 
   // Tenant lives at /p/<subdomain>. Preserve the rest of the original path
   // so future deep links (/p/harmonia/about) keep working when we add them.
   const url = req.nextUrl.clone()
   const trailing = req.nextUrl.pathname === '/' ? '' : req.nextUrl.pathname
   url.pathname = `/p/${subdomain}${trailing}`
-  return NextResponse.rewrite(url)
+  return NextResponse.rewrite(url, { request })
 }
 
 /**

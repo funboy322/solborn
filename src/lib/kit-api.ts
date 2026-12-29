@@ -145,6 +145,7 @@ const MESSAGES: Record<string, string> = {
   'redis-error': 'The server could not save right now. Try again.',
   'invalid-wallet': 'That wallet address is not valid.',
   'already-deployed': 'This coin is already live. It cannot be deployed twice.',
+  'invalid-mirror': 'This kit has something that can’t be published, like HTML tags. Take it out and try again.',
   'mirror-too-large': 'This kit is too large to publish. Shorten the text and try again.',
   'rpc-error': 'The Solana network did not answer. Try again.',
   'deploy-pending': 'Your last deploy may still land. Try again in a minute.',

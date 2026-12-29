@@ -21,6 +21,7 @@
  */
 
 import { Redis } from '@upstash/redis'
+import { hasMarkup } from '@/lib/markup'
 import type { ForgeAgent, GeneratedProject } from './types'
 import { parsePendingDeploy, type PendingDeploy } from './pump/pending-deploy'
 import { parseLaunchKey, type LaunchKey } from './pump/launch-key'
@@ -149,18 +150,25 @@ export const SUBDOMAINS_INDEX_KEY = 'subdomains:index'
 export async function getProductMirror(slug: string): Promise<ProductMirror | null> {
   const redis = getRedis()
   const raw = await redis.get<ProductMirror | string>(mirrorKey(slug))
+  return storedMirror(raw)
+}
+
+/**
+ * A stored mirror as an object. One with HTML in its texts counts as missing:
+ * it was saved around the site's own forms (see lib/markup).
+ */
+export function storedMirror(raw: ProductMirror | string | null): ProductMirror | null {
   if (!raw) return null
+  let mirror: ProductMirror
   // @upstash/redis auto-deserialises JSON when stored via .set(...) with an
   // object. But if someone writes a stringified payload manually we still want
   // to handle it gracefully.
-  if (typeof raw === 'string') {
-    try {
-      return JSON.parse(raw) as ProductMirror
-    } catch {
-      return null
-    }
+  try {
+    mirror = typeof raw === 'string' ? (JSON.parse(raw) as ProductMirror) : raw
+  } catch {
+    return null
   }
-  return raw
+  return hasMarkup(mirror) ? null : mirror
 }
 
 /**
@@ -395,15 +403,5 @@ export async function getProductMirrorsBatch(
   const pipeline = redis.pipeline()
   for (const slug of slugs) pipeline.get<ProductMirror | string>(mirrorKey(slug))
   const results = await pipeline.exec<(ProductMirror | string | null)[]>()
-  return results.map((raw) => {
-    if (!raw) return null
-    if (typeof raw === 'string') {
-      try {
-        return JSON.parse(raw) as ProductMirror
-      } catch {
-        return null
-      }
-    }
-    return raw
-  })
+  return results.map(storedMirror)
 }

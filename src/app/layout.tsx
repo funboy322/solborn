@@ -1,3 +1,5 @@
+import { headers } from 'next/headers'
+import { NONCE_HEADER } from '@/lib/csp'
 import type { Metadata, Viewport } from 'next'
 import './globals.css'
 import { shareMeta } from '@/lib/share'
@@ -116,11 +118,13 @@ const jsonLd = {
   ],
 }
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+/** Reading the nonce renders every page per request, which is what lets Next put it on its scripts. */
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const nonce = (await headers()).get(NONCE_HEADER) ?? undefined
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+        <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
