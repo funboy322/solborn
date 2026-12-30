@@ -20,8 +20,8 @@ import type { PetMood, PetStage } from '@/lib/pet/sprite'
 import { readChart } from '@/lib/run/candles'
 import { GHOST_LEAD, dayEnds, untilText, type DailyBoard, type DailyView, type Runner } from '@/lib/run/daily'
 import { BLOCK_W, candlesIn, type Block } from '@/lib/run/level'
-import { ACORN_Y, STEP, blockAt, candlesPassed, startRun, step, type Run } from '@/lib/run/physics'
-import { playback, recorder, type Playback, type Recorder } from '@/lib/run/replay'
+import { ACORN_Y, BEAR_X, STEP, bearAt, blockAt, candlesPassed, startRun, step, type Run } from '@/lib/run/physics'
+import { RULES, playback, recorder, type Playback, type Recorder } from '@/lib/run/replay'
 import type { BearBrief, BearHit } from '@/lib/village/bear'
 import { RUN_ACORNS } from '@/lib/village/requests'
 import type { VillageCoin } from '@/lib/village/snapshot'
@@ -56,12 +56,14 @@ interface Result {
   candles: number
   acorns: number
   how: 'gap' | 'bear'
+  /** Crows it ran into. */
+  hits: number
   best: number
   record: boolean
 }
 
 /** Whether the server has the last daily run yet. */
-type Saving = null | 'sending' | 'saved' | 'failed' | 'too-many-pets' | 'day-over'
+type Saving = null | 'sending' | 'saved' | 'failed' | 'too-many-pets' | 'day-over' | 'old-rules'
 
 type Board = DailyBoard & Pick<DailyView, 'id' | 'yesterday' | 'rival' | 'bear'>
 
@@ -71,9 +73,19 @@ interface Mark extends Flag {
   passed: boolean
 }
 
+type Spot = Pick<Run, 'x' | 'cam' | 'y'>
+const spot = ({ x, cam, y }: Run): Spot => ({ x, cam, y })
+/** The run a moment before its last step was over: the screen draws more often, or less evenly, than the rules step. */
+const between = (a: Spot, r: Run, k: number): Run => ({ ...r, x: a.x + (r.x - a.x) * k, cam: a.cam + (r.cam - a.cam) * k, y: a.y + (r.y - a.y) * k })
+
+const lapText = (lap: number) => (lap === 1 ? 'Lap 2: wider holes, closer bear' : lap === 2 ? 'Lap 3: more crows' : `Lap ${lap + 1}`)
+const CROW_TEXT = { low: 'Low crow: jump', high: 'High crow: stay down' } as const
+/** How far ahead a crow is when its hint shows, in blocks. */
+const CROW_AHEAD = 6
+
 /** Everyone else on the chart: their runs, and flags where they fell. */
 interface Field {
-  ghosts: (GhostView & { play: Playback })[]
+  ghosts: (GhostView & { play: Playback; was: Spot })[]
   marks: Mark[]
 }
 
@@ -85,7 +97,7 @@ function fieldOf(level: readonly Block[], b: Board | null): Field {
   const ghosts = b.ghosts.map((g, i) => {
     const play = playback(level, g.log)
     for (let n = (b.ghosts.length - i) * GHOST_LEAD; n > 0; n--) play.next()
-    return { play, run: play.run, look: { pet: { stage: g.stage, mood: 'happy' as const, variant: g.variant, beta: false }, hat: g.hat } }
+    return { play, run: play.run, was: spot(play.run), look: { pet: { stage: g.stage, mood: 'happy' as const, variant: g.variant, beta: false }, hat: g.hat } }
   })
   const marks = new Map<number, Mark>()
   const seen = new Set<number>()
@@ -107,7 +119,7 @@ const markText = (m: Mark) => {
   return more > 0 ? `${first} +${more}` : first
 }
 
-const bestKey = (slug: string) => `run:best:${slug}`
+const bestKey = (slug: string) => `run:best2:${slug}`
 function readBest(slug: string): number {
   try {
     const n = Number(localStorage.getItem(bestKey(slug)))
@@ -144,14 +156,14 @@ async function freshest(c: Chart & { slug: string }): Promise<Chart> {
 /** Short square-wave blips, made on the spot. */
 function makeSound() {
   let ctx: AudioContext | null = null
-  return (kind: 'jump' | 'acorn' | 'over' | 'pass') => {
+  return (kind: 'jump' | 'acorn' | 'over' | 'pass' | 'hit') => {
     try {
       ctx ??= new AudioContext()
       void ctx.resume()
       const o = ctx.createOscillator()
       const v = ctx.createGain()
       const now = ctx.currentTime
-      const [from, to, len] = kind === 'jump' ? [300, 520, 0.09] : kind === 'acorn' ? [780, 1170, 0.1] : kind === 'pass' ? [520, 1040, 0.18] : [260, 70, 0.35]
+      const [from, to, len] = kind === 'jump' ? [300, 520, 0.09] : kind === 'acorn' ? [780, 1170, 0.1] : kind === 'pass' ? [520, 1040, 0.18] : kind === 'hit' ? [190, 90, 0.16] : [260, 70, 0.35]
       o.type = 'square'
       o.frequency.setValueAtTime(from, now)
       o.frequency.exponentialRampToValueAtTime(to, now + len)
@@ -195,6 +207,8 @@ export function RunGame() {
   /** Runs since the page opened: an answer about an older one is dropped. */
   const round = useRef(0)
   const soundOn = useRef(true)
+  /** Kinds of crow already explained since the page opened. */
+  const hinted = useRef(new Set<string>())
   const [play] = useState(makeSound)
 
   const show = useCallback((next: Chart, b: Board | null, top: number) => {
@@ -321,7 +335,7 @@ export function RunGame() {
     const mine = round.current
     setSaving('sending')
     const send = () =>
-      fetch('/api/run/daily', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ day: ofDay, log }) })
+      fetch('/api/run/daily', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ day: ofDay, log, rules: RULES }) })
     try {
       let res = await send().catch(() => null)
       if (!res || res.status >= 500) {
@@ -342,7 +356,7 @@ export function RunGame() {
       }
       if (round.current !== mine) return
       setHit(res.ok && body.bear && body.bear.hit > 0 ? body.bear : null)
-      setSaving(res.ok ? 'saved' : body.error === 'too-many-pets' || body.error === 'day-over' ? body.error : 'failed')
+      setSaving(res.ok ? 'saved' : body.error === 'too-many-pets' || body.error === 'day-over' || body.error === 'old-rules' ? body.error : 'failed')
     } catch {
       if (round.current === mine) setSaving('failed')
     }
@@ -361,7 +375,7 @@ export function RunGame() {
         } catch {}
       endedAt.current = performance.now()
       setBest(top)
-      setResult({ candles: passed, acorns: r.acorns, how: r.over ?? 'bear', best: top, record: passed > before && before > 0 })
+      setResult({ candles: passed, acorns: r.acorns, how: r.over ?? 'bear', hits: r.hits, best: top, record: passed > before && before > 0 })
       setPhase('over')
       if (r.acorns === 0 || !c.slug) return
       fetch('/api/village/me', {
@@ -401,6 +415,9 @@ export function RunGame() {
     let puffs: Puff[] = []
     let lostAt = 0
     let cheer: { text: string; at: number } | null = null
+    let was = run.current ? spot(run.current) : null
+    let lapShown = run.current ? Math.floor(run.current.x / BLOCK_W / level.length) : 0
+    let hitAt = -Infinity
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
     const frame = (now: number) => {
@@ -412,12 +429,19 @@ export function RunGame() {
         while (owed >= STEP && !r.over) {
           owed -= STEP
           tape.current.note(input.current)
+          was = spot(r)
           const event = step(level, r, input.current)
-          for (const v of field.current.ghosts) v.play.next()
+          for (const v of field.current.ghosts) {
+            v.was = spot(v.run)
+            v.play.next()
+          }
           input.current.press = false
           if (soundOn.current && event && event !== 'land') play(event)
           if (event === 'acorn') puffs.push({ kind: 'spark', x: r.x, y: blockAt(level, Math.floor(r.x / BLOCK_W)).h + ACORN_Y, at: now })
-          else if (event && event !== 'over') puffs.push({ kind: 'dust', x: r.x, y: r.y, at: now })
+          else if (event === 'hit') {
+            hitAt = now
+            puffs.push({ kind: 'feathers', x: r.x + 4, y: r.y + 10, at: now })
+          } else if (event && event !== 'over') puffs.push({ kind: 'dust', x: r.x, y: r.y, at: now })
         }
         for (const m of field.current.marks) {
           if (m.passed || r.x <= m.x) continue
@@ -426,6 +450,17 @@ export function RunGame() {
           for (const dx of [-6, 6]) puffs.push({ kind: 'spark', x: r.x + dx, y: r.y + 20, at: now })
           if (soundOn.current) play('pass')
         }
+        const at = Math.floor(r.x / BLOCK_W)
+        const lap = Math.floor(at / level.length)
+        if (lap > lapShown) {
+          lapShown = lap
+          cheer = { text: lapText(lap), at: now }
+        }
+        const crow = blockAt(level, at + CROW_AHEAD).crow
+        if (crow && !hinted.current.has(crow)) {
+          hinted.current.add(crow)
+          cheer = { text: CROW_TEXT[crow], at: now }
+        }
         const passed = candlesPassed(level, r.x)
         if (passed !== shown || r.acorns !== shownAcorns) {
           shown = passed
@@ -433,13 +468,17 @@ export function RunGame() {
           setScore({ candles: passed, acorns: r.acorns })
         }
       }
-      const under = blockAt(level, Math.floor((r.cam + 14) / BLOCK_W))
+      const under = blockAt(level, Math.floor((r.cam + 14 + bearAt(level, r) - BEAR_X) / BLOCK_W))
       if (!under.gap) bearY += (under.h - bearY) * Math.min(1, dt * 14)
       puffs = puffs.filter((p) => now - p.at < PUFF_MS)
-      drawRun(g, width, level, r, look, bearY, puffs, phase === 'over' ? 0 : now, winter, { ghosts: field.current.ghosts, flags: field.current.marks })
+      const k = r.over || phase !== 'running' ? 1 : owed / STEP
+      const view = was ? between(was, r, k) : r
+      const ghosts = field.current.ghosts.map((v) => ({ look: v.look, run: between(v.was, v.run, k) }))
+      drawRun(g, width, level, view, look, bearY, puffs, phase === 'over' ? 0 : now, winter, { ghosts, flags: field.current.marks })
       screen.imageSmoothingEnabled = false
       if (phase === 'running' && r.over && !lostAt) lostAt = now
-      const shake = lostAt && !calm ? Math.round((1 - (now - lostAt) / SHAKE_MS) * 8) * (Math.floor(now / 40) % 2 ? 1 : -1) : 0
+      const jolt = lostAt ? (1 - (now - lostAt) / SHAKE_MS) * 8 : now - hitAt < SHAKE_MS ? (1 - (now - hitAt) / SHAKE_MS) * 4 : 0
+      const shake = calm ? 0 : Math.round(jolt) * (Math.floor(now / 40) % 2 ? 1 : -1)
       screen.drawImage(scene, shake, 0, width * SCALE, VIEW_H * SCALE)
       screen.font = LABEL_FONT
       screen.textAlign = 'center'
@@ -593,7 +632,7 @@ export function RunGame() {
           )}
           {phase === 'over' && result && chart && (
             <div className="absolute left-1/2 top-1/2 w-[min(320px,86%)] -translate-x-1/2 -translate-y-1/2 border-[1.5px] border-ink bg-page p-4 text-center">
-              <p className="m-0 text-sm text-muted">{result.how === 'gap' ? 'You fell where nobody traded.' : 'The bear got you.'}</p>
+              <p className="m-0 text-sm text-muted">{result.how === 'gap' ? 'You fell where nobody traded.' : result.hits > 0 ? `The bear got you. ${result.hits} ${result.hits === 1 ? 'crow' : 'crows'} slowed you down.` : 'The bear got you.'}</p>
               <p className="m-0 mt-1 text-[clamp(26px,3vw,36px)] font-black leading-none tracking-[-0.03em]">{candles(result.candles)}</p>
               <p className="m-0 mt-1.5 text-sm" role="status">
                 {!daily
@@ -610,6 +649,8 @@ export function RunGame() {
                         ? 'Not on the board: three pets from your network already are.'
                         : saving === 'day-over'
                           ? 'The day ended while you ran. There’s a new chart.'
+                          : saving === 'old-rules'
+                            ? 'The rules changed while this page was open. Reload it and run again.'
                           : 'This run couldn’t be saved.'}
               </p>
               {daily && saving === 'saved' && board?.next && (
@@ -725,6 +766,12 @@ export function RunGame() {
         <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-4 text-lg leading-snug [&>p]:max-w-[720px]">
           <p className="m-0">Purple candles closed higher, dark ones closed lower. A pole on top is a price that didn’t hold: jump over it.</p>
           <p className="m-0">
+            Crows fly at you: jump the low ones, stay down under the high ones. Every crow and every step you run into costs you ground, and an acorn wins some back.
+          </p>
+          <p className="m-0">
+            After the last candle the chart starts again, with wider holes, more crows and the bear closer behind you. It never stops getting faster.
+          </p>
+          <p className="m-0">
             Pale pets are real runs other players made on today’s chart, and a flag stands where each one ended. Pass the flag and you’re ahead of them.
           </p>
           <p className="m-0">
@@ -739,7 +786,7 @@ export function RunGame() {
             <a href="https://www.geckoterminal.com" target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">
               GeckoTerminal
             </a>
-            , refreshed every ten minutes, and keep your best in this browser. Every chart is evened out so it can be finished. It’s a game, not advice.
+            , refreshed every ten minutes, and keep your best in this browser. Every chart is evened out so there is always a way through. It’s a game, not advice.
           </p>
         </div>
       </section>

@@ -11,6 +11,9 @@
 import type { Block } from './level'
 import { STEP, candlesPassed, startRun, step, type Input, type Run } from './physics'
 
+/** Goes up when the way a run plays out changes: presses made under other rules can't be played again. */
+export const RULES = 2
+
 /** Ten minutes. Nothing after that counts. */
 export const MAX_STEPS = Math.round(600 / STEP)
 export const MAX_LOG = 6000

@@ -6,6 +6,8 @@
  * no trades becomes a gap, a long upper wick becomes a pole to jump over, and
  * the candles with the most volume carry an acorn. Steps between blocks are
  * kept inside what a pet can jump, so every chart can be finished.
+ *
+ * The chart repeats in laps, and each lap is harder: see lapOf.
  */
 
 /** Time (s), open, high, low, close, volume. */
@@ -19,6 +21,8 @@ export interface Block {
   gap?: true
   wick?: true
   acorn?: true
+  /** A crow flies in over this block: jump over a low one, stay down under a high one. */
+  crow?: 'low' | 'high'
   /** Wooden: the flat start, or the stairs back up to it. Doesn't count as a candle. */
   lead?: true
 }
@@ -130,6 +134,67 @@ export function buildLevel(candles: readonly Candle[], step: number): Block[] | 
   for (let s = blocks[blocks.length - 1].h + STAIR; s < blocks[0].h; s += STAIR) blocks.push({ h: s, up: true, lead: true })
 
   return blocks
+}
+
+/** The first crow comes after this many blocks. */
+const FIRST_CROW = LEAD + 12
+/** Laps, counted from 0, from which a low crow can come right behind a hole and right before one. */
+const HOLE_BEFORE = 3
+const HOLE_BEHIND = 1
+/** Per lap, the last one for every lap after it: how often a hole is wider, and a crow comes where one fits. */
+const LAPS = [
+  { wide: 0.25, wider: 0, crows: 0.6, apart: 5 },
+  { wide: 0.5, wider: 0, crows: 0.75, apart: 4 },
+  { wide: 0.75, wider: 0.25, crows: 0.85, apart: 4 },
+  { wide: 0.95, wider: 0.5, crows: 0.95, apart: 3 },
+] as const
+
+/** 0 to 1, always the same for the same three numbers. */
+function chance(a: number, b: number, c: number): number {
+  let h = Math.imul(a + 1, 0x9e3779b1) ^ Math.imul(b + 1, 0x85ebca6b) ^ Math.imul(c + 1, 0xc2b2ae35)
+  h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d)
+  h = Math.imul(h ^ (h >>> 12), 0x297a2d39)
+  return ((h ^ (h >>> 15)) >>> 0) / 4294967296
+}
+
+function makeLap(level: readonly Block[], lap: number): readonly Block[] {
+  const { wide, wider, crows, apart } = LAPS[Math.min(lap, LAPS.length - 1)]
+  const out: Block[] = [...level]
+  const solid = (i: number) => i >= 0 && i < out.length && !out[i].gap
+  const clear = (i: number) => solid(i) && !out[i].wick
+  level.forEach((b, j) => {
+    if (!b.gap) return
+    const roll = chance(j, lap, level.length)
+    for (let w = 1; w <= 2 && roll < (w === 1 ? wide : wider); w++) {
+      // What's left behind the hole has to be room enough to land and jump again.
+      const lands = [1, 2, 3].every((k) => clear(j + w + k))
+      if (!lands || out[j + w].acorn || out[j + w].lead || out[j + w + 1].h - out[j - 1].h > 8) break
+      out[j + w] = { h: 0, up: false, gap: true }
+    }
+  })
+  let last = -Infinity
+  out.forEach((b, i) => {
+    if (i < FIRST_CROW || i - last < apart || b.lead || b.acorn) return
+    if (![-1, 0, 1].every((k) => clear(i + k)) || Math.abs(b.h - out[i - 1].h) > 8 || Math.abs(out[i + 1].h - b.h) > 8) return
+    if (chance(i, lap + 100, level.length) >= crows) return
+    // Room to land before a crow and behind it; later a hole can be right there, and one long jump goes over both.
+    const before = solid(i - 2)
+    const low = (before || lap >= HOLE_BEFORE) && (solid(i + 2) || lap >= HOLE_BEHIND)
+    if (!low && !before) return
+    const high = !low || (before && chance(i, lap + 200, level.length) < 0.5)
+    out[i] = { ...b, crow: high ? 'high' : 'low' }
+    last = i
+  })
+  return out
+}
+
+const made = new WeakMap<readonly Block[], (readonly Block[])[]>()
+
+/** The chart as it is on one lap, counted from 0: wider holes and more crows each time round. */
+export function lapOf(level: readonly Block[], lap: number): readonly Block[] {
+  let laps = made.get(level)
+  if (!laps) made.set(level, (laps = []))
+  return (laps[lap] ??= makeLap(level, lap))
 }
 
 /** Hills for a coin without enough trades: same rules, made-up prices, and the page says so. */

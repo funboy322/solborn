@@ -3,11 +3,13 @@
  * trades on Solana, plays every run again before it counts, and keeps the
  * board. Redis, per UTC day:
  *
- *   run:day:<day>          the chart
- *   run:day:board:<day>    sorted set of players
- *   run:day:pets:<day>     hash player → how they looked and what they ran
- *   run:day:logs:<day>     hash player → their button presses, for the ghosts
+ *   run:day2:<day>         the chart
+ *   run:day2:board:<day>   sorted set of players
+ *   run:day2:pets:<day>    hash player → how they looked and what they ran
+ *   run:day2:logs:<day>    hash player → their button presses, for the ghosts
  *   run:day:from:<day>:<guest>   the players one connection brought
+ *
+ * Runs under the first, easier rules are under run:day without the 2.
  *
  * Scores are played again here, so a made-up number can't get on the board.
  * A program that plays well still can: the board pays nothing.
@@ -53,10 +55,13 @@ const RETRY_S = 120
 /** Pets one connection can put on a day's board: a family, not a crowd of cookies. */
 const PETS_PER_CONNECTION = 3
 
-const chartKey = (day: number) => `run:day:${day}`
-const boardKey = (day: number) => `run:day:board:${day}`
-const petsKey = (day: number) => `run:day:pets:${day}`
-const logsKey = (day: number) => `run:day:logs:${day}`
+/** The day the harder rules came in. Boards from before it stay as they were. */
+const HARDER_SINCE = 20817
+const root = (day: number) => (day >= HARDER_SINCE ? 'run:day2' : 'run:day')
+const chartKey = (day: number) => `${root(day)}:${day}`
+const boardKey = (day: number) => `${root(day)}:board:${day}`
+const petsKey = (day: number) => `${root(day)}:pets:${day}`
+const logsKey = (day: number) => `${root(day)}:logs:${day}`
 
 /** Exported for tests. Coinbase refuses a request without a User-Agent, and Workers don't send one. */
 export async function getJson(url: string, pauses: readonly number[] = SLOW_DOWN_MS): Promise<unknown> {

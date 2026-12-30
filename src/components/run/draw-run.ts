@@ -5,7 +5,7 @@
 
 import * as D from '@/components/village/draw'
 import { BLOCK_W, WICK_H, type Block } from '@/lib/run/level'
-import { ACORN_Y, blockAt, wickX, type Run } from '@/lib/run/physics'
+import { ACORN_Y, BEAR_X, CROW_Y, bearAt, blockAt, crowX, wickX, type Run } from '@/lib/run/physics'
 
 export const VIEW_H = 190
 
@@ -98,14 +98,23 @@ const BEAR = {
   ],
 }
 
+/** Flying left, wings up and down. */
+const CROW = {
+  colors: { K: '#241a38', W: '#6a579c', E: '#ffffff', O: '#f2a13a' },
+  wings: [
+    ['......WW.....', '.....WWW.....', '.KK.WWWW.....', 'OKEKKKKKKKK..', '..KKKKKKKKKKK', '...KKKKK.....'],
+    ['.KK..........', 'OKEKKKKKKKK..', '..KKWWWKKKKKK', '...KWWWK.....', '....WWW......', '.....W.......'],
+  ],
+}
+
 export interface Look {
   pet: D.PetLookLite
   hat: string | null
 }
 
-/** A puff of dust or a burst of sparks, `at` in milliseconds, x and y in the world. */
+/** A puff of dust, a burst of sparks or a crow's feathers, `at` in milliseconds, x and y in the world. */
 export interface Puff {
-  kind: 'dust' | 'spark'
+  kind: 'dust' | 'spark' | 'feathers'
   x: number
   y: number
   at: number
@@ -124,7 +133,7 @@ function puff(g: Ctx, p: Puff, cam: number, t: number, winter: boolean) {
   }
   for (let i = 0; i < 8; i++) {
     const a = (i * Math.PI) / 4
-    px(g, x + Math.cos(a) * (4 + 12 * k), y + Math.sin(a) * (4 + 12 * k), size, size, i % 2 ? '#ffd84a' : '#ffffff')
+    px(g, x + Math.cos(a) * (4 + 12 * k), y + Math.sin(a) * (4 + 12 * k), size, size, p.kind === 'feathers' ? (i % 2 ? '#241a38' : '#6a579c') : i % 2 ? '#ffd84a' : '#ffffff')
   }
 }
 
@@ -166,13 +175,13 @@ let ghostPaper: HTMLCanvasElement | null = null
 const PAPER = 56
 
 /** A pale pet. Drawn whole first, so the see-through parts don't add up. */
-function ghost(g: Ctx, v: GhostView, cam: number, w: number, t: number) {
+function ghost(g: Ctx, v: GhostView, cam: number, w: number) {
   const x = Math.round(v.run.x - cam)
   if (x < -20 || x > w + 20 || v.run.over === 'bear' || v.run.y < -28) return
   ghostPaper ??= Object.assign(document.createElement('canvas'), { width: PAPER, height: PAPER })
   const paper = ghostPaper.getContext('2d')!
   paper.clearRect(0, 0, PAPER, PAPER)
-  const stride = Math.floor(t / 110 + x) % 2
+  const stride = Math.floor(v.run.x / STRIDE) % 2
   runner(paper, v.look, PAPER / 2, PAPER - 8, v.run.ground, stride, false)
   g.globalAlpha = 0.5
   g.drawImage(ghostPaper, x - PAPER / 2, Math.round(VIEW_H - v.run.y) - (PAPER - 8))
@@ -189,6 +198,10 @@ export interface Company {
   ghosts: readonly GhostView[]
   flags: readonly Flag[]
 }
+
+/** Scene pixels between two steps of a pet, and of the bear. */
+const STRIDE = 14
+const BEAR_STRIDE = 11
 
 /** One frame. `t` is milliseconds. */
 export function drawRun(
@@ -214,12 +227,20 @@ export function drawRun(
     block(g, b, x, winter)
     const at = ((i % level.length) + level.length) % level.length
     if (at === 0 && i > 0) flag(g, x + 8, VIEW_H - b.h, t)
+    if (b.crow && r.struck !== i) {
+      const cx = crowX(i, r.x) - cam
+      D.art(g, { rows: CROW.wings[Math.floor(t / 90 + i) % 2], colors: CROW.colors }, cx, VIEW_H - b.h - CROW_Y[b.crow] - 1)
+    }
     if (b.acorn && !r.taken.has(i)) D.acorn(g, wickX(i) - cam, VIEW_H - b.h - ACORN_Y - Math.round(Math.sin(t / 220 + i)))
   }
   for (const f of company?.flags ?? []) pennant(g, f, level, cam, w, t)
-  for (const v of company?.ghosts ?? []) ghost(g, v, cam, w, t)
-  runner(g, look, r.x - cam, VIEW_H - r.y, r.ground, Math.floor(t / 110) % 2, r.ground)
+  // Pets stand on the screen by the exact camera, not the rounded one, or they'd shake by a pixel.
+  for (const v of company?.ghosts ?? []) ghost(g, v, r.cam, w)
+  const moving = r.cam > 0
+  if (r.stumble > 0) g.globalAlpha = 0.6
+  runner(g, look, Math.round(r.x - r.cam), VIEW_H - r.y, r.ground, Math.floor(moving ? r.x / STRIDE : t / 110) % 2, r.ground)
+  g.globalAlpha = 1
   for (const p of puffs) puff(g, p, cam, t, winter)
-  const leg = BEAR.legs[Math.floor(t / 90) % 2]
-  D.art(g, { rows: [...BEAR.body, ...leg], colors: BEAR.colors }, 11, VIEW_H - bearY - 1)
+  const leg = BEAR.legs[Math.floor(moving ? r.cam / BEAR_STRIDE : t / 90) % 2]
+  D.art(g, { rows: [...BEAR.body, ...leg], colors: BEAR.colors }, 11 + Math.round(bearAt(level, r) - BEAR_X), VIEW_H - bearY - 1)
 }

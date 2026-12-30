@@ -3,22 +3,38 @@
  * and the test bot follow the same rules.
  *
  * The camera moves on by itself and the pet runs with it. Running into a
- * block or a pole holds the pet back while the bear, at the left edge, keeps
- * coming. Falling into a gap or being caught ends the run. One button: tap to
- * hop, hold to jump higher, tap again in the air for a second, smaller jump.
+ * block, a pole or a crow costs ground, and the bear at the left edge gets
+ * nearer every lap; an acorn wins some of it back. Falling into a gap or being
+ * caught ends the run. One button: tap to hop, hold to jump higher, tap again
+ * in the air for a second, smaller jump.
+ *
+ * It gets faster by running the same rules at a higher pace: a jump covers the
+ * same candles at any speed, there is only less time to decide.
  */
 
-import { BLOCK_W, LEAD, WICK_H, candlesIn, type Block } from './level'
+import { BLOCK_W, LEAD, WICK_H, candlesIn, lapOf, type Block } from './level'
 
 export const STEP = 1 / 120
 /** Where the pet runs on screen when nothing holds it back. */
 export const HOME_X = 84
-/** Screen x where the bear catches it. */
+/** Screen x where the bear catches it on the first lap, how much nearer it gets each lap, and when it stops. */
 export const BEAR_X = 26
+const BEAR_LAP = 10
+const BEAR_NEAR = 28
 const HALF = 6
-const START_SPEED = 92
-const TOP_SPEED = 160
-const SPEED_PER_BLOCK = 0.42
+const SPEED = 125
+/** The pace starts at 1 and climbs fast, by half of PACE_GAIN over PACE_HALF blocks; PACE_ON keeps it climbing, so no run lasts forever. */
+const PACE_GAIN = 1.3
+const PACE_HALF = 170
+const PACE_ON = 0.0005
+/** How much faster it runs when behind its place, and with an acorn. */
+const CATCH_UP = 1.04
+const BOOST = 1.35
+/** Ground an acorn wins back, in scene pixels. */
+const ACORN_GAIN = 18
+/** A crow knocks the pet out of its stride: this long, at this share of its speed. */
+const STUMBLE = 0.32
+const STUMBLE_SPEED = 0.4
 const GRAVITY = 760
 const JUMP = 226
 const SECOND_JUMP = 190
@@ -42,6 +58,11 @@ export interface Run {
   pressed: number
   second: boolean
   acorns: number
+  /** Ground still to win back from acorns, time left in a stumble, and the last crow it ran into. */
+  boost: number
+  stumble: number
+  struck: number
+  hits: number
   /** Blocks whose acorn is taken, by position since the start. */
   taken: Set<number>
   over: null | 'gap' | 'bear'
@@ -54,10 +75,11 @@ export interface Input {
 }
 
 export function startRun(level: readonly Block[]): Run {
-  return { x: HOME_X, cam: 0, y: level[0].h, vy: 0, ground: true, air: 0, pressed: 1, second: true, acorns: 0, taken: new Set(), over: null }
+  return { x: HOME_X, cam: 0, y: level[0].h, vy: 0, ground: true, air: 0, pressed: 1, second: true, acorns: 0, boost: 0, stumble: 0, struck: -1, hits: 0, taken: new Set(), over: null }
 }
 
-export const blockAt = (level: readonly Block[], i: number): Block => level[((i % level.length) + level.length) % level.length]
+export const blockAt = (level: readonly Block[], i: number): Block =>
+  i < 0 ? level[((i % level.length) + level.length) % level.length] : lapOf(level, Math.floor(i / level.length))[i % level.length]
 
 /** World x of the pole on block i. */
 export const wickX = (i: number) => i * BLOCK_W + BLOCK_W / 2
@@ -83,14 +105,28 @@ export function candlesPassed(level: readonly Block[], x: number): number {
   return Math.floor(i / level.length) * candles + Math.min(candles, Math.max(0, inLap))
 }
 
-export const speedAt = (x: number) => Math.min(TOP_SPEED, START_SPEED + (Math.max(0, x) / BLOCK_W) * SPEED_PER_BLOCK)
+export function paceAt(x: number): number {
+  const blocks = Math.max(0, x) / BLOCK_W
+  return 1 + (PACE_GAIN * blocks) / (blocks + PACE_HALF) + PACE_ON * blocks
+}
+
+/** Screen x where the bear catches the pet now. */
+export const bearAt = (level: readonly Block[], r: Run) => BEAR_X + Math.min(BEAR_NEAR, (BEAR_LAP * r.cam) / (level.length * BLOCK_W))
+
+/** Feet of a crow above its block, and its height. */
+export const CROW_Y = { low: 3, high: 29 } as const
+const CROW_H = 7
+/** A crow flies towards the pet, half as fast as the pet runs, and meets it over the middle of its block. */
+export const crowX = (i: number, petX: number) => wickX(i) + (wickX(i) - petX) * 0.5
+
+export type RunEvent = 'jump' | 'land' | 'acorn' | 'hit' | 'over'
 
 /** Moves the run on by STEP, in place. Returns what happened, for sounds and dust. */
-export function step(level: readonly Block[], r: Run, input: Input): 'jump' | 'land' | 'acorn' | 'over' | null {
+export function step(level: readonly Block[], r: Run, input: Input): RunEvent | null {
   if (r.over) return null
-  let event: 'jump' | 'land' | 'acorn' | null = null
-  const speed = speedAt(r.cam + HOME_X)
-  r.cam += speed * STEP
+  let event: RunEvent | null = null
+  const dt = STEP * paceAt(r.cam + HOME_X)
+  r.cam += SPEED * dt
 
   r.pressed = input.press ? 0 : r.pressed + STEP
   if (r.pressed <= BUFFER) {
@@ -108,8 +144,12 @@ export function step(level: readonly Block[], r: Run, input: Input): 'jump' | 'l
     }
   }
 
-  // Forward, unless something taller is in the way. Behind its place it runs a little faster.
-  const nx = r.x + speed * (r.x - r.cam < HOME_X - 0.5 ? 1.14 : 1) * STEP
+  // Forward, unless something taller is in the way. Behind its place it slowly catches up; an acorn helps.
+  const behind = r.x - r.cam < HOME_X - 0.5
+  const rate = r.stumble > 0 ? STUMBLE_SPEED : !behind ? 1 : r.boost > 0 ? BOOST : CATCH_UP
+  if (r.stumble > 0) r.stumble -= dt
+  else if (r.boost > 0) r.boost = behind ? r.boost - SPEED * (BOOST - 1) * dt : 0
+  const nx = r.x + SPEED * rate * dt
   if (topBetween(level, r.x + HALF, nx + HALF) <= r.y + CURB) r.x = Math.min(nx, r.cam + HOME_X)
 
   const floor = topBetween(level, r.x - HALF + 1, r.x + HALF)
@@ -123,8 +163,8 @@ export function step(level: readonly Block[], r: Run, input: Input): 'jump' | 'l
   }
   if (!r.ground) {
     r.air += STEP
-    r.vy -= (input.held && r.vy > 0 ? HOLD_GRAVITY : GRAVITY) * STEP
-    r.y += r.vy * STEP
+    r.vy -= (input.held && r.vy > 0 ? HOLD_GRAVITY : GRAVITY) * dt
+    r.y += r.vy * dt
     if (r.vy <= 0 && r.y <= floor) {
       r.y = floor
       r.vy = 0
@@ -140,11 +180,21 @@ export function step(level: readonly Block[], r: Run, input: Input): 'jump' | 'l
   if (b.acorn && !r.taken.has(i) && Math.abs(r.x - wickX(i)) < 11 && r.y < b.h + ACORN_Y + 12 && r.y + 16 > b.h + ACORN_Y) {
     r.taken.add(i)
     r.acorns++
+    r.boost += ACORN_GAIN
     event = 'acorn'
+  }
+  if (b.crow && r.struck !== i && Math.abs(crowX(i, r.x) - r.x) < 9) {
+    const crow = b.h + CROW_Y[b.crow]
+    if (r.y + 1 < crow + CROW_H && r.y + 13 > crow) {
+      r.struck = i
+      r.hits++
+      r.stumble = STUMBLE
+      event = 'hit'
+    }
   }
 
   if (r.y < -30) r.over = 'gap'
-  else if (r.x - r.cam < BEAR_X) r.over = 'bear'
+  else if (r.x - r.cam < bearAt(level, r)) r.over = 'bear'
   return r.over ? 'over' : event
 }
 

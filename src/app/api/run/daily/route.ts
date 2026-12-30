@@ -3,10 +3,10 @@
  * the runs to race against, for the player in the race cookie.
  *
  *   GET ?vs=<publicId>       → DailyView; `vs` is who sent a challenge link
- *   POST { day, log }        a finished run as its button presses
+ *   POST { day, log, rules } a finished run as its button presses, and the RULES it was played by
  *     → { id, score, record, board, bear? }   `bear` is what the run did to the weekly bear
  *   errors: 'run-unavailable' | 'no-chart' | 'bad-request' | 'no-pet'
- *     | 'day-over' | 'too-many-pets' | 'busy' | 'rate-limited'
+ *     | 'day-over' | 'old-rules' | 'too-many-pets' | 'busy' | 'rate-limited'
  *
  * The score is worked out here from the presses; the browser never sends one.
  */
@@ -20,7 +20,7 @@ import { clientIp, hitRateLimit, visitorKey } from '@/lib/rate-limit'
 import { getRedis, isRedisConfigured } from '@/lib/redis'
 import { dayEnds, type DailyView } from '@/lib/run/daily'
 import { dailyBoard, dailyChart, dailyWinner, saveRun } from '@/lib/run/daily-server'
-import { isLog } from '@/lib/run/replay'
+import { RULES, isLog } from '@/lib/run/replay'
 import { bearBrief } from '@/lib/village/bear-store'
 
 export const runtime = 'nodejs'
@@ -72,11 +72,13 @@ export async function POST(req: NextRequest) {
   if (!id) return err('no-pet', 401)
   const text = await req.text().catch(() => '')
   if (text.length > MAX_BODY) return err('bad-request', 413)
-  let body: { day?: unknown; log?: unknown } | null = null
+  let body: { day?: unknown; log?: unknown; rules?: unknown } | null = null
   try {
     body = JSON.parse(text)
   } catch {}
   if (!body || typeof body.day !== 'number' || !isLog(body.log)) return err('bad-request', 400)
+
+  if (body.rules !== RULES) return err('old-rules', 409)
 
   const now = Date.now()
   const today = dayOf(now)
