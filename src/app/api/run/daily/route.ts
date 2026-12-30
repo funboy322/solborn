@@ -4,9 +4,9 @@
  *
  *   GET ?vs=<publicId>       → DailyView; `vs` is who sent a challenge link
  *   POST { day, log }        a finished run as its button presses
- *     → { id, score, record, board }
+ *     → { id, score, record, board, bear? }   `bear` is what the run did to the weekly bear
  *   errors: 'run-unavailable' | 'no-chart' | 'bad-request' | 'no-pet'
- *     | 'day-over' | 'too-many-pets' | 'rate-limited'
+ *     | 'day-over' | 'too-many-pets' | 'busy' | 'rate-limited'
  *
  * The score is worked out here from the presses; the browser never sends one.
  */
@@ -21,6 +21,7 @@ import { getRedis, isRedisConfigured } from '@/lib/redis'
 import { dayEnds, type DailyView } from '@/lib/run/daily'
 import { dailyBoard, dailyChart, dailyWinner, saveRun } from '@/lib/run/daily-server'
 import { isLog } from '@/lib/run/replay'
+import { bearBrief } from '@/lib/village/bear-store'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -45,12 +46,17 @@ export async function GET(req: NextRequest) {
     const day = dayOf(Date.now())
     const [id, chart] = await Promise.all([playerOf(req), dailyChart(day)])
     if (!chart) return err('no-chart', 503)
-    const [{ rival, ...board }, yesterday] = await Promise.all([dailyBoard(day, id, rivalId), dailyWinner(day - 1).catch(() => null)])
+    const [{ rival, ...board }, yesterday, bear] = await Promise.all([
+      dailyBoard(day, id, rivalId),
+      dailyWinner(day - 1).catch(() => null),
+      bearBrief().catch(() => null),
+    ])
     const view: DailyView = {
       ...chart,
       ...board,
       id,
       yesterday,
+      bear,
       ...(rivalId && rivalId !== id ? { rival: rival && { name: rival.name, candles: rival.candles } } : {}),
     }
     return NextResponse.json(view)
@@ -79,9 +85,17 @@ export async function POST(req: NextRequest) {
     const visitor = visitorKey(clientIp(req))
     const hits = await hitRateLimit(getRedis(), `run:day:act:${visitor}`, RUNS_PER_HOUR, 60 * 60 * 1000)
     if (!hits.ok) return NextResponse.json({ error: 'rate-limited', retryInMs: hits.retryInMs }, { status: 429 })
-    const r = await saveRun(body.day, id, visitor, body.log, now)
-    if (!r.ok) return err(r.error, r.error === 'no-chart' ? 503 : r.error === 'no-pet' ? 401 : 409)
-    return NextResponse.json({ id, score: r.score, record: r.record, board: await dailyBoard(body.day, id) })
+    // One run at a time per player, so two at once can't take the same candles off the bear twice.
+    const redis = getRedis()
+    const lock = `run:day:busy:${id}`
+    if ((await redis.set(lock, 1, { nx: true, px: 8000 })) !== 'OK') return err('busy', 503)
+    try {
+      const r = await saveRun(body.day, id, visitor, body.log, now)
+      if (!r.ok) return err(r.error, r.error === 'no-chart' ? 503 : r.error === 'no-pet' ? 401 : 409)
+      return NextResponse.json({ id, score: r.score, record: r.record, board: await dailyBoard(body.day, id), ...(r.bear ? { bear: r.bear } : {}) })
+    } finally {
+      await redis.del(lock)
+    }
   } catch (e) {
     console.error('[run/daily] save failed', e instanceof Error ? e.message : e)
     return err('run-unavailable', 503)

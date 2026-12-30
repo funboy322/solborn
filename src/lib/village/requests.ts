@@ -11,6 +11,7 @@
  */
 
 import type { PetStage } from '@/lib/pet/sprite'
+import { BEAR_HAT } from './bear'
 import { PARTY_ACORNS, PARTY_HAT } from './graduation'
 
 export type RequestKind = 'feed' | 'game' | 'find'
@@ -91,6 +92,7 @@ export const HATS: readonly Hat[] = [
   { id: 'straw', name: 'Straw hat', price: 35 },
   { id: 'crown', name: 'Crown', price: 60 },
   { id: PARTY_HAT, name: 'Graduation cap', price: 0, gift: 'Only from a graduation party' },
+  { id: BEAR_HAT, name: 'Bear ears', price: 0, gift: 'Only for beating the weekly bear' },
   { id: 'og', name: 'OG hat', price: 0, gift: 'First 10 players only, on /pet' },
 ]
 

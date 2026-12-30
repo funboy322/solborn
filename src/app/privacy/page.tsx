@@ -86,6 +86,11 @@ export default function PrivacyPage() {
                 for two days.
               </li>
               <li>
+                <strong>The run of the day and the weekly bear</strong> show your pet&apos;s made-up name, its
+                look and its score to everyone. We keep a run&apos;s button presses and a scrambled form of
+                your IP address for two days, the day&apos;s board for eight and the bear&apos;s list for 40.
+              </li>
+              <li>
                 <strong>An OG hat</strong> ties its number to your wallet address for good. We also
                 keep a scrambled form of your IP address with it, so one person can&apos;t take
                 several. If you put the hat in your wallet as an NFT, its number and your wallet address

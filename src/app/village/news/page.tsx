@@ -15,7 +15,7 @@ import { coinPageUrl } from '@/lib/kit'
 import { petVariant, SHOW_FANS_FROM } from '@/lib/pet/state'
 import { villageSnapshot } from '@/lib/village/snapshot'
 import { getEdition, KEEP_DAYS, postSince, todayDay } from '@/lib/village/news-store'
-import { dateLine, type Edition } from '@/lib/village/news'
+import { bearStory, dateLine, type Edition } from '@/lib/village/news'
 import { DISTRICTS } from '@/lib/village/layout'
 import type { PetStage } from '@/lib/pet/sprite'
 
@@ -77,6 +77,14 @@ export default async function VillageNewsPage({ searchParams }: Props) {
             <h2 className="max-w-[900px] text-[clamp(32px,5vw,64px)] font-extrabold leading-[0.95] tracking-[-0.04em]">
               {edition.headline}
             </h2>
+            {edition.bear && (
+              <p className="mt-6 max-w-[640px] text-lg leading-snug">
+                {bearStory(edition.bear)}{' '}
+                <Link href="/village/bear" className="underline underline-offset-4">
+                  See the bear
+                </Link>
+              </p>
+            )}
             {edition.stories.length === 0 ? (
               <p className="mt-6 max-w-[640px] text-lg leading-snug text-soft">
                 {day === first && first > today - KEEP_DAYS + 1

@@ -22,6 +22,7 @@ import { GHOST_LEAD, dayEnds, untilText, type DailyBoard, type DailyView, type R
 import { BLOCK_W, candlesIn, type Block } from '@/lib/run/level'
 import { ACORN_Y, STEP, blockAt, candlesPassed, startRun, step, type Run } from '@/lib/run/physics'
 import { playback, recorder, type Playback, type Recorder } from '@/lib/run/replay'
+import type { BearBrief, BearHit } from '@/lib/village/bear'
 import { RUN_ACORNS } from '@/lib/village/requests'
 import type { VillageCoin } from '@/lib/village/snapshot'
 import { FLAG_H, FLAG_THEIRS, FLAG_YOURS, PUFF_MS, VIEW_H, drawRun, flagBlock, type Flag, type GhostView, type Look, type Puff } from './draw-run'
@@ -62,7 +63,7 @@ interface Result {
 /** Whether the server has the last daily run yet. */
 type Saving = null | 'sending' | 'saved' | 'failed' | 'too-many-pets' | 'day-over'
 
-type Board = DailyBoard & Pick<DailyView, 'id' | 'yesterday' | 'rival'>
+type Board = DailyBoard & Pick<DailyView, 'id' | 'yesterday' | 'rival' | 'bear'>
 
 interface Mark extends Flag {
   names: string[]
@@ -186,6 +187,8 @@ export function RunGame() {
   const [board, setBoard] = useState<Board | null>(null)
   const boardRef = useRef<Board | null>(null)
   const [saving, setSaving] = useState<Saving>(null)
+  /** What the last run did to the weekly bear. */
+  const [hit, setHit] = useState<BearHit | null>(null)
   const [left, setLeft] = useState<string | null>(null)
   const field = useRef<Field>(EMPTY)
   const tape = useRef<Recorder>(recorder())
@@ -205,6 +208,7 @@ export function RunGame() {
     setPhase('ready')
     setResult(null)
     setSaving(null)
+    setHit(null)
     setPaid(null)
     setScore({ candles: 0, acorns: 0 })
   }, [])
@@ -305,6 +309,7 @@ export function RunGame() {
     input.current = { press: false, held: false }
     setResult(null)
     setSaving(null)
+    setHit(null)
     setPaid(null)
     setScore({ candles: 0, acorns: 0 })
     setPhase('running')
@@ -323,14 +328,20 @@ export function RunGame() {
         await new Promise((r) => setTimeout(r, 1200))
         res = await send()
       }
-      const body = (await res.json()) as { error?: string; id?: string; board?: DailyBoard }
+      const body = (await res.json()) as { error?: string; id?: string; board?: DailyBoard; bear?: BearHit }
       if (res.ok && body.board && boardRef.current) {
-        const next: Board = { ...boardRef.current, ...body.board, id: body.id ?? boardRef.current.id }
+        const next: Board = {
+          ...boardRef.current,
+          ...body.board,
+          id: body.id ?? boardRef.current.id,
+          bear: body.bear ? { n: body.bear.n, hp: body.bear.hp, left: body.bear.left, down: body.bear.down } : boardRef.current.bear,
+        }
         boardRef.current = next
         setBoard(next)
         setBest(next.me?.candles ?? 0)
       }
       if (round.current !== mine) return
+      setHit(res.ok && body.bear && body.bear.hit > 0 ? body.bear : null)
       setSaving(res.ok ? 'saved' : body.error === 'too-many-pets' || body.error === 'day-over' ? body.error : 'failed')
     } catch {
       if (round.current === mine) setSaving('failed')
@@ -608,6 +619,14 @@ export function RunGame() {
                     : `Next up: ${board.next.name}, ${candles(board.next.candles)}.`}
                 </p>
               )}
+              {daily && hit && (
+                <p className="m-0 mt-2 border-t border-line pt-2 text-sm font-bold">
+                  {hit.felled ? 'Your run finished the village bear. ' : `−${hit.hit} off the village bear. ${hit.left} to go. `}
+                  <Link href="/village/bear" className="whitespace-nowrap underline underline-offset-4">
+                    {hit.felled ? 'Take your ears' : 'See it'}
+                  </Link>
+                </p>
+              )}
               <div className="mt-3 flex justify-center gap-2">
                 <button type="button" className={accentButton} onClick={begin}>
                   Again
@@ -670,6 +689,8 @@ export function RunGame() {
         </section>
       )}
 
+      {daily && board?.bear && <BearLine bear={board.bear} />}
+
       {coins.length > 1 && (
         <section className="mt-10 flex flex-wrap gap-x-16 gap-y-5 border-t-[1.5px] border-ink pt-8">
           <h2 className="flex-[1_1_200px] text-sm font-medium text-muted">(Other charts)</h2>
@@ -723,6 +744,29 @@ export function RunGame() {
         </div>
       </section>
     </>
+  )
+}
+
+function BearLine({ bear }: { bear: BearBrief }) {
+  return (
+    <section className="mt-10 flex flex-wrap gap-x-16 gap-y-5 border-t-[1.5px] border-ink pt-8">
+      <h2 className="flex-[1_1_200px] text-sm font-medium text-muted">(The village bear)</h2>
+      <div className="min-w-0 flex-[999_1_560px]">
+        <p className="m-0 max-w-[720px] text-lg leading-snug">
+          {bear.down
+            ? `The village beat bear ${bear.n}. The next one walks in on Monday. `
+            : `Bear ${bear.n} has ${bear.left} of ${bear.hp} health left. Every candle of your best run today takes one off, and if it falls this week everyone who hit it gets bear ears. `}
+          <Link href="/village/bear" className="underline underline-offset-4">
+            See the bear
+          </Link>
+        </p>
+        {!bear.down && (
+          <div className="mt-4 h-3 max-w-[720px] border-[1.5px] border-ink" aria-hidden>
+            <div className="h-full bg-danger" style={{ width: `${(bear.left / bear.hp) * 100}%` }} />
+          </div>
+        )}
+      </div>
+    </section>
   )
 }
 

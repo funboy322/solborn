@@ -9,9 +9,10 @@
  *   POST { action: 'return', slug }        hand it back
  *   POST { action: 'run', slug, acorns }   acorns picked up on the coin's chart run
  *   POST { action: 'buy', hat } | { action: 'wear', hat: string | null }
+ *   POST { action: 'bear', week }          take the ears of a bear you helped beat
  *   → { me, earned? }
  *   errors: 'village-unavailable' | 'no-pet' | 'bad-request' | 'unknown-coin'
- *     | 'no-request' | 'wrong-request' | 'no-snacks' | 'busy' | 'rate-limited'
+ *     | 'no-reward' | 'no-request' | 'wrong-request' | 'no-snacks' | 'busy' | 'rate-limited'
  *     | the rule errors from lib/village/requests
  *
  * Game scores and pickups come from the browser and can't be checked, so
@@ -27,6 +28,8 @@ import { RACE_COOKIE } from '@/lib/race-cookie'
 import { isPlayerSecret } from '@/lib/race'
 import { dayOf } from '@/lib/pet/state'
 import { refundSnack, spendSnack } from '@/lib/pet/tama-store'
+import { BEAR_ACORNS, bearGift } from '@/lib/village/bear'
+import { claimBear, unclaimBear } from '@/lib/village/bear-store'
 import { villageSnapshot } from '@/lib/village/snapshot'
 import { loadVillagePlayer, saveVillagePlayer } from '@/lib/village/player-store'
 import { wavesFor } from '@/lib/village/neighbours-store'
@@ -99,6 +102,17 @@ export async function POST(req: NextRequest) {
         if (hat === undefined || (body.action === 'buy' && hat === null)) return err('bad-request')
         const r = body.action === 'buy' ? buyHat(p, hat as string) : wearHat(p, hat)
         return 'error' in r ? err(r.error, 409) : done(r)
+      }
+
+      if (body.action === 'bear') {
+        const week = Number.isInteger(body.week) ? (body.week as number) : -1
+        if (!(await claimBear(week, id))) return err('no-reward', 409)
+        try {
+          return await done(bearGift(p), BEAR_ACORNS)
+        } catch (e) {
+          await unclaimBear(week, id).catch(() => {})
+          throw e
+        }
       }
 
       const slug = typeof body.slug === 'string' ? body.slug : ''

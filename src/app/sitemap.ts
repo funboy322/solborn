@@ -11,6 +11,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { path: '/run', priority: 0.7, changeFrequency: 'daily' as const },
     { path: '/race', priority: 0.7, changeFrequency: 'daily' as const },
     { path: '/village', priority: 0.7, changeFrequency: 'daily' as const },
+    { path: '/village/bear', priority: 0.6, changeFrequency: 'daily' as const },
     { path: '/pet', priority: 0.6, changeFrequency: 'weekly' as const },
     { path: '/hats', priority: 0.6, changeFrequency: 'weekly' as const },
     { path: '/about', priority: 0.6, changeFrequency: 'weekly' as const },

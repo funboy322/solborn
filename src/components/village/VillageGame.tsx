@@ -7,6 +7,7 @@
  */
 
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { accentButton, outlineButton, pillButton } from '@/components/kit/styles'
 import { fansLine } from '@/lib/pet/state'
@@ -50,8 +51,10 @@ import { warmLine } from '@/lib/village/warm'
 import { PARTY_ACORNS, partyGuests, partyLine, partyPost } from '@/lib/village/graduation'
 import { isHolidays } from '@/lib/holidays'
 import { NO_WAVES, neighbourSpots, wavesLine, type Neighbour, type Waves } from '@/lib/village/neighbours'
+import type { BearBrief } from '@/lib/village/bear'
 import { CandleGame } from '@/components/pet/CandleGame'
 import * as D from './draw'
+import { bear as drawBear } from './draw-bear'
 
 const SCALE = 2
 const SCREEN_W = VIEW_W * SCALE
@@ -96,6 +99,8 @@ const MAP_SPOTS: Record<DistrictId, { x: number; y: number }> = {
   almost: { x: 200, y: 326 },
   graduates: { x: 444, y: 326 },
 }
+/** The weekly bear's feet, between the districts. */
+const BEAR_AT = { x: 324, y: 302 }
 const MAP_TIER: Record<DistrictId, PetStage> = { eggs: 0, hatchlings: 1, growing: 3, almost: 4, graduates: 5 }
 
 function reducedMotion(): boolean {
@@ -119,6 +124,8 @@ export function VillageGame() {
   const [capFrom, setCapFrom] = useState<string | null>(null)
   const [flowered, setFlowered] = useState<Set<string>>(() => new Set())
   const [neighbours, setNeighbours] = useState<Neighbour[]>([])
+  const [bear, setBear] = useState<BearBrief | null>(null)
+  const router = useRouter()
   const [waves, setWaves] = useState<Waves>(NO_WAVES)
   const [waved, setWaved] = useState<Set<string>>(() => new Set())
   const [waveNote, setWaveNote] = useState<string | null>(null)
@@ -141,11 +148,12 @@ export function VillageGame() {
     let live = true
     fetch('/api/village', { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error('village'))))
-      .then((body: { coins: VillageCoin[]; traces?: Record<string, Traces>; neighbours?: Neighbour[] }) => {
+      .then((body: { coins: VillageCoin[]; traces?: Record<string, Traces>; neighbours?: Neighbour[]; bear?: BearBrief | null }) => {
         if (!live) return
         setCoins(body.coins)
         setNeighbours(body.neighbours ?? [])
         setTraces(body.traces ?? {})
+        setBear(body.bear ?? null)
       })
       .catch(() => live && setFailed(true))
     fetch('/api/tama', { cache: 'no-store' })
@@ -181,6 +189,7 @@ export function VillageGame() {
           if (!body) return
           setNeighbours(body.neighbours ?? [])
           setTraces(body.traces ?? {})
+          setBear(body.bear ?? null)
         })
         .catch(() => {})
     }, 60_000)
@@ -308,7 +317,9 @@ export function VillageGame() {
         if (festive) D.lights(g, 0, houseTier(MAP_TIER[d.id]), t, 3)
         g.restore()
       }
-      for (const [x, y, r] of [[30, 40, 14], [64, 30, 11], [210, 34, 12], [430, 30, 13], [610, 50, 15], [580, 30, 10], [26, 380, 13], [60, 400, 10], [612, 384, 14], [580, 404, 11], [322, 402, 10], [330, 330, 9]] as const) D.tree(g, x, y, r)
+      for (const [x, y, r] of [[30, 40, 14], [64, 30, 11], [210, 34, 12], [430, 30, 13], [610, 50, 15], [580, 30, 10], [26, 380, 13], [60, 400, 10], [612, 384, 14], [580, 404, 11], [322, 402, 10]] as const) D.tree(g, x, y, r)
+      if (bear) drawBear(g, bear.down ? 'asleep' : !still && clock % 6500 < 1100 ? 'roar' : 'stand', BEAR_AT.x, BEAR_AT.y, (still ? 0 : t % 2) as 0 | 1)
+      else D.tree(g, 330, 330, 9)
       screen.imageSmoothingEnabled = false
       screen.drawImage(scene, 0, 0)
       if (party.length > 0) D.fireworks(screen, MAP_SPOTS.graduates.x, MAP_SPOTS.graduates.y + 40, still ? 500 : clock, 1.5)
@@ -327,6 +338,20 @@ export function VillageGame() {
         screen.fillRect(s.x - w / 2 + 2, s.y + 60, w - 4, 20)
         screen.fillStyle = '#3a2414'
         screen.fillText(label, s.x, s.y + 70)
+      }
+      if (bear) {
+        const y = BEAR_AT.y + 8
+        screen.fillStyle = '#6e4224'
+        screen.fillRect(BEAR_AT.x - 52, y, 104, 30)
+        screen.fillStyle = '#f4e6c8'
+        screen.fillRect(BEAR_AT.x - 50, y + 2, 100, 26)
+        screen.fillStyle = '#3a2414'
+        screen.fillText(bear.down ? 'Bear beaten' : `${bear.left}/${bear.hp}`, BEAR_AT.x, y + (bear.down ? 15 : 11))
+        if (!bear.down) {
+          screen.fillRect(BEAR_AT.x - 44, y + 19, 88, 6)
+          screen.fillStyle = '#e2453a'
+          screen.fillRect(BEAR_AT.x - 43, y + 20, Math.round((86 * bear.left) / bear.hp), 4)
+        }
       }
     }
 
@@ -488,7 +513,7 @@ export function VillageGame() {
     }
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
-  }, [coins, view, width, plots, street, streets.length, byDistrict, me, asks, tickerOf, party])
+  }, [coins, view, width, plots, street, streets.length, byDistrict, me, asks, tickerOf, party, bear])
 
   function goToParty(c: VillageCoin) {
     const all = streetsOf(byDistrict[districtOf(c.stage)])
@@ -505,6 +530,7 @@ export function VillageGame() {
   function onPointer(e: React.PointerEvent<HTMLCanvasElement>) {
     const s = toScene(e)
     if (view.kind === 'map') {
+      if (bear && Math.abs(s.x - BEAR_AT.x) < 52 && s.y > BEAR_AT.y - 64 && s.y < BEAR_AT.y + 40) return router.push('/village/bear')
       for (const d of DISTRICTS) {
         const m = MAP_SPOTS[d.id]
         if (((s.x - m.x) / 90) ** 2 + ((s.y - m.y - 20) / 70) ** 2 <= 1) return enter(d.id)
@@ -689,6 +715,11 @@ export function VillageGame() {
               ${c.ticker} graduated. Go to the party
             </button>
           ))}
+        {view.kind === 'map' && bear && (
+          <Link href="/village/bear" className={pillButton + ' no-underline'}>
+            {bear.down ? `Bear ${bear.n} is beaten` : `Fight the bear · ${bear.left} health left`}
+          </Link>
+        )}
         {view.kind === 'map' && (
           <Link href="/run" className={pillButton + ' !bg-accent !text-white no-underline'}>
             Run a chart
@@ -728,7 +759,7 @@ export function VillageGame() {
         aria-label={
           district
             ? `${district.name} street with ${street.length} ${street.length === 1 ? 'house' : 'houses'}`
-            : 'Map of the village districts'
+            : `Map of the village districts${bear ? (bear.down ? ', with a beaten bear asleep in the middle' : ', with a bear in the middle') : ''}`
         }
         onPointerDown={onPointer}
         onKeyDown={(e) => onKey(e, true)}

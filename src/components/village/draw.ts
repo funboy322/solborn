@@ -450,6 +450,7 @@ export const HAT_ART: Record<string, Art> = {
     rows: ['.GGGGGGGGG.', '.GKKKGKKKG.', '.GKGKGKGGG.', '.GKGKGKGKG.', '.GKKKGKKKG.', '.BBBBBBBBB.', 'GGGGGGGGGGG'],
     colors: { G: '#ffc83d', K: '#2b1d14', B: '#e2453a' },
   },
+  bear: { rows: ['.FF.....FF.', 'FLLF...FLLF', 'FLLFFFFFLLF', '.FFFFFFFFF.'], colors: { F: '#9b3a2e', L: '#eba585' } },
   grad: { rows: ['....K....', '..KKKKK..', 'KKKKKKKKK', '..DDDDD.Y', '..DDDDD.Y'], colors: { K: '#4a5590', D: '#343c6b', Y: '#ffd84a' } },
 }
 

@@ -26,6 +26,8 @@ import { heliusRpcUrl } from '@/lib/pump/server-rpc'
 import { playerName } from '@/lib/race'
 import { playerStats } from '@/lib/race-store'
 import { getProductMirror, getRedis } from '@/lib/redis'
+import { hitOf, weekOf, type BearHit } from '@/lib/village/bear'
+import { hitBear } from '@/lib/village/bear-store'
 import { guestId } from '@/lib/village/guests'
 import { loadVillagePlayer } from '@/lib/village/player-store'
 import { villageSnapshot } from '@/lib/village/snapshot'
@@ -227,9 +229,9 @@ export async function dailyRunOf(day: number, id: string): Promise<(Runner & { r
   return s && typeof rank === 'number' ? { name: playerName(id), ...s, rank: rank + 1, runners } : null
 }
 
-export type SaveResult = { ok: true; score: RunScore; record: boolean } | { ok: false; error: 'no-chart' | 'no-pet' | 'too-many-pets' }
+export type SaveResult = { ok: true; score: RunScore; record: boolean; bear?: BearHit } | { ok: false; error: 'no-chart' | 'no-pet' | 'too-many-pets' }
 
-/** Plays the run again and puts it on the board when it beats the player's best. */
+/** Plays the run again, puts it on the board when it beats the player's best, and takes the new candles off the weekly bear. */
 export async function saveRun(day: number, id: string, visitor: string, log: number[], now = Date.now()): Promise<SaveResult> {
   const redis = getRedis()
   const chart = await redis.get<DailyChart>(chartKey(day))
@@ -262,5 +264,11 @@ export async function saveRun(day: number, id: string, visitor: string, log: num
   tx.expire(petsKey(day), KEEP_S)
   tx.expire(logsKey(day), LOGS_S)
   await tx.exec()
-  return { ok: true, score, record: true }
+  // The run is on the board either way: a bear that can't be reached doesn't undo it.
+  const hit = hitOf(Math.floor(before / 1000), score.candles)
+  const bear = await hitBear(weekOf(day), id, hit, { stage: saved.stage, variant: saved.variant, hat: saved.hat }, now).catch((e) => {
+    console.error('[bear] hit failed', e instanceof Error ? e.message : e)
+    return undefined
+  })
+  return { ok: true, score, record: true, ...(bear ? { bear } : {}) }
 }

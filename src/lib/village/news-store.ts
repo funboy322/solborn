@@ -17,6 +17,7 @@
 import { getRedis } from '@/lib/redis'
 import { dayOf } from '@/lib/pet/state'
 import { mostLoved } from '@/lib/pet/pet-store'
+import { bearNews } from './bear-store'
 import { tracesToday } from './guests'
 import { districtOf } from './layout'
 import { buildEdition, cleanEdition, cleanEvent, milestones, type Edition, type Ranked } from './news'
@@ -91,10 +92,11 @@ export async function getEdition(day: number, tickers: ReadonlyMap<string, strin
     if (frozen) return frozen
   }
 
-  const [raw, loved, traces] = await Promise.all([
+  const [raw, loved, traces, bear] = await Promise.all([
     redis.lrange(eventsKey(day), 0, 499).catch(() => [] as unknown[]),
     mostLoved(5, day * DAY_MS),
     tracesToday(day),
+    bearNews(day).catch(() => null),
   ])
   const events = raw.map(cleanEvent).filter((e) => e !== null)
   const named = (slug: string, count: number): Ranked[] => {
@@ -106,6 +108,7 @@ export async function getEdition(day: number, tickers: ReadonlyMap<string, strin
     events,
     loved.flatMap((l) => named(l.slug, l.fans)),
     Object.entries(traces).flatMap(([slug, t]) => named(slug, t.flowers)),
+    bear,
   )
   // Yesterday is over and its boards still exist: keep it as it is.
   if (day === today - 1) await redis.set(editionKey(day), edition, { ex: KEEP }).catch(() => {})

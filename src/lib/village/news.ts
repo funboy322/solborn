@@ -39,6 +39,8 @@ export interface Edition {
   stories: Story[]
   loved: Ranked[]
   flowers: Ranked | null
+  /** The weekly bear gave up that day. */
+  bear?: { n: number; hp: number; pets: number; by: string }
 }
 
 const ORDER: readonly DistrictId[] = DISTRICTS.map((d) => d.id)
@@ -141,6 +143,7 @@ export function buildEdition(
   events: readonly VillageEvent[],
   loved: readonly Ranked[],
   flowers: readonly Ranked[],
+  bear: Edition['bear'] | null = null,
 ): Edition {
   // One story per coin: the furthest place it got to that day.
   const furthest = new Map<string, { e: VillageEvent; isNew: boolean }>()
@@ -180,13 +183,15 @@ export function buildEdition(
         : lead.to === 'eggs'
           ? `${same} ${PLURAL.eggs}`
           : `${lead.ticker} and ${same - 1} more ${PLURAL[lead.to]}`
+  } else if (bear) {
+    headline = 'The village beat the bear'
   } else if (lovedTop.length > 0) {
     headline = `${lovedTop[0].ticker} was the most loved coin`
   } else if (flowersTop) {
     headline = `${flowersTop.ticker} got the most flowers`
   }
 
-  return { day, headline, stories, loved: lovedTop, flowers: flowersTop }
+  return { day, headline, stories, loved: lovedTop, flowers: flowersTop, ...(bear ? { bear } : {}) }
 }
 
 /** "Thursday, Dec 25, 2026" for a UTC day number. */
@@ -208,3 +213,6 @@ export function cleanEdition(raw: unknown): Edition | null {
   if (!Array.isArray(e.stories) || !Array.isArray(e.loved)) return null
   return e as unknown as Edition
 }
+
+export const bearStory = (b: NonNullable<Edition['bear']>) =>
+  `Bear ${b.n} gave up. ${b.pets === 1 ? 'One pet' : `${b.pets} pets`} took ${b.hp} health off it, and ${b.by} finished the job.`

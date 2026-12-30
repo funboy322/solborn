@@ -5,6 +5,7 @@
  */
 
 import type { PetStage } from '@/lib/pet/sprite'
+import type { BearBrief } from '@/lib/village/bear'
 import type { Block } from './level'
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -53,6 +54,8 @@ export interface DailyView extends DailyChart, DailyBoard {
   /** The player's public id, for the challenge link. */
   id: string | null
   yesterday: { name: string; candles: number } | null
+  /** The bear in the village this week. Null when it couldn't be read. */
+  bear: BearBrief | null
   /** Who sent the challenge link: null when they haven't run today's chart. */
   rival?: { name: string; candles: number } | null
 }
