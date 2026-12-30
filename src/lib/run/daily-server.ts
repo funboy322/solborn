@@ -36,7 +36,7 @@ import { villageSnapshot } from '@/lib/village/snapshot'
 import { BOARD_SIZE, pickGhosts, rankScore, type DailyBoard, type DailyChart, type Ghost, type Runner } from './daily'
 import { buildLevel, cleanCandles } from './level'
 import { replay, type RunScore } from './replay'
-import { levelFrom, readEnough, tradeOf, type Trade } from './tape'
+import { LONGEST_WINDOW, levelFrom, readEnough, tradeOf, worthReading, type Listed, type Trade } from './tape'
 
 const DAY_S = 24 * 60 * 60
 const KEEP_S = 8 * DAY_S
@@ -46,8 +46,12 @@ const TIMEOUT_MS = 8000
 const SLOW_DOWN_MS = [1000, 2000, 4000]
 /** The day's chart ends an hour before the day, so it is ready when the day starts. */
 const HEAD_S = 60 * 60
-const PAGES = 12
+/** Transactions a request lists, and how many such requests a coin gets. */
+const LIST = 1000
+const LISTS = 8
+/** Transactions a request reads in full, and how many such requests a coin gets. */
 const PAGE = 100
+const PAGES = 12
 /** Coins looked at before giving up on ours. */
 const TRIES = 6
 /** One pass at a time, and a pause after one that didn't make a chart. */
@@ -64,8 +68,9 @@ const petsKey = (day: number) => `${root(day)}:pets:${day}`
 const logsKey = (day: number) => `${root(day)}:logs:${day}`
 
 /** Exported for tests. Coinbase refuses a request without a User-Agent, and Workers don't send one. */
-export async function getJson(url: string, pauses: readonly number[] = SLOW_DOWN_MS): Promise<unknown> {
-  const ask = () => fetch(url, { headers: { accept: 'application/json', 'user-agent': 'chart-reader/1.0' }, signal: AbortSignal.timeout(TIMEOUT_MS) })
+export async function getJson(url: string, pauses: readonly number[] = SLOW_DOWN_MS, body?: unknown): Promise<unknown> {
+  const headers = { accept: 'application/json', 'user-agent': 'chart-reader/1.0', ...(body ? { 'content-type': 'application/json' } : {}) }
+  const ask = () => fetch(url, { headers, ...(body ? { method: 'POST', body: JSON.stringify(body) } : {}), signal: AbortSignal.timeout(TIMEOUT_MS) })
   let res = await ask()
   for (const ms of pauses) {
     if (res.status !== 429) break
@@ -77,24 +82,39 @@ export async function getJson(url: string, pauses: readonly number[] = SLOW_DOWN
   return res.json()
 }
 
-/** The coin's trades before `end`, back as far as a run needs. Throws when Helius can't be read. */
+/** Every transaction on the market, newest first, back as far as a run may need. */
+async function listed(rpc: string, market: string, end: number): Promise<Listed[]> {
+  const list: Listed[] = []
+  for (let n = 0; n < LISTS; n++) {
+    const before = list[list.length - 1]?.signature
+    const params = [market, { limit: LIST, ...(before ? { before } : {}) }]
+    const res = (await getJson(rpc, SLOW_DOWN_MS, { jsonrpc: '2.0', id: 1, method: 'getSignaturesForAddress', params })) as { result?: unknown }
+    if (!Array.isArray(res?.result)) throw new Error('no list of transactions')
+    const page = res.result as Listed[]
+    list.push(...page)
+    if (page.length < LIST || (page[page.length - 1].blockTime ?? end) < end - LONGEST_WINDOW) break
+  }
+  return list
+}
+
+/**
+ * The coin's trades before `end`, back as far as a run needs. Throws when Helius can't be read.
+ * The list comes first and only what may be a trade is read in full: bots touch a market thousands of times a day.
+ */
 async function tradesOf(mint: string, graduated: boolean, end: number): Promise<Trade[]> {
-  const key = heliusRpcUrl()?.match(/api-key=([^&]+)/)?.[1]
-  if (!key) throw new Error('no Helius key')
+  const rpc = heliusRpcUrl()
+  const key = rpc?.match(/api-key=([^&]+)/)?.[1]
+  if (!rpc || !key) throw new Error('no Helius key')
   const coin = new PublicKey(mint)
   const market = (graduated ? canonicalPumpPoolPda(coin) : bondingCurvePda(coin)).toBase58()
+  const worth = worthReading(await listed(rpc, market, end), end)
   const trades: Trade[] = []
-  let before = ''
-  for (let page = 0; page < PAGES; page++) {
-    const txs = await getJson(`https://api-mainnet.helius-rpc.com/v0/addresses/${market}/transactions?api-key=${key}&limit=${PAGE}${before}`)
-    if (!Array.isArray(txs) || txs.length === 0) break
-    for (const tx of txs) {
+  for (let at = 0; at < Math.min(worth.length, PAGES * PAGE) && !readEnough(trades, end); at += PAGE) {
+    const txs = await getJson(`https://api-mainnet.helius-rpc.com/v0/transactions?api-key=${key}`, SLOW_DOWN_MS, { transactions: worth.slice(at, at + PAGE) })
+    for (const tx of Array.isArray(txs) ? txs : []) {
       const t = tradeOf(tx, mint, market)
       if (t && t.at < end) trades.push(t)
     }
-    const last = txs[txs.length - 1] as { signature?: unknown; timestamp?: unknown }
-    if (typeof last.signature !== 'string' || typeof last.timestamp !== 'number' || readEnough(trades, last.timestamp, end)) break
-    before = `&before=${last.signature}`
   }
   return trades
 }

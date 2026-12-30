@@ -86,8 +86,30 @@ export function levelFrom(trades: readonly Trade[], end: number): { level: Block
   return null
 }
 
+/** One line of the list of transactions that touched a market. */
+export interface Listed {
+  signature: string
+  /** Seconds. */
+  blockTime: number | null
+  err: unknown
+}
+
+/**
+ * More transactions than this in one second are bots looking at the market,
+ * not trading: they come in hundreds and move nothing.
+ */
+const CROWD = 8
+
+/** The transactions that may be trades worth reading, in the order given. */
+export function worthReading(list: readonly Listed[], end: number): string[] {
+  const seconds = new Map<number, number>()
+  for (const { blockTime: at } of list) if (at) seconds.set(at, (seconds.get(at) ?? 0) + 1)
+  return list
+    .filter(({ blockTime: at, err }) => at && !err && at < end && at >= end - LONGEST_WINDOW && seconds.get(at)! <= CROWD)
+    .map((x) => x.signature)
+}
+
 /** Whether the trades read so far, newest first, are enough and nothing older is needed. */
-export function readEnough(trades: readonly Trade[], oldest: number, end: number): boolean {
-  if (oldest < end - LONGEST_WINDOW) return true
-  return oldest < end - DAY && levelFrom(trades, end) !== null
+export function readEnough(trades: readonly Trade[], end: number): boolean {
+  return trades.some((t) => t.at < end - DAY) && levelFrom(trades, end) !== null
 }

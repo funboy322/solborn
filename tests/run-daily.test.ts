@@ -5,7 +5,7 @@ import { GHOSTS, pickGhosts, rankScore, untilText } from '@/lib/run/daily'
 import { BLOCK_W, buildLevel, practiceCandles, type Block } from '@/lib/run/level'
 import { blockAt, startRun, step } from '@/lib/run/physics'
 import { MAX_LOG, MAX_STEPS, isLog, recorder, replay, scoreOf } from '@/lib/run/replay'
-import { candlesFrom, levelFrom, readEnough, tradeOf, type Trade } from '@/lib/run/tape'
+import { LONGEST_WINDOW, candlesFrom, levelFrom, readEnough, tradeOf, worthReading, type Trade } from '@/lib/run/tape'
 
 const levelOf = (seed: number) => buildLevel(practiceCandles(seed), 60)!
 
@@ -130,9 +130,9 @@ test('a quiet coin looks further back, a dead one makes no chart', () => {
   assert.ok(levelFrom(every(20, 200), end)!.hours <= 2)
   assert.equal(levelFrom(every(900, 10), end), null)
   assert.equal(levelFrom([{ at: end + 5, price: 1, sol: 1 }], end), null)
-  assert.ok(!readEnough(every(900, 40), end - 3600, end))
-  assert.ok(readEnough(every(900, 100), end - 90000, end))
-  assert.ok(readEnough([], end - 8 * 86400, end))
+  assert.ok(!readEnough([], end))
+  assert.ok(!readEnough(every(900, 40), end))
+  assert.ok(readEnough(every(900, 100), end))
 })
 
 test('a price source that says slow down is asked again, and gives up in the end', async (t) => {
@@ -148,4 +148,23 @@ test('a price source that says slow down is asked again, and gives up in the end
   assert.ok(seen.every(Boolean))
   await assert.rejects(getJson('https://prices.test/a', [1, 1]), /HTTP 429 from prices\.test/)
   assert.equal(seen.length, 6)
+})
+
+test('only what may be a trade is read in full', () => {
+  const end = 10 * 86400
+  const tx = (signature: string, blockTime: number | null, err: unknown = null) => ({ signature, blockTime, err })
+  const bots = Array.from({ length: 60 }, (_, i) => tx(`bot${i}`, end - 500))
+  const list = [tx('late', end + 5), tx('new', end - 10), tx('pair', end - 10), tx('failed', end - 20, { x: 1 }), ...bots, tx('untimed', null), tx('old', end - 86400), tx('ancient', end - LONGEST_WINDOW - 1)]
+  assert.deepEqual(worthReading(list, end), ['new', 'pair', 'old'])
+  assert.deepEqual(worthReading([], end), [])
+})
+
+test('a request with a body is a POST, also when it is asked again', async (t) => {
+  const seen: unknown[] = []
+  t.mock.method(globalThis, 'fetch', async (_url: string, init: RequestInit) => {
+    seen.push([init.method, init.body])
+    return new Response('{}', { status: seen.length === 1 ? 429 : 200 })
+  })
+  await getJson('https://prices.test/a', [1], { a: 1 })
+  assert.deepEqual(seen, [['POST', '{"a":1}'], ['POST', '{"a":1}']])
 })
