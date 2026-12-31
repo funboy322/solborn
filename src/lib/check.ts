@@ -118,6 +118,12 @@ export function dayText(at: number): string {
   return new Date(at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
 }
 
+/** Share of supply in percent, fine enough that a small holding doesn't read as none. */
+export function shareOf(held: bigint, supply: bigint): number {
+  if (supply <= BigInt(0) || held <= BigInt(0)) return 0
+  return Math.max(Number((held * BigInt(1_000_000_000)) / supply) / 10_000_000, 1e-7)
+}
+
 /** Cut, not rounded: 11.36% locked must not read as more than it is. */
 export function pctText(p: number): string {
   if (p <= 0) return '0%'

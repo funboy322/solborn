@@ -96,6 +96,12 @@ export default function PrivacyPage() {
                 count by IP address and delete the counter within an hour.
               </li>
               <li>
+                <strong>A holder&apos;s opinion</strong> on a coin&apos;s check page is shown to everyone with a
+                short form of your wallet address, how much of the coin that wallet held and holds, and when
+                it first got it. We keep it with the full address until you remove it, which you can do on
+                the same page.
+              </li>
+              <li>
                 <strong>An OG hat</strong> ties its number to your wallet address for good. We also
                 keep a scrambled form of your IP address with it, so one person can&apos;t take
                 several. If you put the hat in your wallet as an NFT, its number and your wallet address

@@ -19,7 +19,7 @@ export default function CheckPage() {
         <h1 className="text-[clamp(48px,9vw,136px)] font-black uppercase leading-[0.88] tracking-[-0.05em]">Is the dev still here?</h1>
         <p className="mt-6 max-w-[640px] text-lg leading-normal text-soft">
           Paste a coin. You’ll see when the creator wallet was last used, what it sold, what it locked, and whether the dev signed
-          in this week.
+          in this week. Holders can say what they think, and the page shows if they still hold.
         </p>
       </section>
       <CheckForm />

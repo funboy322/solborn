@@ -29,11 +29,12 @@ import { coinPageUrl } from '@/lib/kit'
 import { HOUSE_SLUG } from '@/lib/house-coin'
 import { petStage, petVariant } from '@/lib/pet/state'
 import type { PetMood } from '@/lib/pet/sprite'
+import { shortWallet as short } from '@/lib/opinions'
+import { Opinions } from './Opinions'
 import { SITE_CHECK_URL } from './url'
 
 const label = 'text-sm font-medium text-muted'
 const MOOD: Record<DevState, PetMood> = { here: 'happy', quiet: 'calm', silent: 'asleep', unknown: 'calm' }
-const short = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`
 
 export function CheckCoin({ mint }: { mint: string }) {
   const [view, setView] = useState<CheckView | null>(null)
@@ -126,10 +127,14 @@ export function CheckCoin({ mint }: { mint: string }) {
         />
       </Section>
 
+      <Section title="(What holders say)">
+        <Opinions mint={mint} />
+      </Section>
+
       <Section title="(What this can’t see)">
         <p className="m-0 max-w-[720px] text-lg leading-snug">
           We only look at the wallet pump.fun names as the creator. A dev can hold or sell from another one. A check-in proves the
-          wallet is in use, not that the coin is good.
+          wallet is in use, not that the coin is good. A holder here can also be the dev’s other wallet.
         </p>
         {view.page === HOUSE_SLUG && <p className="m-0 mt-4 max-w-[720px] text-lg leading-snug">$SBORN is our own coin. It gets the same check as every other one.</p>}
       </Section>
@@ -236,7 +241,7 @@ function CheckInForm({ view, onDone }: { view: CheckView; onDone: (v: CheckView)
   async function send() {
     setBusy(true)
     setMessage(null)
-    const res = await checkIn(signer, view.mint, note.replace(/\s+/g, ' ').trim())
+    const res = await checkIn(signer, view.mint, note)
     setBusy(false)
     if (!res.ok) return setMessage({ bad: true, text: checkErrorMessage(res.error) })
     setNote('')

@@ -18,6 +18,7 @@ import {
   isNote,
   isRecent,
   lastSignedAt,
+  shareOf,
   type CheckReport,
   type CheckView,
   type DevNote,
@@ -29,7 +30,6 @@ import {
 import { JUPITER_MINT_AT, STREAMFLOW_MINT_AT, jupiterLock, streamflowLock } from '@/lib/check-locks'
 import { NO_CREATOR } from '@/lib/bring'
 import { pageOf } from '@/lib/coin-page'
-import { sharePct } from '@/lib/coin-stats'
 import { readChainCoin } from '@/lib/pump/chain-coin'
 import { readCurveWithSupply } from '@/lib/pump/coin-stats-server'
 import { heliusRpcUrl, serverConnection } from '@/lib/pump/server-rpc'
@@ -144,7 +144,7 @@ async function readWallet(c: Connection, mint: string, dev: string, supply: bigi
   const moved = (parsed ?? []).filter((t) => wanted.has((t as { signature?: string }).signature ?? ''))
   const signed = parsed && lastSignedAt(parsed, dev)
   return {
-    heldPct: sharePct(sum, supply),
+    heldPct: shareOf(sum, supply),
     moves:
       parsed &&
       devMoves(
