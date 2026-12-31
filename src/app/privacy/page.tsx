@@ -91,6 +91,11 @@ export default function PrivacyPage() {
                 your IP address for two days, the day&apos;s board for eight and the bear&apos;s list for 40.
               </li>
               <li>
+                <strong>A dev check-in</strong> puts your note and its time on the coin&apos;s check page for
+                everyone. The page keeps the last ten notes. To limit how many coins one visitor can check, we
+                count by IP address and delete the counter within an hour.
+              </li>
+              <li>
                 <strong>An OG hat</strong> ties its number to your wallet address for good. We also
                 keep a scrambled form of your IP address with it, so one person can&apos;t take
                 several. If you put the hat in your wallet as an NFT, its number and your wallet address
@@ -134,7 +139,8 @@ export default function PrivacyPage() {
               </li>
               <li>
                 <strong>DexScreener</strong> draws the $SBORN chart on the home page. When you scroll to it, it
-                sees your IP address and may set its own cookies.
+                sees your IP address and may set its own cookies. When you check a coin&apos;s dev, your
+                browser asks it for the day&apos;s trades, so it sees your IP address and which coin.
               </li>
               <li>
                 <strong>Groq, Upstash and Helius</strong> see the data described above for their

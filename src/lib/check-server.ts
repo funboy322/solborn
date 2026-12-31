@@ -22,7 +22,6 @@ import {
   type CheckView,
   type DevNote,
   type Locks,
-  type Market,
   type ParsedTx,
   type RawLock,
   type RecentCheckin,
@@ -166,21 +165,6 @@ async function readCoinLastAt(c: Connection, mint: string): Promise<number | nul
   return ok ? ok.blockTime! * 1000 : null
 }
 
-interface Pair {
-  baseToken?: { address?: string }
-  volume?: { h24?: number }
-  txns?: { h24?: { buys?: number; sells?: number } }
-}
-
-async function readMarket(mint: string): Promise<Market | null> {
-  const res = await fetch(`https://api.dexscreener.com/tokens/v1/solana/${mint}`, { signal: AbortSignal.timeout(5_000) })
-  if (!res.ok) throw new Error(`market HTTP ${res.status}`)
-  const pairs = ((await res.json()) as Pair[]).filter((p) => p.baseToken?.address === mint)
-  if (pairs.length === 0) return null
-  const sum = (f: (p: Pair) => number | undefined) => pairs.reduce((n, p) => n + (Number(f(p)) || 0), 0)
-  return { volume24h: sum((p) => p.volume?.h24), buys24h: sum((p) => p.txns?.h24?.buys), sells24h: sum((p) => p.txns?.h24?.sells) }
-}
-
 async function buildReport(mint: string): Promise<CheckReport> {
   const c = serverConnection()
   const now = Date.now()
@@ -200,11 +184,10 @@ async function buildReport(mint: string): Promise<CheckReport> {
     logged('dev read failed')(e)
     throw new CheckError('rpc-error')
   })
-  const [moves, locks, coinLastAt, market, page] = await Promise.all([
+  const [moves, locks, coinLastAt, page] = await Promise.all([
     dev ? readWallet(c, mint, dev, supply, account.owner).catch(logged('wallet failed')) : null,
     readLocks(c, mint, dev, supply, now).catch(logged('locks failed')),
     readCoinLastAt(c, mint).catch(logged('last trade failed')),
-    readMarket(mint).catch(logged('market failed')),
     pageOf(mint, dev ?? curve.creator).catch(logged('page failed')),
   ])
   return {
@@ -219,7 +202,6 @@ async function buildReport(mint: string): Promise<CheckReport> {
     devLastAt: moves?.devLastAt ?? null,
     locks,
     coinLastAt,
-    market,
     page,
     readAt: now,
   }

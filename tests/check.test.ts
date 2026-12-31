@@ -108,7 +108,7 @@ test('a note is plain words', () => {
 const report: CheckReport = {
   mint: MINT, name: 'SolBorn', ticker: 'SBORN', dev: dev.address, shared: false,
   stats: { marketCapSol: 1, progressPct: 100, graduated: true } as CheckReport['stats'],
-  heldPct: 0, locks: null, moves: null, devLastAt: NOW - 3 * 3_600_000, coinLastAt: null, market: null, page: null, readAt: NOW,
+  heldPct: 0, locks: null, moves: null, devLastAt: NOW - 3 * 3_600_000, coinLastAt: null, page: null, readAt: NOW,
 }
 const view = (over: Partial<CheckView> = {}): CheckView => ({ ...report, notes: [], ...over })
 

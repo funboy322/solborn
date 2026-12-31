@@ -76,7 +76,6 @@ export interface CheckReport {
   moves: DevMoves | null
   devLastAt: number | null
   coinLastAt: number | null
-  market: Market | null
   /** SolBorn page, when the coin has one. */
   page: string | null
   readAt: number

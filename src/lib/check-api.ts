@@ -1,10 +1,33 @@
 /** Browser calls for /check, and the sentences shown for their errors. */
 
-import { checkinMessage, NOTE_MAX, type CheckView, type RecentCheckin } from '@/lib/check'
+import { checkinMessage, NOTE_MAX, type CheckView, type Market, type RecentCheckin } from '@/lib/check'
 import { getJson, kitErrorMessage, postJson, type ApiResult } from '@/lib/kit-api'
 
 export const lookUp = (mint: string) => getJson<CheckView>(`/api/check?mint=${encodeURIComponent(mint)}`)
 export const loadRecent = () => getJson<{ recent: RecentCheckin[] }>('/api/check')
+
+interface Pair {
+  baseToken?: { address?: string }
+  volume?: { h24?: number }
+  txns?: { h24?: { buys?: number; sells?: number } }
+}
+
+/**
+ * The day's trades from DexScreener. Asked by the visitor's browser, because
+ * DexScreener gave our server no answer. 'none': it doesn't list the coin.
+ */
+export async function loadMarket(mint: string): Promise<Market | 'none' | 'failed'> {
+  try {
+    const res = await fetch(`https://api.dexscreener.com/tokens/v1/solana/${mint}`, { credentials: 'omit', signal: AbortSignal.timeout(8_000) })
+    if (!res.ok) return 'failed'
+    const pairs = ((await res.json()) as Pair[]).filter((p) => p.baseToken?.address === mint)
+    if (pairs.length === 0) return 'none'
+    const sum = (f: (p: Pair) => number | undefined) => pairs.reduce((n, p) => n + (Number(f(p)) || 0), 0)
+    return { volume24h: sum((p) => p.volume?.h24), buys24h: sum((p) => p.txns?.h24?.buys), sells24h: sum((p) => p.txns?.h24?.sells) }
+  } catch {
+    return 'failed'
+  }
+}
 
 /** One wallet signature over the note, then it is on the page. */
 export async function checkIn(

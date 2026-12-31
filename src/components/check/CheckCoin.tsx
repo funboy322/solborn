@@ -21,8 +21,9 @@ import {
   stateLine,
   type CheckView,
   type DevState,
+  type Market,
 } from '@/lib/check'
-import { checkErrorMessage, checkIn, lookUp } from '@/lib/check-api'
+import { checkErrorMessage, checkIn, loadMarket, lookUp } from '@/lib/check-api'
 import { useSolanaSigner } from '@/lib/hooks/useSolanaSigner'
 import { coinPageUrl } from '@/lib/kit'
 import { HOUSE_SLUG } from '@/lib/house-coin'
@@ -147,8 +148,24 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 const UNREAD = 'Couldn’t read it just now'
 
+function marketText(m: Market | 'none' | 'failed' | null): string {
+  if (m === null) return 'Asking DexScreener…'
+  if (m === 'failed') return UNREAD
+  if (m === 'none') return 'Not listed on DexScreener'
+  const n = (x: number) => Math.round(x).toLocaleString('en-US')
+  return `${n(m.buys24h + m.sells24h)} (${n(m.buys24h)} buys, ${n(m.sells24h)} sells), $${n(m.volume24h)}, says DexScreener`
+}
+
 function Facts({ view, now }: { view: CheckView; now: number }) {
-  const { moves, locks, market, stats } = view
+  const { moves, locks, stats } = view
+  const [market, setMarket] = useState<Market | 'none' | 'failed' | null>(null)
+  useEffect(() => {
+    let live = true
+    void loadMarket(view.mint).then((m) => live && setMarket(m))
+    return () => {
+      live = false
+    }
+  }, [view.mint])
   const looked = moves && (moves.more ? `in its last ${moves.read} moves with the coin` : 'since it first held the coin')
 
   const wallet: [string, React.ReactNode][] = view.dev
@@ -188,7 +205,7 @@ function Facts({ view, now }: { view: CheckView; now: number }) {
     ...wallet,
     ...(locks?.others.count ? ([['Locked by others', lockLine(locks.others)]] as [string, string][]) : []),
     ['Coin last moved', view.coinLastAt === null ? UNREAD : ago(view.coinLastAt, now)],
-    ['Trades in 24 hours', market ? `${market.buys24h + market.sells24h} (${market.buys24h} buys, ${market.sells24h} sells), $${Math.round(market.volume24h).toLocaleString('en-US')}` : UNREAD],
+    ['Trades in 24 hours', marketText(market)],
     ['Curve', stats.graduated ? 'Filled, trading on PumpSwap' : `${Math.floor(stats.progressPct)}% sold`],
   ]
   return (
@@ -239,7 +256,7 @@ function CheckInForm({ view, onDone }: { view: CheckView; onDone: (v: CheckView)
       <ConnectWallet />
       {!right && (
         <p className="m-0 text-base leading-snug text-soft">
-          {signer.walletAddress ? 'This wallet didn’t create the coin. ' : ''}Connect {short(view.dev)}, the wallet that did.
+          {signer.walletAddress ? 'This wallet didn’t create the coin. ' : ''}Connect the wallet that created it: {short(view.dev)}.
         </p>
       )}
       <label htmlFor="note" className={label}>
