@@ -124,6 +124,11 @@ export async function readCurveFresh(mint: string): Promise<{ creator: string; s
   return c ? { creator: c.creator, stats: c.stats } : null
 }
 
+/** The same with the supply in raw units. Throws on RPC errors. */
+export async function readCurveWithSupply(mint: string): Promise<{ creator: string; stats: CoinStats; supply: bigint } | null> {
+  return (await readCurves([mint])).get(mint) ?? null
+}
+
 /** Market numbers for the Discover list, keyed by mint. */
 export async function getCoinStatsBatch(mints: string[]): Promise<Record<string, CoinStats>> {
   const valid = [...new Set(mints.filter((m) => isMintAddress(m)))].slice(0, 100)

@@ -29,13 +29,13 @@ export function SiteHeader() {
       </div>
       <nav aria-label="Main" className="flex flex-wrap items-center gap-x-7 gap-y-2 max-sm:order-last max-sm:basis-full max-sm:justify-between max-sm:gap-x-2 max-sm:gap-y-0 max-sm:text-[13px] max-sm:[&_a]:py-2.5">
         <Link href="/#kit" className="no-underline hover:text-muted">Launch</Link>
-        <Link href="/bring" className="no-underline hover:text-muted">Bring a coin</Link>
+        <Link href="/bring" className="no-underline hover:text-muted">Bring<span className="max-sm:hidden"> a coin</span></Link>
+        <Link href="/check" className="no-underline hover:text-muted">Check</Link>
         <Link href="/discover" className="no-underline hover:text-muted">Discover</Link>
         <Link href="/run" className="no-underline hover:text-muted">Run</Link>
         <Link href="/race" className="no-underline hover:text-muted">Race</Link>
         <Link href="/pet" className="no-underline hover:text-muted">Pet</Link>
         <Link href="/village" className="no-underline hover:text-muted">Village</Link>
-        <Link href="/#fee" className="no-underline hover:text-muted max-sm:hidden">Fee</Link>
       </nav>
       <div className="flex items-center gap-2">
         <ThemeSwitch />

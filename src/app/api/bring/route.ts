@@ -16,10 +16,11 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { TAGLINE_MAX, broughtKit, cleanChainText, type BringPreview, type ChainCoin } from '@/lib/bring'
 import { claimAuthError } from '@/lib/claim-auth'
+import { pageOf } from '@/lib/coin-page'
 import { newImageId } from '@/lib/coin-image'
 import { imageBackend, saveCoinImage, uploadIsSafe } from '@/lib/coin-image-store'
 import { countStep } from '@/lib/funnel'
-import { HOUSE_SLUG, isHouseSlug } from '@/lib/house-coin'
+import { isHouseSlug } from '@/lib/house-coin'
 import { kitMirror, newKitId } from '@/lib/kit'
 import { isMintAddress } from '@/lib/mint-address'
 import { readChainCoin, readPumpPicture } from '@/lib/pump/chain-coin'
@@ -29,17 +30,14 @@ import {
   addWalletSlug,
   claimSubdomain,
   getProductMirror,
-  getProductMirrorsBatch,
   getRedis,
   getSubdomainOwner,
-  getSubdomainOwnersBatch,
-  getWalletSlugs,
   isRedisConfigured,
   setProductMirror,
   validateSubdomain,
   type ProductMirror,
 } from '@/lib/redis'
-import { SBORN_TOKEN_ADDRESS, isSbornHolder } from '@/lib/sborn'
+import { isSbornHolder } from '@/lib/sborn'
 import { getSbornBalance } from '@/lib/sborn-balance'
 import type { SubdomainAuth } from '@/lib/subdomain-auth'
 
@@ -56,18 +54,6 @@ function bad(error: string, status = 400, extra: Record<string, unknown> = {}) {
 }
 
 const logged = (what: string, e: unknown) => console.error(`[bring] ${what}`, e instanceof Error ? e.message : e)
-
-/**
- * The page this coin already has. A launch from SolBorn is signed by the
- * creator's wallet, so looking through that wallet's pages finds those too.
- */
-async function pageOf(mint: string, creator: string): Promise<string | null> {
-  if (mint === SBORN_TOKEN_ADDRESS) return HOUSE_SLUG
-  const slugs = await getWalletSlugs(creator)
-  const [mirrors, owners] = await Promise.all([getProductMirrorsBatch(slugs), getSubdomainOwnersBatch(slugs)])
-  const i = mirrors.findIndex((m, n) => owners[n] === creator && m?.project?.memecoinBrief?.contractAddress === mint)
-  return i >= 0 ? slugs[i] : null
-}
 
 export async function GET(req: NextRequest) {
   if (!isRedisConfigured()) return bad('redis-unavailable', 503)
