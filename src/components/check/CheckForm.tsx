@@ -3,14 +3,19 @@
 /** The address bar of /check: takes a contract address or a pump.fun link and opens that coin's page. */
 
 import { useRouter } from 'next/navigation'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { mintFromInput } from '@/lib/bring'
 import { checkErrorMessage } from '@/lib/check-api'
+import { countOnce } from '@/lib/funnel-client'
 
 export function CheckForm({ start = '' }: { start?: string }) {
   const router = useRouter()
   const [address, setAddress] = useState(start)
   const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    countOnce('checkpage')
+  }, [])
 
   function go(e: React.FormEvent) {
     e.preventDefault()

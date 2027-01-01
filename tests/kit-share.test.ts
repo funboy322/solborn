@@ -29,4 +29,6 @@ test('text wraps by width and marks what was left out', () => {
 test('sharing is a step the browser may count', () => {
   assert.equal(isBrowserStep('share'), true)
   assert.equal(isBrowserStep('launched'), false)
+  assert.equal(isBrowserStep('checkpage'), true)
+  assert.equal(isBrowserStep('checked'), false)
 })

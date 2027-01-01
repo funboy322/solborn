@@ -4,7 +4,8 @@
  * cards shared (since 2026-12-28), wallets
  * connected on a kit, launch forms opened (both since 2026-12-26), coin
  * pages saved, launch transactions handed out to sign, coins that went live,
- * and coins launched elsewhere that got a page through /bring.
+ * and coins launched elsewhere that got a page through /bring. Since 2027-01-01
+ * also browsers that opened /check and dev reports shown there.
  * Reads .env.local for the Redis credentials and prints no secrets.
  *   npx tsx scripts/funnel-report.mts
  */

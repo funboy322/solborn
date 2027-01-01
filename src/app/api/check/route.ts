@@ -15,6 +15,7 @@ import { createHash } from 'node:crypto'
 import { NextRequest, NextResponse } from 'next/server'
 import { CHECKIN_TTL_MS, checkinMessage, cleanNote } from '@/lib/check'
 import { CheckError, checkCoin, recentCheckins, saveCheckin } from '@/lib/check-server'
+import { countStep } from '@/lib/funnel'
 import { isMintAddress } from '@/lib/mint-address'
 import { clientIp, hitRateLimit, visitorKey } from '@/lib/rate-limit'
 import { getRedis, isRedisConfigured } from '@/lib/redis'
@@ -48,7 +49,9 @@ export async function GET(req: NextRequest) {
     if (!isMintAddress(mint)) return bad('mint-invalid')
     const hits = await hitRateLimit(getRedis(), `check:${visitorKey(clientIp(req))}`, LOOKS_PER_HOUR, HOUR_MS)
     if (!hits.ok) return bad('too-many-tries', 429)
-    return NextResponse.json(await checkCoin(mint))
+    const view = await checkCoin(mint)
+    await countStep('checked')
+    return NextResponse.json(view)
   } catch (e) {
     return failed(e)
   }

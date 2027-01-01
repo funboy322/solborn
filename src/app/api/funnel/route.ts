@@ -1,6 +1,6 @@
 /**
  * POST /api/funnel { step } — steps only the browser can see: a visit, a
- * coin's card shared, a wallet connected on a kit, the launch form opened.
+ * coin's card shared, a wallet connected on a kit, the launch form opened, the dev check opened.
  * Each is sent once per browser per day and capped per network. The other steps are counted by the
  * server routes that do the work, so they can't be inflated from here.
  */
