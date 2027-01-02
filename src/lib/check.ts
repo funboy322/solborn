@@ -38,6 +38,16 @@ export interface Locks {
   others: LockSum
 }
 
+/** One thing the wallet did with the coin. */
+export interface DevMove {
+  at: number
+  what: 'bought' | 'got' | 'sold' | 'sent' | 'locked' | 'unlocked'
+  pct: number
+  signature: string | null
+}
+
+export const MOVES_SHOWN = 12
+
 export interface DevMoves {
   /** Transactions of this wallet's token account that were read. */
   read: number
@@ -48,6 +58,10 @@ export interface DevMoves {
   lastSaleAt: number | null
   /** Left the wallet without money coming in and without a lock. */
   sentPct: number
+  /** Who received those, most first. */
+  gave: { to: string; pct: number }[]
+  /** The latest ones, newest first. */
+  list: DevMove[]
 }
 
 export interface DevNote {
@@ -145,6 +159,7 @@ export function stateLine(v: Pick<CheckView, 'dev' | 'notes' | 'devLastAt'>, now
 
 /** The parts of a parsed Helius transaction this reads. */
 export interface ParsedTx {
+  signature?: string
   timestamp?: number
   feePayer?: string
   transactionError?: unknown
@@ -169,26 +184,48 @@ function tokenChange(tx: ParsedTx, wallet: string, mint: string): bigint {
   return sum
 }
 
+/** Wallets that gained the coin in a transaction, apart from the one that sent it. */
+function receivers(tx: ParsedTx, sender: string, mint: string): string[] {
+  const all = (tx.accountData ?? []).flatMap((a) => a.tokenBalanceChanges ?? []).filter((b) => b.mint === mint && b.userAccount && b.userAccount !== sender)
+  return [...new Set(all.map((b) => b.userAccount!))].filter((w) => tokenChange(tx, w, mint) > BigInt(0))
+}
+
 /** Tokens out and money in is a sale; tokens out to a lock is a lock; the rest was sent away. */
 export function devMoves(txs: ParsedTx[], wallet: string, mint: string, supply: bigint, more: boolean): DevMoves {
-  const out: DevMoves = { read: txs.length, more, sales: 0, soldPct: 0, lastSaleAt: null, sentPct: 0 }
+  const out: DevMoves = { read: txs.length, more, sales: 0, soldPct: 0, lastSaleAt: null, sentPct: 0, gave: [], list: [] }
+  const gave = new Map<string, bigint>()
   const share = (raw: bigint) => (supply > BigInt(0) ? Number((raw * BigInt(1_000_000)) / supply) / 10_000 : 0)
   for (const tx of txs) {
     if (tx.transactionError) continue
     const change = tokenChange(tx, wallet, mint)
-    if (change >= BigInt(0)) continue
+    if (change === BigInt(0)) continue
+    const note = (what: DevMove['what']) =>
+      out.list.push({ at: (tx.timestamp ?? 0) * 1000, what, pct: share(change < BigInt(0) ? -change : change), signature: tx.signature ?? null })
     const programs = (tx.instructions ?? []).flatMap((i) => [i.programId, ...(i.innerInstructions ?? []).map((n) => n.programId)])
-    if (programs.includes(JUPITER_LOCK) || programs.includes(STREAMFLOW)) continue
+    if (programs.includes(JUPITER_LOCK) || programs.includes(STREAMFLOW)) {
+      note(change < BigInt(0) ? 'locked' : 'unlocked')
+      continue
+    }
     const lamports = tx.accountData?.find((a) => a.account === wallet)?.nativeBalanceChange ?? 0
+    if (change > BigInt(0)) {
+      const spent = lamports < -RENT_LAMPORTS || tokenChange(tx, wallet, WSOL) < BigInt(0) || tokenChange(tx, wallet, USDC) < BigInt(0)
+      note(spent ? 'bought' : 'got')
+      continue
+    }
     const paid = lamports > RENT_LAMPORTS || tokenChange(tx, wallet, WSOL) > BigInt(0) || tokenChange(tx, wallet, USDC) > BigInt(0)
     if (!paid) {
       out.sentPct += share(-change)
+      note('sent')
+      for (const to of receivers(tx, wallet, mint)) gave.set(to, (gave.get(to) ?? BigInt(0)) + tokenChange(tx, to, mint))
       continue
     }
+    note('sold')
     out.sales++
     out.soldPct += share(-change)
     out.lastSaleAt = Math.max(out.lastSaleAt ?? 0, (tx.timestamp ?? 0) * 1000) || null
   }
+  out.gave = [...gave].map(([to, raw]) => ({ to, pct: share(raw) })).sort((a, b) => b.pct - a.pct).slice(0, 40)
+  out.list = out.list.sort((a, b) => b.at - a.at).slice(0, MOVES_SHOWN)
   return out
 }
 

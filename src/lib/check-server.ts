@@ -23,7 +23,6 @@ import {
   type CheckView,
   type DevNote,
   type Locks,
-  type ParsedTx,
   type RawLock,
   type RecentCheckin,
 } from '@/lib/check'
@@ -32,20 +31,20 @@ import { NO_CREATOR } from '@/lib/bring'
 import { pageOf } from '@/lib/coin-page'
 import { readChainCoin } from '@/lib/pump/chain-coin'
 import { readCurveWithSupply } from '@/lib/pump/coin-stats-server'
-import { heliusRpcUrl, serverConnection } from '@/lib/pump/server-rpc'
+import { serverConnection } from '@/lib/pump/server-rpc'
+import { addressTxs, asParsed } from '@/lib/pump/wallet-txs'
 import { hitRateLimit } from '@/lib/rate-limit'
 import { getRedis } from '@/lib/redis'
 
 const CACHE_SECONDS = 300
+/** A report with a part that failed to read is made again sooner. */
+const PARTIAL_SECONDS = 45
 const FRESH_PER_DAY = 2500
-const READ_MS = 8_000
-/** Signatures asked for, and transactions read in full: the parser takes 100 at a time. */
-const SIGNATURES = 1000
-const SIGNATURE_PAGES = 4
+/** Transactions read: of the wallet with this coin, and of the wallet at all. */
 const COIN_TXS = 75
 const WALLET_TXS = 25
 
-const reportKey = (mint: string) => `check:report:${mint}`
+const reportKey = (mint: string) => `check:report2:${mint}`
 const notesKey = (mint: string) => `check:notes:${mint}`
 const RECENT_KEY = 'check:recent'
 const recentKey = (mint: string) => `check:last:${mint}`
@@ -93,37 +92,6 @@ async function readLocks(c: Connection, mint: string, dev: string | null, supply
   return finishLocks(raw, dev, supply, now)
 }
 
-async function parseTxs(signatures: string[]): Promise<ParsedTx[]> {
-  if (signatures.length === 0) return []
-  const rpc = heliusRpcUrl()
-  const apiKey = rpc && new URL(rpc).searchParams.get('api-key')
-  if (!apiKey) throw new Error('no-helius-key')
-  const res = await fetch(`https://api.helius.xyz/v0/transactions?api-key=${apiKey}`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ transactions: signatures }),
-    signal: AbortSignal.timeout(READ_MS),
-  })
-  if (!res.ok) throw new Error(`parser HTTP ${res.status}`)
-  const body = (await res.json()) as unknown
-  if (!Array.isArray(body)) throw new Error('parser answer')
-  return body as ParsedTx[]
-}
-
-/** A busy coin's token accounts collect thousands of bots' failed transactions, so this pages past them. */
-async function coinSignatures(c: Connection, account: PublicKey) {
-  const good: string[] = []
-  let before: string | undefined
-  for (let page = 0; page < SIGNATURE_PAGES; page++) {
-    const list = await c.getSignaturesForAddress(account, { limit: SIGNATURES, before })
-    good.push(...list.filter((s) => !s.err).map((s) => s.signature))
-    if (list.length < SIGNATURES) return { good, all: true }
-    if (good.length > COIN_TXS) break
-    before = list[list.length - 1].signature
-  }
-  return { good, all: false }
-}
-
 async function readWallet(c: Connection, mint: string, dev: string, supply: bigint, program: PublicKey) {
   const owner = new PublicKey(dev)
   const coin = new PublicKey(mint)
@@ -133,29 +101,15 @@ async function readWallet(c: Connection, mint: string, dev: string, supply: bigi
   )
   const [held, onCoin, onWallet] = await Promise.all([
     c.getParsedTokenAccountsByOwner(owner, { mint: coin }),
-    coinSignatures(c, ata),
-    c.getSignaturesForAddress(owner, { limit: WALLET_TXS * 2 }),
+    addressTxs(ata.toBase58(), 'desc', COIN_TXS).catch(logged('moves failed')),
+    addressTxs(dev, 'desc', WALLET_TXS).catch(logged('wallet moves failed')),
   ])
   const sum = held.value.reduce((n, a) => n + BigInt((a.account.data.parsed as { info: { tokenAmount: { amount: string } } }).info.tokenAmount.amount), BigInt(0))
-  const mine = onCoin.good.slice(0, COIN_TXS)
-  const latest = onWallet.filter((s) => !s.err).map((s) => s.signature).slice(0, WALLET_TXS)
-  const parsed = await parseTxs([...new Set([...mine, ...latest])]).catch(logged('moves failed'))
-  const wanted = new Set(mine)
-  const moved = (parsed ?? []).filter((t) => wanted.has((t as { signature?: string }).signature ?? ''))
-  const signed = parsed && lastSignedAt(parsed, dev)
+  const signed = [...(onCoin ?? []), ...(onWallet ?? [])].map(asParsed)
   return {
     heldPct: shareOf(sum, supply),
-    moves:
-      parsed &&
-      devMoves(
-        moved,
-        dev,
-        mint,
-        supply,
-        // The parser may leave some out; then this isn't the whole story either.
-        !onCoin.all || onCoin.good.length > moved.length,
-      ),
-    devLastAt: signed,
+    moves: onCoin && devMoves(onCoin.map(asParsed), dev, mint, supply, onCoin.length === COIN_TXS),
+    devLastAt: onWallet && lastSignedAt(signed, dev),
   }
 }
 
@@ -218,7 +172,8 @@ export async function checkCoin(mint: string): Promise<CheckView> {
   if (!report) {
     if (!(await hitRateLimit(redis, 'check-fresh', FRESH_PER_DAY, 86_400_000)).ok) throw new CheckError('check-full')
     report = await buildReport(mint)
-    await redis.set(reportKey(mint), report, { ex: CACHE_SECONDS })
+    const whole = report.locks && (!report.dev || (report.moves && report.devLastAt))
+    await redis.set(reportKey(mint), report, { ex: whole ? CACHE_SECONDS : PARTIAL_SECONDS })
   }
   return { ...report, notes: await readNotes(mint) }
 }

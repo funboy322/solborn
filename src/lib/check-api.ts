@@ -1,10 +1,12 @@
 /** Browser calls for /check, and the sentences shown for their errors. */
 
 import { checkinMessage, cleanNote, NOTE_MAX, type CheckView, type Market, type RecentCheckin } from '@/lib/check'
+import type { CoinMap } from '@/lib/check-map'
 import { getJson, kitErrorMessage, postJson, type ApiResult } from '@/lib/kit-api'
 import { OPINION_MIN_PCT, cleanOpinion, opinionMessage, type Opinion } from '@/lib/opinions'
 
 export const lookUp = (mint: string) => getJson<CheckView>(`/api/check?mint=${encodeURIComponent(mint)}`)
+export const loadMap = (mint: string) => getJson<CoinMap>(`/api/check/map?mint=${encodeURIComponent(mint)}`)
 export const loadRecent = () => getJson<{ recent: RecentCheckin[] }>('/api/check')
 
 interface Pair {

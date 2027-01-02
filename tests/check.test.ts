@@ -157,7 +157,7 @@ after(() => {
 })
 beforeEach(() => {
   kv.clear()
-  kv.set(`check:report:${MINT}`, JSON.stringify(report))
+  kv.set(`check:report2:${MINT}`, JSON.stringify(report))
 })
 
 async function send(who: typeof dev, note: string, over: Record<string, unknown> = {}, signed = note) {

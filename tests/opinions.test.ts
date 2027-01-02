@@ -110,7 +110,7 @@ after(() => {
 })
 beforeEach(() => {
   kv.clear()
-  kv.set(`check:report:${MINT}`, JSON.stringify({ mint: MINT, name: 'SolBorn', ticker: 'SBORN', dev: dev.address }))
+  kv.set(`check:report2:${MINT}`, JSON.stringify({ mint: MINT, name: 'SolBorn', ticker: 'SBORN', dev: dev.address }))
   amount = SUPPLY / BigInt(1000)
   solanaDown = false
 })

@@ -123,3 +123,25 @@ body {
     transform: none;
   }
 }
+
+/* The wallet map on /check: circles grow in from the dev outwards, then the lines show. */
+@media (prefers-reduced-motion: no-preference) {
+  .map-spot {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: map-pop 420ms cubic-bezier(0.2, 0.8, 0.3, 1) backwards;
+  }
+  .map-line {
+    animation: map-show 400ms ease-out 700ms backwards;
+  }
+}
+@keyframes map-pop {
+  from {
+    transform: scale(0);
+  }
+}
+@keyframes map-show {
+  from {
+    opacity: 0;
+  }
+}
